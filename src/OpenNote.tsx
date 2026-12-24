@@ -113,7 +113,10 @@ function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Promise<vo
   const [sending, setSending] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   // Its buttons can be below the edge of the window.
-  useEffect(() => form.current?.scrollIntoView({ block: "nearest" }), []);
+  useEffect(() => {
+    // Newer browsers return a promise from this, which an effect must not return.
+    void form.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   async function send() {
     if (sending || !text.trim()) return;

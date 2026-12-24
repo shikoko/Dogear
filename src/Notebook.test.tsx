@@ -36,7 +36,8 @@ beforeEach(() => {
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
   api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], ...problems });
   api.onChanged.mockResolvedValue(() => {});
-  Element.prototype.scrollIntoView = vi.fn();
+  // As in newer browsers, which return a promise.
+  Element.prototype.scrollIntoView = vi.fn(async () => {});
   writeText.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -94,6 +95,13 @@ describe("the notebook", () => {
     await user.keyboard("Now it's off{Enter}");
     await waitFor(() => expect(api.sendBack).toHaveBeenCalledWith(CHECK, "Now it's off"));
     expect(writeText).toHaveBeenCalled();
+  });
+
+  it("lets you change your mind about what's still wrong", async () => {
+    const user = await open(CHECK);
+    await user.click(button("Still wrong"));
+    await user.click(button("Cancel"));
+    expect(button("Still wrong")).toBeTruthy();
   });
 
   it("plays the clip, and shows a frame from it", async () => {
