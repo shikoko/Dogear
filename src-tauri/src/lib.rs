@@ -12,6 +12,7 @@ mod find_claude;
 mod fix_files;
 mod follow;
 mod gpu;
+mod icon;
 pub mod marks;
 pub mod mcp;
 pub mod note;

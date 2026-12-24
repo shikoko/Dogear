@@ -3,13 +3,14 @@
 #![allow(unsafe_code)]
 
 use serde::Serialize;
-use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, SetForegroundWindow,
+    CreateIconFromResourceEx, DestroyIcon, GetForegroundWindow, GetWindowThreadProcessId, HICON, ICON_BIG, IsIconic,
+    IsWindow, LR_DEFAULTCOLOR, SendMessageW, SetForegroundWindow, WM_SETICON,
 };
 use windows::core::PWSTR;
 use windows_capture::window::Window;
@@ -109,5 +110,22 @@ pub fn showing(hwnd: isize) -> bool {
 pub fn bring_back(hwnd: isize) {
     if showing(hwnd) {
         let _ = unsafe { SetForegroundWindow(handle(hwnd)) };
+    }
+}
+
+/// Gives one of Dogear's own windows the icon that the taskbar shows for it, which Tauri leaves
+/// alone. `png` is a square of `size` pixels.
+pub fn set_taskbar_icon(hwnd: isize, png: &[u8], size: u32) {
+    // Windows' number for the only version of icons there is.
+    const VERSION: u32 = 0x0003_0000;
+    let size = size as i32;
+    let Ok(icon) = (unsafe { CreateIconFromResourceEx(png, true, VERSION, size, size, LR_DEFAULTCOLOR) }) else {
+        return;
+    };
+    let (kind, icon) = (WPARAM(ICON_BIG as usize), LPARAM(icon.0 as isize));
+    let before = unsafe { SendMessageW(handle(hwnd), WM_SETICON, Some(kind), Some(icon)) };
+    // The one it replaces was made here too, and nothing shows it any more.
+    if before.0 != 0 {
+        let _ = unsafe { DestroyIcon(HICON(before.0 as *mut _)) };
     }
 }

@@ -4,7 +4,8 @@ use tauri::Manager;
 
 use crate::state::Dogear;
 use crate::{
-    commands, connect, follow, note_box, notes, plan_page, settings, shortcut, step_box, told, tray, updates, windows,
+    commands, connect, follow, icon, note_box, notes, plan_page, settings, shortcut, step_box, told, tray, updates,
+    windows,
 };
 
 pub fn run() {
@@ -61,6 +62,7 @@ pub fn run() {
         ])
         .setup(|app| {
             tray::add(app.handle())?;
+            icon::fit(app.handle());
             shortcut::settle(app.handle());
             show_pictures(app)?;
             // Apps only say where you are if this is there. Dogear works without it.

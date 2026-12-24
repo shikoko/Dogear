@@ -16,6 +16,7 @@ All in `src-tauri/src`, with tests:
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
 | `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
 | `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
+| `icon.rs`, `tools/icons/` | The icon, a dog with one yellow ear, drawn for each size, and the size that fits the screen's scaling |
 | `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop |
 | `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
 | `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |

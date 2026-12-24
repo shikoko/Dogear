@@ -3,7 +3,7 @@
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Window, WindowEvent};
 
 use crate::error::Result;
-use crate::note_box;
+use crate::{icon, note_box};
 
 pub const NOTEBOOK: &str = "notebook";
 pub const NOTE: &str = "note";
@@ -37,8 +37,11 @@ pub fn notebook_showing(app: &AppHandle) -> bool {
 }
 
 /// Closing the notebook only hides it: Dogear carries on by the clock. Closing the note box
-/// throws the note away, like Escape.
+/// throws the note away, like Escape. On a screen with another scale, the icon changes too.
 pub fn on_event(window: &Window, event: &WindowEvent) {
+    if let WindowEvent::ScaleFactorChanged { .. } = event {
+        icon::fit(window.app_handle());
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
         if window.label() == NOTE {
