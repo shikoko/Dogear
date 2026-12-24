@@ -31,14 +31,24 @@ changed for it.
 2. **Type what's wrong** and press Enter. You're back in the app.
 3. **Copy it for Claude** when you're ready, and paste it.
 
+### Draw on the picture
+
+<p align="center">
+  <img src="docs/images/draw-on-it.webp" width="78%" alt="The note box, made large. On the picture of a game, a yellow circle is around the lit wall of a house, and an arrow points at the lamp beside it. Under the picture are the note 'The lamp shines through the wall' and the tools Circle and Arrow.">
+</p>
+
+When words aren't enough, click the picture in the note box. It opens large, and you drag on it to draw circles and arrows.
+Then type, and press Enter as always. Claude gets the picture with your drawing and without it.
+
 ### All your notes in one place
 
 <p align="center">
-  <img src="docs/images/notebook.webp" alt="Dogear's notes, grouped into Check this, With Claude, New and Fixed. The open one shows a large picture of the game, eight small ones from the seconds before, and the button Copy for Claude.">
+  <img src="docs/images/notebook.webp" alt="Dogear's notes, grouped into Check this, With Claude, New and Fixed. The open one shows a large picture of the game, eight small ones from the seconds before, the app, the time, the build, the level and the position, and the button Copy for Claude.">
 </p>
 
 Each note has a picture of the window. With a video, you can also look through the seconds before you pressed the
-shortcut. Copy one note for Claude, or all the new ones at once.
+shortcut. **Hide drawing** shows the picture without what you drew on it. The level, the position and the build are there if
+the app [tells Dogear about them](docs/telling-dogear.md). Copy one note for Claude, or all the new ones at once.
 
 ### You decide when it's fixed
 
@@ -90,6 +100,7 @@ Paste it to a Claude that can open files on your PC, like Claude Code. In the no
 | `note.md` | What you typed, where it was, and how to answer |
 | `note.json` | The same for Dogear. Claude writes here what it changed |
 | `picture.png` | The window when you pressed the shortcut |
+| `marked.png` | The same picture with your circles and arrows, if you drew any. `note.md` also says in words where they are |
 | `clip.mp4` | The video: the 10 seconds before, and the 3 after |
 | `frames` | Pictures from the video, because Claude can't watch it |
 
@@ -111,11 +122,11 @@ can change both in the settings. Uninstalling Dogear leaves your notes and setti
 | Keys | What they do |
 | --- | --- |
 | **Alt+Q** | Make a note. Again, add the video. You can choose other keys, or give the video its own |
-| **Enter**, **Esc** | Save the note, or throw it away |
+| **Enter**, **Esc** | Save the note, or throw it away. While you draw, Esc goes back to the small box |
 | **F**, **W** | In **Check this**: Fixed, Still wrong |
 | **←**, **→** | The note before, the note after |
 | **Space** | Play or pause the videos |
-| **Ctrl+Z** | Take back your last answer |
+| **Ctrl+Z** | Take back your last circle or arrow, or in **Check this** your last answer |
 
 ## Build from source
 

@@ -71,6 +71,7 @@ export function standIn({ notes, overview, noteBox, pictures, frames }) {
         const [, , before, after] = path.split("/");
         const frame = frames.findIndex((name) => path.endsWith(name));
         if (frame >= 0) return (pictures[`${before}Frames`] ?? pictures.benchFrames)[frame];
+        if (path.endsWith("marked.png")) return pictures[`${before}Marked`];
         return pictures[path.endsWith("fix.png") ? after : before] ?? "";
       },
     },

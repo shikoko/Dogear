@@ -12,6 +12,7 @@ import { root, serve, standIn } from "./app.mjs";
 import { clip } from "./clip.mjs";
 import { draw } from "./draw.mjs";
 import { hero } from "./hero.mjs";
+import { drawing } from "./drawing.mjs";
 import { FRAMES, NOW, fixed, notListed, noteBox, noting, overview } from "./made-up.mjs";
 
 const images = fileURLToPath(new URL("../", import.meta.url));
@@ -74,6 +75,7 @@ const takes = {
   async "not-listed"() {
     await save(await open("/?window=note", 440, 212, { box: notListed, scale: 3 }), "not-listed", { window: false });
   },
+  "draw-on-it": async () => save(await drawing(open, pictures), "draw-on-it", { window: false }),
   hero: async () => save(await hero(open, pictures, root), "hero", { window: false }),
   clip: () => clip(open, join(images, "make-a-note.webp")),
 };

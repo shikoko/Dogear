@@ -4,6 +4,9 @@
 export const NOW = new Date("2026-03-12T16:42:00Z");
 const at = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
 
+/** How wide and tall the pictures of the made-up apps are. */
+export const SIZE = [1600, 900];
+
 /** The clip's pictures, by their file names. */
 export const FRAMES = Array.from({ length: 8 }, (_, i) => `frames/0${i + 1}-${(9.6 * (1 - i / 7)).toFixed(1)}s-before.jpg`);
 const VIDEO = { clip: "clip.mp4", frames: FRAMES, clipSeconds: 10, askedForVideo: true };
@@ -34,16 +37,28 @@ function note(id, status, project, shows, text, minutesAgo, { after, ...rest } =
   };
 }
 
+/** What's drawn on the picture of the lamp, as parts of its width and height. */
+export const LAMP_MARKS = [
+  { shape: "circle", from: [0.53, 0.47], to: [0.645, 0.835] },
+  { shape: "arrow", from: [0.81, 0.37], to: [0.705, 0.505] },
+];
+const DRAWN = { marks: LAMP_MARKS, markedPicture: "marked.png", thumbnail: "marked.png" };
+
 const SQUARE = { fixBranch: "fix/town-square", fixSteps: ["Pull", "Build", "Restart the game"] };
 export const BENCH = "The bench is blocking the door";
+export const LAMP = "The lamp shines through the wall";
 const DAY = 24 * 60;
 
-export const newBench = note("bench", "new", "Lantern Town", "bench", BENCH, 0, VIDEO);
+/** What the game tells Dogear about itself. */
+const TOLD = { branch: "develop", place: { level: "Town square", position: { x: 950, y: 826 }, commit: "7c1f0d2" } };
+
+export const newBench = note("bench", "new", "Lantern Town", "bench", BENCH, 0, { ...VIDEO, ...TOLD });
 
 /** While things are being noted. */
 export const noting = [
-  note("light", "check", "Lantern Town", "light", "The lamp shines through the wall", 95, {
+  note("light", "check", "Lantern Town", "light", LAMP, 95, {
     ...VIDEO,
+    ...DRAWN,
     ...SQUARE,
     after: "lightFixed",
     fix: "The lamp now casts shadows, so its light stops at the wall.",
@@ -62,8 +77,9 @@ export const fixed = [
     after: "benchFixed",
     fix: "Moved the bench under the window, so the door opens all the way.",
   }),
-  note("light", "check", "Lantern Town", "light", "The lamp shines through the wall", 137, {
+  note("light", "check", "Lantern Town", "light", LAMP, 137, {
     ...VIDEO,
+    ...DRAWN,
     ...SQUARE,
     after: "lightFixed",
     fix: "The lamp now casts shadows, so its light stops at the wall.",
@@ -111,6 +127,7 @@ export const noteBox = {
   shortcut: "Alt+Q",
   again: true,
   picture: "",
+  pictureSize: SIZE,
   strip: [],
   seconds: 10,
   problem: "",
