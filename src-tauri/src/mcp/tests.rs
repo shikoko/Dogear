@@ -1,0 +1,188 @@
+//! The server as an agent uses it: messages in, messages out.
+
+use std::fs;
+
+use chrono::{Local, TimeDelta};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+use super::*;
+use crate::note::Note;
+
+struct Agent {
+    folder: tempfile::TempDir,
+    store: Store,
+    made: i64,
+}
+
+impl Agent {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        Self { folder, store, made: 0 }
+    }
+
+    /// Each one is a minute newer than the one before.
+    fn note(&mut self, project: &str, text: &str, clip_seconds: f64) -> String {
+        self.made += 1;
+        let at = Local::now() + TimeDelta::minutes(self.made);
+        let note = Note { text: text.into(), clip_seconds, ..Note::default() };
+        format!("{project}/{}", self.store.create(project, &note, at).unwrap().id)
+    }
+
+    /// Sends messages to a server on the same folder, and gives its answers.
+    fn say(&self, messages: &[Value]) -> Vec<Value> {
+        let server = Server::new(Store::new(self.folder.path().to_path_buf()));
+        tauri::async_runtime::block_on(async {
+            let (mine, its) = tokio::io::duplex(1 << 20);
+            let running = tauri::async_runtime::spawn(async move {
+                if let Ok(running) = server.serve(tokio::io::split(its)).await {
+                    let _ = running.waiting().await;
+                }
+            });
+            let (read, mut write) = tokio::io::split(mine);
+            let mut lines = BufReader::new(read).lines();
+            let mut answers = Vec::new();
+            for message in messages {
+                write.write_all(format!("{message}\n").as_bytes()).await.unwrap();
+                if message.get("id").is_some() {
+                    answers.push(serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap());
+                }
+            }
+            drop((write, lines));
+            let _ = running.await;
+            answers
+        })
+    }
+
+    /// Starts as Claude Code did before July 2026, and calls one tool.
+    fn call(&self, tool: &str, with: Value) -> (bool, String) {
+        let answer = self.say(&[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-11-25", "capabilities": {},
+                "clientInfo": { "name": "claude-code", "version": "2" } } }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": tool, "arguments": with } }),
+        ]);
+        let result = &answer[1]["result"];
+        let text = result["content"][0]["text"].as_str().unwrap_or_default().to_string();
+        (result["isError"] != json!(true) && !result.is_null(), text)
+    }
+}
+
+#[test]
+fn an_agent_of_either_kind_is_told_what_dogear_is() {
+    let agent = Agent::new();
+    let new = json!({ "_meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": { "name": "claude-code", "version": "2" } } });
+    let answers = agent.say(&[
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": new }),
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": new }),
+    ]);
+    assert!(answers[0]["result"]["instructions"].as_str().unwrap().starts_with("Dogear keeps"), "{}", answers[0]);
+    let tools = answers[1]["result"]["tools"].as_array().unwrap();
+    let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["list_notes", "read_note", "ready_to_check", "see_pictures"]);
+    assert!(tools.iter().all(|tool| tool["description"].as_str().is_some_and(|words| words.contains("Dogear"))));
+    let old = agent.call("list_notes", json!({}));
+    assert_eq!(old, (true, "There are no notes to do.".into()));
+}
+
+#[test]
+fn what_claude_is_told_fits() {
+    assert!(INSTRUCTIONS.len() < 2048, "{}", INSTRUCTIONS.len());
+}
+
+#[test]
+fn from_a_new_note_to_one_thats_ready_to_check() {
+    let mut agent = Agent::new();
+    let name = agent.note("Lantern Town", "The bench is blocking the door", 0.0);
+    agent.note("Paintbox", "The list jumps", 0.0);
+    let (_, all) = agent.call("list_notes", json!({}));
+    assert!(all.starts_with("2 notes") && all.contains(&format!("`{name}`: new\n  > The bench")), "{all}");
+    let (_, one) = agent.call("list_notes", json!({ "project": "lantern town" }));
+    assert!(one.starts_with("1 note.") && !one.contains("Paintbox"), "{one}");
+    assert!(agent.call("list_notes", json!({ "project": "Nowhere" })).1.contains("Lantern Town, Paintbox"));
+
+    let (_, read) = agent.call("read_note", json!({ "note": name }));
+    assert!(read.contains("> The bench is blocking the door") && read.contains("`ready_to_check`"), "{read}");
+    assert!(!read.contains("set `status`"), "{read}");
+    assert!(agent.call("list_notes", json!({})).1.contains(&format!("`{name}`: with you")));
+
+    let (worked, why) = agent.call("ready_to_check", json!({ "note": name, "fix": "Moved the bench." }));
+    assert!(!worked && why.contains("`after_picture`"), "{why}");
+    let picture = agent.folder.path().join("shot.png");
+    fs::write(&picture, b"\x89PNG\r\n\x1a\n...").unwrap();
+    let fixed = json!({ "note": name, "fix": "Moved the bench.", "after_picture": picture });
+    let (worked, said) = agent.call("ready_to_check", fixed);
+    assert!(worked, "{said}");
+    let note = agent.store.list().into_iter().find(|listed| listed.project == "Lantern Town").unwrap().note;
+    assert_eq!((note.status, note.fix_picture.as_str()), (Status::Check, "fix.png"));
+    assert!(agent.call("list_notes", json!({})).1.contains("1 waiting for the person to check"));
+
+    let id = name.split_once('/').unwrap().1;
+    agent.store.send_back("Lantern Town", id, "Now it's in the wall").unwrap();
+    let (_, back) = agent.call("list_notes", json!({}));
+    assert!(back.contains("came back") && back.contains("Still wrong: > Now it's in the wall"), "{back}");
+}
+
+#[test]
+fn the_version_is_only_asked_for_where_there_are_versions() {
+    let mut agent = Agent::new();
+    let (with, without) = (agent.note("Lantern Town", "Too dark", 0.0), agent.note("Paintbox", "Too bright", 0.0));
+    let id = with.split_once('/').unwrap().1;
+    agent.store.change("Lantern Town", id, |note| _ = note.place.insert("version".into(), json!("0.4.12"))).unwrap();
+    assert!(agent.call("read_note", json!({ "note": with })).1.contains("say in `version`"));
+    assert!(!agent.call("read_note", json!({ "note": without })).1.contains("`version`"));
+    let fixed = json!({ "note": with, "fix": "Added a lamp.", "version": "0.4.13", "why_no_after": "It's night." });
+    assert!(agent.call("ready_to_check", fixed).0);
+    assert_eq!(agent.store.one("Lantern Town", id).unwrap().note.fix_version, "0.4.13");
+}
+
+#[test]
+fn a_copied_message_has_a_path_and_that_works_too() {
+    let mut agent = Agent::new();
+    let name = agent.note("Town", "Hi", 10.0);
+    let folder = agent.folder.path().join(name.replace('/', std::path::MAIN_SEPARATOR_STR));
+    for path in [folder.join("note.md"), folder.clone()] {
+        let (worked, read) = agent.call("read_note", json!({ "note": path }));
+        assert!(worked && read.contains(&format!("Note: `{name}`")), "{read}");
+        assert!(read.contains("still being saved") && read.contains("`after_video`"), "{read}");
+    }
+}
+
+#[test]
+fn nothing_else_in_the_folder_can_be_reached() {
+    let mut agent = Agent::new();
+    agent.note("Town", "Hi", 0.0);
+    fs::write(agent.folder.path().join("settings.json"), "{}").unwrap();
+    for named in ["", "Town", "../Town", "Town/..", "settings.json", "Town/missing", r"C:\Windows", "/etc/passwd"] {
+        let (worked, why) = agent.call("read_note", json!({ "note": named }));
+        assert!(!worked && why.starts_with("There's no note called"), "{named}: {why}");
+    }
+}
+
+#[test]
+fn a_long_list_comes_in_parts_and_a_broken_note_is_in_it() {
+    let mut agent = Agent::new();
+    for number in 1..=32 {
+        agent.note("Town", &format!("Number {number} {}", "word ".repeat(80)), 0.0);
+    }
+    let (_, first) = agent.call("list_notes", json!({}));
+    assert!(first.starts_with("Notes 1 to 30 of 32") && first.contains("2 more: ask again with `skip` 30"), "{first}");
+    assert!(first.contains("Number 32") && !first.contains("Number 2 ") && first.contains('…'));
+    let (_, rest) = agent.call("list_notes", json!({ "skip": 30 }));
+    assert!(rest.starts_with("Notes 31 to 32 of 32") && rest.contains("Number 1 "), "{rest}");
+    let broken = agent.store.list().remove(0).folder;
+    fs::write(broken.join("note.json"), "{").unwrap();
+    assert!(agent.call("list_notes", json!({})).1.contains("its file can't be read"));
+}
+
+#[test]
+fn the_settings_can_say_who_asked_last() {
+    let agent = Agent::new();
+    agent.call("list_notes", json!({}));
+    assert_eq!(Asked::all(agent.folder.path())[0].by, "claude-code");
+}
