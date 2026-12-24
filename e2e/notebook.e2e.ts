@@ -35,6 +35,16 @@ test("a round of checking ends on the answers, and one can be changed", async ({
   await expect.poll(() => commands(page)).toContain("check_again");
 });
 
+test("what to do before a fix shows is all in one row", async ({ page }) => {
+  const [first, ...rest] = notebook.notes ?? [];
+  if (!first) throw new Error("There are no made-up notes");
+  const fixSteps = ["Pull", "Build", "Restart the game"];
+  const checked = { ...first, note: { ...first.note, status: "check" as const, fixBranch: "fix/bench", fixSteps } };
+  await openPage(page, { ...notebook, notes: [checked, ...rest] });
+  await page.getByRole("button", { name: /^Check this/ }).click();
+  for (const step of fixSteps) await expect(page.getByTitle(step, { exact: true })).toBeInViewport({ ratio: 1 });
+});
+
 test("all new notes are copied at once", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openPage(page, notebook);
