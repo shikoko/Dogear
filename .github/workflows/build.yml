@@ -268,6 +268,12 @@ jobs:
               gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
             done
 
+  # The beta before updates itself to this one.
+  updates:
+    name: Updates
+    needs: beta
+    uses: ./.github/workflows/updates.yml
+
   # Builds of main: the GitHub release of the next version, with the installers attached.
   # It's made as a draft, given its latest.json, then published: publishing it is what offers
   # the update to everyone, so they never see it without its latest.json. The beta channel

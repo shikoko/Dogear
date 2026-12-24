@@ -1,0 +1,51 @@
+# Tries a real update: installs the beta before the newest one on a clean Windows machine, and
+# lets it find, download and install the newest from GitHub. Build runs it after each beta.
+name: Updates
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - .github/workflows/updates.yml
+      - .github/scripts/updates-work.ps1
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: From one beta to the next
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the beta before the newest
+        run: |
+          before=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select((.draft | not) and .prerelease and (.tag_name | test("-beta\\.[0-9]+$")))] | sort_by(.created_at) | reverse | .[1].tag_name // empty')
+          if [ -z "$before" ]; then
+            echo "::notice::There's only one beta, so there's nothing to update from."
+            exit 0
+          fi
+          gh release download "$before" --repo "$GITHUB_REPOSITORY" --pattern '*_x64-setup.exe' --output older-setup.exe
+          echo "FOUND=true" >> "$GITHUB_ENV"
+
+      - name: Let it update itself
+        if: env.FOUND == 'true'
+        shell: powershell
+        run: .github/scripts/updates-work.ps1 older-setup.exe
+
+      - name: Keep a picture of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 7
+          name: updates
+          path: screen.png
+          if-no-files-found: ignore
