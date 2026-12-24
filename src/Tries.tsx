@@ -1,6 +1,5 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import type { Listed } from "./api";
-import { inFolder } from "./lib/notes";
+import { address } from "./lib/address";
 
 /** The fixes that didn't do it, and what you said about them. */
 export function Tries({ listed }: { listed: Listed }) {
@@ -10,8 +9,12 @@ export function Tries({ listed }: { listed: Listed }) {
         <>
           <h2>A fix that didn&apos;t do it</h2>
           <p>{again.fix}</p>
-          {again.fixPicture && (
-            <img src={convertFileSrc(inFolder(listed, again.fixPicture))} alt="That fix" loading="lazy" />
+          {again.fixVideo ? (
+            <video src={address(listed, again.fixVideo)} aria-label="That fix" controls preload="metadata" />
+          ) : (
+            again.fixPicture && (
+              <img src={address(listed, again.fixPicture)} alt="That fix" loading="lazy" />
+            )
           )}
         </>
       )}

@@ -1,0 +1,53 @@
+/* Fixed and Still wrong. The colour is behind the button, so that cutting pixels out of it leaves the outline whole. The
+   three parts of its shape overlap by a pixel of theirs, or a thin line shows between them at some screen scales. */
+.actions .verdict,
+.actions .verdict:hover:enabled {
+  isolation: isolate;
+  padding: 0 18px 0 34px;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+}
+
+.verdict::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: var(--fill);
+  mask:
+    var(--crumbs) left / 28px 40px no-repeat,
+    linear-gradient(#000 0 0) 24px 0 / calc(100% - 32px) 100% no-repeat,
+    url("./steps.svg") right / 12px 40px no-repeat;
+}
+
+/* Its own pixels are enough. */
+.actions .verdict:hover:enabled::after {
+  content: none;
+}
+
+/* `.caps` puts the words in the middle by their capitals, and the button's own space above would lower them. */
+.actions .verdict .caps {
+  line-height: 1;
+  color: inherit;
+}
+
+.verdict.fixed {
+  --crumbs: url("./crumbs-fixed.svg");
+  --fill: var(--yes);
+  --ink: var(--yes-ink);
+}
+
+.verdict.fixed:hover {
+  --fill: var(--yes-hover);
+}
+
+.verdict.wrong {
+  --crumbs: url("./crumbs-wrong.svg");
+  --fill: var(--no);
+  --ink: var(--no-ink);
+}
+
+.verdict.wrong:hover {
+  --fill: var(--no-hover);
+}

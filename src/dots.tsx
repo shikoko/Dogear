@@ -48,6 +48,13 @@ export const StatusDots = ({ status }: { status: Status }) => (
   <Dots rows={STATUS[status]} size={18 / 7} className={`status-${status}`} />
 );
 
+/** The tick without its unlit lights, which would be a dark square on a coloured button. */
+export const TickDots = () => <Dots rows={STATUS.fixed.map((row) => row.replaceAll(".", " "))} size={18 / 7} />;
+
+export const CrossDots = () => (
+  <Dots rows={["#     #", "##   ##", " ## ## ", "  ###  ", " ## ## ", "##   ##", "#     #"]} size={18 / 7} />
+);
+
 export const ImageDots = () => (
   <Dots rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]} size={13 / 7} className="image" />
 );

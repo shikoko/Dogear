@@ -40,15 +40,26 @@ after Mathom: blue-black, told apart by shade and not by borders, with Google Sa
 and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
 status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
-grey one (`pixels.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+grey one (`pixels.css`). **Fixed** is green and **Still wrong** is red, and both crumble into pixels on the left
+(`Verdict.tsx`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
 chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
-side by side, and the video playing in place of Before. Notes on the same branch come one after another, with what to do
+side by side, and the videos playing in their place. Notes on the same branch come one after another, with what to do
 first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note, and can be undone
 for 45 seconds. A fixed note keeps its clip for a minute, so that undoing brings the clip back too. If Dogear quits within
 that minute, the clip goes at the next start.
+
+Nothing in this view moves from note to note: only the words scroll. **←** and **→** go to the previous and next note, **F**
+is Fixed, **W** is Still wrong, **Space** plays and pauses, and **Ctrl+Z** undoes (`useKeys.ts`). None of them do anything
+while you type what's still wrong. There, Enter sends it, as in the note box, and so does Ctrl+Enter.
+
+**A note with a video gets an After video.** `note.md` asks Claude for one (`fixVideo`), with a picture (`fixPicture`) if
+it can't, and the reason (`whyNoAfter`). A note with only an image asks for a picture. Before and After start together and
+wait for each other at the end (`useTogether.ts`). `askedForVideo` says that Claude was asked, as older notes weren't. A
+video that goes back with **Still wrong** is kept, and all of a note's videos go to the Recycle Bin once it's fixed.
+`note.md` is written again each time a note is copied for Claude, so an older note asks for a video too.
 
 Choices made on the way:
 
@@ -120,6 +131,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Pressing the shortcut twice in the real app, slowly and quickly.
 - The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
   picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
+- An After video in the real app: both videos starting together, and an MP4 that Claude made.
 - Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
 - The seconds after the shortcut, in the real app.
 - A game that tells Dogear where you are. It was only tried with made-up live files.

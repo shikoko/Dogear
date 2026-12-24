@@ -1,9 +1,9 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { useState } from "react";
 import type { Listed } from "./api";
 import { BeforeAfter } from "./BeforeAfter";
 import { PlayIcon } from "./icons";
-import { inFolder, secondsFrom } from "./lib/notes";
+import { address } from "./lib/address";
+import { secondsFrom } from "./lib/notes";
 
 /** When a frame was showing, counted from the shortcut. */
 function timeOf(seconds: number | null): string {
@@ -18,57 +18,37 @@ function described(seconds: number | null): string {
 
 /** The big picture, the clip, and the clip's frames to step through. */
 export function Pictures({ listed }: { listed: Listed }) {
-  const { picture, clip, frames, fixPicture } = listed.note;
+  const { picture, clip, frames, fixPicture, fixVideo } = listed.note;
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState("");
   const [broken, setBroken] = useState(false);
-  const [missing, setMissing] = useState("");
-  const after = fixPicture && fixPicture !== missing ? fixPicture : "";
-  const large = frame !== "" && (frames.includes(frame) || frame === picture || frame === after);
-  const compare = !playing && !large && picture !== "" && after !== "";
-  const address = (file: string) => convertFileSrc(inFolder(listed, file));
-  const still = large ? frame : picture || after || frames.at(-1);
+  const large = frames.includes(frame);
+  const fixed = !!fixPicture || !!fixVideo;
+  const still = large ? frame : picture || frames.at(-1);
 
-  function showBoth() {
-    setPlaying(false);
-    setFrame("");
-  }
-
-  if (!still && !clip) return null;
+  if (!still && !clip && !fixed) return null;
   return (
     <>
-      <div className="shot">
-        {playing && clip && <video src={address(clip)} autoPlay controls loop onError={() => setBroken(true)} />}
-        {compare && (
-          <BeforeAfter
-            before={address(picture)}
-            after={address(after)}
-            onPick={(which) => setFrame(which === "before" ? picture : after)}
-            onMissing={() => setMissing(after)}
-          />
-        )}
-        {!playing && !compare && still && (
-          <img
-            src={address(still)}
-            alt={still === after ? "Claude's picture of it fixed" : "The window when you made this note"}
-            decoding="async"
-          />
-        )}
-        {after && picture && !compare && (
-          <button type="button" className="both" onClick={showBoth}>
-            Before and after
-          </button>
-        )}
-        {clip && !playing && (
-          <button type="button" className="play" onClick={() => setPlaying(true)}>
-            <PlayIcon /> Play the video
-          </button>
-        )}
-        {missing && <p role="alert">Claude said there&apos;s a picture of the fix, but {missing} can&apos;t be shown.</p>}
-        {broken && playing && (
-          <p role="alert">The video can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>
-        )}
-      </div>
+      {fixed && !large && <BeforeAfter listed={listed} />}
+      {(!fixed || large) && (
+        <div className="shot">
+          {playing && clip && <video src={address(listed, clip)} autoPlay controls loop onError={() => setBroken(true)} />}
+          {!playing && still && <img src={address(listed, still)} alt="The window when you made this note" decoding="async" />}
+          {fixed && (
+            <button type="button" className="both" onClick={() => setFrame("")}>
+              Before and after
+            </button>
+          )}
+          {clip && !playing && !fixed && (
+            <button type="button" className="play" onClick={() => setPlaying(true)}>
+              <PlayIcon /> Play the video
+            </button>
+          )}
+          {broken && playing && (
+            <p role="alert">The video can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>
+          )}
+        </div>
+      )}
       {frames.length > 1 && (
         <div className="frames">
           {frames.map((file) => (
@@ -83,7 +63,7 @@ export function Pictures({ listed }: { listed: Listed }) {
                 setFrame(file === frame && !playing ? "" : file);
               }}
             >
-              <img src={address(file)} alt="" decoding="async" />
+              <img src={address(listed, file)} alt="" decoding="async" />
               <small className={secondsFrom(file) === 0 ? "now" : undefined}>{timeOf(secondsFrom(file))}</small>
             </button>
           ))}

@@ -65,7 +65,7 @@ describe("checking notes", () => {
     await check(...three());
     expect(title()).toBe("Bench");
     expect(screen.getByText("Fixed 1")).toBeTruthy();
-    expect(screen.getByText("Lantern, 1 of 2")).toBeTruthy();
+    expect(screen.getByText("1 of 3")).toBeTruthy();
     expect(screen.getAllByRole("listitem").map((it) => it.textContent)).toEqual(["First", "Pull", "Restart"]);
     expect(screen.getByAltText("Claude's picture of it fixed").getAttribute("src")).toContain("fix.png");
   });
@@ -112,18 +112,52 @@ describe("checking notes", () => {
     await check(note("1", "Bench"));
     disk = [note("9", "Newer"), ...disk];
     (api.onChanged.mock.calls[0]?.[0] as () => void)();
-    await screen.findByText("Lantern, 2 of 2");
+    await screen.findByText("2 of 2");
     expect(title()).toBe("Bench");
   });
 
   it("says when there's no After picture, or it can't be shown", async () => {
     const user = await check(...three());
     fireEvent.error(screen.getByAltText("Claude's picture of it fixed"));
-    expect(screen.getByRole("alert").textContent).toContain("fix.png can't be shown");
+    expect(screen.getByRole("alert").textContent).toContain("fix.png in the note's folder can't be shown");
     await user.click(button("Rain"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("No After picture")).toBeTruthy();
     expect(screen.getAllByText("No branch given")).toHaveLength(2);
+  });
+
+  it("plays both videos together, once both can", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10, fixVideo: "fix.mp4", fixPicture: "" }));
+    await user.click(button("Play both videos"));
+    const [yours, claudes] = [screen.getByLabelText("Your video"), screen.getByLabelText("Claude's video of it fixed")];
+    const ready = (video: HTMLElement) => {
+      Object.defineProperty(video, "readyState", { value: 4 });
+      fireEvent.canPlay(video);
+    };
+    ready(yours);
+    expect(play).not.toHaveBeenCalled();
+    ready(claudes);
+    expect(play.mock.contexts).toEqual([yours, claudes]);
+    // The other one plays on if a video can't be played.
+    fireEvent.error(claudes);
+    expect(screen.getByRole("alert").textContent).toContain("fix.mp4");
+    expect(screen.getByLabelText("Your video")).toBe(yours);
+    play.mockRestore();
+  });
+
+  it("says why there's no After video", async () => {
+    const video = { clip: "clip.mp4", clipSeconds: 10, fixPicture: "" };
+    const user = await check(
+      note("1", "Old", video),
+      note("2", "Silent", { ...video, askedForVideo: true }),
+      note("3", "Night", { ...video, askedForVideo: true, whyNoAfter: "It only happens at night." }),
+    );
+    expect(screen.getByText("No After video", { exact: false }).textContent).toContain("before Dogear asked for a video");
+    await user.click(button("Silent"));
+    expect(screen.getByText("Claude didn't say why.")).toBeTruthy();
+    await user.click(button("Night"));
+    expect(screen.getByText("It only happens at night.")).toBeTruthy();
   });
 
   it("shows one picture larger, and both again", async () => {
@@ -132,6 +166,60 @@ describe("checking notes", () => {
     expect(screen.queryByAltText("The window when you made this note")).toBeNull();
     await user.click(screen.getByAltText("Claude's picture of it fixed"));
     expect(screen.getByAltText("The window when you made this note")).toBeTruthy();
+  });
+
+  it("goes through the notes with arrows, and answers with F, W and Ctrl+Z", async () => {
+    const user = await check(...three());
+    expect((button("Previous note") as HTMLButtonElement).disabled).toBe(true);
+    await user.click(button("Next note"));
+    expect(title()).toBe("Light");
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(title()).toBe("Rain");
+    await user.keyboard("{ArrowLeft}");
+    expect(title()).toBe("Light");
+    await user.keyboard("f");
+    await vi.waitFor(() => expect(title()).toBe("Rain"));
+    expect(screen.getByText("2 of 2")).toBeTruthy();
+    await user.keyboard("{Control>}z{/Control}");
+    await vi.waitFor(() => expect(title()).toBe("Light"));
+  });
+
+  it("leaves the keys alone while you type what's still wrong", async () => {
+    const user = await check(...three());
+    await user.keyboard("w");
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+    await user.keyboard("f w {ArrowLeft}{Control>}z{/Control}");
+    expect([title(), api.closeNote.mock.calls.length]).toEqual(["Bench", 0]);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.keyboard("wNo{Control>}{Enter}{/Control}");
+    await vi.waitFor(() => expect(title()).toBe("Light"));
+    expect(api.sendBack.mock.calls[0]?.[1]).toBe("No");
+  });
+
+  it("plays with Space, whatever you clicked last, and answers once for a key held down", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10 }), note("2", "Run"));
+    button("Fixed").focus();
+    await user.keyboard(" ");
+    expect(screen.getByLabelText("Your video")).toBeTruthy();
+    expect(api.closeNote).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "f", repeat: true });
+    expect(api.closeNote).not.toHaveBeenCalled();
+    play.mockRestore();
+  });
+
+  it("doesn't pass the arrows on to a video you clicked", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10 }));
+    await user.click(button("Play the video"));
+    const video = screen.getByLabelText("Your video");
+    const seek = vi.fn();
+    video.addEventListener("keydown", seek);
+    fireEvent.keyDown(video, { key: "ArrowLeft" });
+    fireEvent.keyDown(video, { key: "ArrowRight" });
+    expect(seek).not.toHaveBeenCalled();
   });
 
   it("says when there's nothing to check", async () => {

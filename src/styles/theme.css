@@ -20,6 +20,14 @@
   --danger-ink: #2b0d0d;
   --danger-text: #ffb3bb;
 
+  /* The Fixed and Still wrong buttons. */
+  --yes: #35b873;
+  --yes-hover: #4bd08a;
+  --yes-ink: #04170c;
+  --no: #6b2b36;
+  --no-hover: #833643;
+  --no-ink: #ffd3d8;
+
   /* Where a note stands, and what it has. */
   --new: #38d9ff;
   --claude: #b396f8;
@@ -123,6 +131,14 @@ kbd {
   font: 500 0.92em var(--mono);
   background: var(--bg-raised);
   border-radius: 4px;
+}
+
+/* The key that does the same as the button. */
+.actions kbd {
+  padding: 3px 6px;
+  font-size: 12px;
+  line-height: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 .icon {

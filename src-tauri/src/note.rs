@@ -34,6 +34,15 @@ pub struct Note {
     /// Claude's picture of it fixed, from the running app: a file in the note's folder.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fix_picture: String,
+    /// The same, as a video.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fix_video: String,
+    /// Why there's no video of the fix, or no picture, in Claude's words.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub why_no_after: String,
+    /// Claude was asked for a video of the fix. Dogear didn't always ask.
+    #[serde(skip_serializing_if = "is_false")]
+    pub asked_for_video: bool,
     /// The fixes that didn't do it, the oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub still_wrong: Vec<Again>,
@@ -79,7 +88,16 @@ pub struct Again {
     pub fix_steps: Vec<String>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fix_picture: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fix_video: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub why_no_after: String,
     pub text: String,
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_false(it: &bool) -> bool {
+    !it
 }
 
 /// Claude writes this by hand: one step that isn't in a list mustn't make the note unreadable.
@@ -98,8 +116,27 @@ fn one_or_more<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Err
     })
 }
 
-/// What Claude reads. It's written again when a note goes back, and nothing in it changes
-/// otherwise, so it never disagrees with note.json.
+const SHOW_A_VIDEO: &str = "The person made a video, so show the fix in one too: they're played side by side. Record the \
+     fixed app really running, at the same spot and from the same side as `clip.mp4`, with the same thing happening, for \
+     about as long. Record only the app's own window. Save it in this folder as `fix.mp4`, and set `fixVideo` to \
+     `\"fix.mp4\"`. Dogear plays MP4 files with H.264 video in yuv420p, and WebM files with VP9 (then it's `fix.webm`). \
+     Look at a few pictures from it before you finish, to be sure it shows the fix. If you can't make a video, take a \
+     picture instead: save it as `fix.png`, and set `fixPicture` to `\"fix.png\"`. Either has to really come from the \
+     app, never drawn or changed. If there's no video, set `whyNoAfter` to one short sentence that says why.";
+
+const SHOW_A_PICTURE: &str = "If you can, also take a picture of it fixed in the running app, from the same place as the \
+     picture above, save it in this folder as `fix.png`, and set `fixPicture` to `\"fix.png\"`. It has to be a real \
+     picture of the app, never one that's drawn or changed. If you can't take one, set `whyNoAfter` to one short sentence \
+     that says why.";
+
+impl Note {
+    /// It was made with a video, so the fix should be shown in one.
+    pub fn wants_video(&self) -> bool {
+        self.clip_seconds > 0.0
+    }
+}
+
+/// What Claude reads. It's written again each time the note is given to Claude.
 pub fn for_claude(note: &Note) -> String {
     let mut page = format!("# A note from Dogear\n\n{}\n\n", quoted(&note.text));
     for again in &note.still_wrong {
@@ -110,6 +147,9 @@ pub fn for_claude(note: &Note) -> String {
         }
         if !again.fix_picture.is_empty() {
             page += &format!("Its picture: `{}`\n\n", again.fix_picture);
+        }
+        if !again.fix_video.is_empty() {
+            page += &format!("Its video: `{}`\n\n", again.fix_video);
         }
         page += &format!("What the person said about it:\n\n{}\n\n", quoted(&again.text));
     }
@@ -149,11 +189,10 @@ pub fn for_claude(note: &Note) -> String {
              words, saying what changed. Set `fixBranch` to the git branch the fix is on, if there is one, and \
              `fixSteps` to a list of what the person has to do before it shows, in order and in a few words each, like \
              `[\"Pull\", \"Build\", \"Restart the game\"]`. Fixes on the same branch are checked together, so write \
-             the same step the same way in each. Leave `fixSteps` out if there's nothing to do. If you can, also take a picture of it fixed in the running app, from \
-             the same place as the picture above, save it in this folder as `fix.png`, and set `fixPicture` to \
-             `\"fix.png\"`. It has to be a real picture of the app, never one that's drawn or changed. If you can't \
-             take one, say why at the end of `fix`. Leave the rest of the \
-             file as it is. The person who wrote the note checks it and closes it: never set `fixed` yourself.\n";
+             the same step the same way in each. Leave `fixSteps` out if there's nothing to do.\n\n";
+    page += if note.wants_video() { SHOW_A_VIDEO } else { SHOW_A_PICTURE };
+    page += "\n\nFinish that file before you change `note.json`. Leave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
+             `fixed` yourself.\n";
     page
 }
 
@@ -198,6 +237,9 @@ mod tests {
         assert!(!page.contains("Still wrong"));
         let only_a_picture = for_claude(&Note { clip_seconds: 0.0, ..note });
         assert!(only_a_picture.contains("picture.png") && !only_a_picture.contains("frames/"));
+        // A video for a video, and a picture for a picture.
+        assert!(page.contains("fixVideo") && !only_a_picture.contains("fixVideo"));
+        assert!(only_a_picture.contains("fixPicture") && only_a_picture.contains("whyNoAfter"));
     }
 
     #[test]

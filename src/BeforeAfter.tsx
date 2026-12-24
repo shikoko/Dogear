@@ -1,33 +1,115 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import type { Listed } from "./api";
+import { ImageDots, VideoDots } from "./dots";
+import { PlayIcon } from "./icons";
+import { address } from "./lib/address";
+import { whyNoAfter } from "./lib/checking";
+import { useKeys } from "./useKeys";
+import { useTogether } from "./useTogether";
+import "./styles/before-after.css";
+
+type Which = "before" | "after";
 
 interface Props {
-  before: string;
-  after: string;
-  /** Shows one of them large. */
-  onPick: (which: "before" | "after") => void;
-  /** Claude's picture isn't there. */
-  onMissing: () => void;
+  listed: Listed;
+  /** Space plays and pauses. */
+  keys?: boolean;
 }
 
-/** What you saw, and Claude's picture of it fixed, side by side. */
-export function BeforeAfter({ before, after, onPick, onMissing }: Props) {
+/** What you saw, and Claude's video or picture of it fixed, side by side. Both videos play together. */
+export function BeforeAfter({ listed, keys = false }: Props) {
+  const { picture, clip, fixPicture = "", fixVideo = "", whyNoAfter: reason, clipSeconds } = listed.note;
+  const [alone, setAlone] = useState<Which | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState<{ listed: Listed; files: string[] }>({ listed, files: [] });
+  // They're tried again when the notes were read again: a file may have come since.
+  const files = failed.listed === listed ? failed.files : [];
+  const good = (file: string) => (files.includes(file) ? "" : file);
+  const fail = (file: string) => () => setFailed({ listed, files: [...files, file] });
+  const together = useTogether(playing, files.length);
+
+  const sides = (["before", "after"] as const).filter((which) => !alone || alone === which);
+  const videos = { before: good(clip), after: good(fixVideo) };
+  const pictures = { before: good(picture), after: good(fixPicture) };
+  const playable = sides.filter((which) => videos[which]);
+  const names = { before: "The window when you made this note", after: "Claude's picture of it fixed" };
+
+  function pick(which: Which) {
+    setPlaying(false);
+    setAlone(alone ? null : which);
+  }
+
+  useKeys(keys && playable.length > 0 ? { " ": () => (playing ? together.toggle() : setPlaying(true)) } : null);
+
   return (
-    <div className="compare">
-      <Side name="Before" onClick={() => onPick("before")}>
-        <img src={before} alt="The window when you made this note" decoding="async" />
-      </Side>
-      <Side name="After" onClick={() => onPick("after")}>
-        <img src={after} alt="Claude's picture of it fixed" decoding="async" onError={onMissing} />
-      </Side>
-    </div>
+    <>
+      <div className={alone ? "pair alone" : "pair"}>
+        {sides.map((which) => {
+          const video = videos[which];
+          const still = pictures[which];
+          return (
+            <div className={`side ${which}`} key={which}>
+              {playing && video && (
+                <video
+                  src={address(listed, video)}
+                  aria-label={which === "before" ? "Your video" : "Claude's video of it fixed"}
+                  controls
+                  preload="auto"
+                  onError={fail(video)}
+                  {...together.props}
+                />
+              )}
+              {!(playing && video) && (still || video) && (
+                <button
+                  type="button"
+                  className="picture"
+                  title={alone ? "Show both" : "Show it larger"}
+                  aria-label={still ? undefined : "Claude's video of it fixed"}
+                  onClick={() => pick(which)}
+                >
+                  {still ? (
+                    <img src={address(listed, still)} alt={names[which]} decoding="async" onError={fail(still)} />
+                  ) : (
+                    // Its first picture.
+                    <video src={address(listed, video)} muted preload="auto" onError={fail(video)} />
+                  )}
+                </button>
+              )}
+              {!still && !video && which === "before" && <Nothing video={false}>No picture</Nothing>}
+              {!still && !video && which === "after" && (
+                <Nothing video={clipSeconds > 0}>
+                  {clipSeconds > 0 ? "No After video" : "No After picture"}
+                  <small>{whyNoAfter(listed.note)}</small>
+                </Nothing>
+              )}
+              {(still || video) && <em>{which === "before" ? "Before" : "After"}</em>}
+              {!playing && which === playable[0] && (
+                <button type="button" className="play" title={keys ? "Space" : undefined} onClick={() => setPlaying(true)}>
+                  <PlayIcon /> {playable.length > 1 ? "Play both videos" : "Play the video"}
+                </button>
+              )}
+              {alone && (
+                <button type="button" className="both" onClick={() => pick(which)}>
+                  Before and after
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {files.map((file) => (
+        <p className="cant" role="alert" key={file}>
+          {file} in the note&apos;s folder can&apos;t be shown here.
+        </p>
+      ))}
+      {reason && !fixVideo && fixPicture && <p className="why">{reason}</p>}
+    </>
   );
 }
 
-function Side({ name, onClick, children }: { name: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" title="Show it large" onClick={onClick}>
-      <h2>{name}</h2>
-      {children}
-    </button>
-  );
-}
+const Nothing = ({ video, children }: { video: boolean; children: ReactNode }) => (
+  <p className="none">
+    {video ? <VideoDots /> : <ImageDots />}
+    <span>{children}</span>
+  </p>
+);

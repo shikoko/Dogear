@@ -5,6 +5,7 @@ pub mod capture;
 pub mod clip;
 mod commands;
 pub mod error;
+mod fix_files;
 mod follow;
 pub mod note;
 mod note_box;

@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use crate::capture::lock;
 use crate::error::{Error, Result};
+use crate::fix_files::{is_here, set_aside, stamp_of};
 use crate::note::{Again, Note, Status, for_claude};
 
 /// A note and where it is. A note whose file can't be read is still listed, saying why.
@@ -23,6 +24,8 @@ pub struct Listed {
     pub folder: PathBuf,
     pub note: Note,
     pub unreadable: String,
+    /// Changes with Claude's pictures and videos, so that the notebook reads them again.
+    pub fix_stamp: u32,
 }
 
 pub struct Store {
@@ -70,6 +73,16 @@ fn write(folder: &Path, note: &Note) -> Result<()> {
     write_whole(&folder.join("note.json"), &serde_json::to_vec_pretty(note)?)
 }
 
+fn write_page(folder: &Path, note: &Note) -> Result<()> {
+    write_whole(&folder.join("note.md"), for_claude(note).as_bytes())
+}
+
+/// It's Claude's now, and note.md asks for what this version of Dogear asks for.
+fn to_claude(note: &mut Note) {
+    note.status = Status::Claude;
+    note.asked_for_video = note.wants_video();
+}
+
 impl Store {
     pub fn new(root: PathBuf) -> Self {
         Self { root, changing: Mutex::new(()) }
@@ -95,9 +108,10 @@ impl Store {
             }
         }
         let folder = parent.join(&id);
-        write(&folder, note)?;
-        fs::write(folder.join("note.md"), for_claude(note))?;
-        Ok(Listed { project, id, folder, note: note.clone(), unreadable: String::new() })
+        let note = Note { asked_for_video: note.wants_video(), ..note.clone() };
+        write(&folder, &note)?;
+        write_page(&folder, &note)?;
+        Ok(Listed { project, id, folder, note, unreadable: String::new(), fix_stamp: 0 })
     }
 
     /// The note's folder, making sure it is one: these names come from the window.
@@ -123,6 +137,12 @@ impl Store {
         Ok(note)
     }
 
+    /// It was copied for Claude. An older version of Dogear may have written its note.md.
+    pub fn give(&self, project: &str, id: &str) -> Result<()> {
+        let note = self.change(project, id, to_claude)?;
+        write_page(&self.folder(project, id)?, &note)
+    }
+
     /// The fix didn't do it: adds what you said about it, and gives the note back to Claude.
     pub fn send_back(&self, project: &str, id: &str, text: &str) -> Result<()> {
         let folder = self.folder(project, id)?;
@@ -131,11 +151,20 @@ impl Store {
             let picture = std::mem::take(&mut note.fix_picture);
             let fix_branch = std::mem::take(&mut note.fix_branch);
             let fix_steps = std::mem::take(&mut note.fix_steps);
-            let fix_picture = set_aside(&folder, &picture, note.still_wrong.len() + 1);
-            note.still_wrong.push(Again { fix, fix_branch, fix_steps, fix_picture, text: text.to_string() });
-            note.status = Status::Claude;
+            let video = std::mem::take(&mut note.fix_video);
+            let number = note.still_wrong.len() + 1;
+            note.still_wrong.push(Again {
+                fix,
+                fix_branch,
+                fix_steps,
+                fix_picture: set_aside(&folder, &picture, number),
+                fix_video: set_aside(&folder, &video, number),
+                why_no_after: std::mem::take(&mut note.why_no_after),
+                text: text.to_string(),
+            });
+            to_claude(note);
         })?;
-        write_whole(&folder.join("note.md"), for_claude(&note).as_bytes())
+        write_page(&folder, &note)
     }
 
     /// Takes back Fixed or Still wrong, so the note is there to check again.
@@ -151,6 +180,8 @@ impl Store {
                     note.fix_branch = again.fix_branch;
                     note.fix_steps = again.fix_steps;
                     note.fix_picture = again.fix_picture;
+                    note.fix_video = again.fix_video;
+                    note.why_no_after = again.why_no_after;
                     note.status = Status::Check;
                 }
                 None => taken_back = false,
@@ -160,7 +191,7 @@ impl Store {
         if !taken_back {
             return Err(Error::said("That note has changed since, so it can't be undone."));
         }
-        write_whole(&folder.join("note.md"), for_claude(&note).as_bytes())
+        write_page(&folder, &note)
     }
 
     /// Changes when any note is made, changed or deleted, by Dogear or by anything else.
@@ -168,8 +199,10 @@ impl Store {
         let mut hasher = DefaultHasher::new();
         for (_, parent) in folders(&self.root) {
             for (_, folder) in folders(&parent) {
-                let changed = fs::metadata(folder.join("note.json")).and_then(|file| file.modified()).ok();
-                (folder, changed).hash(&mut hasher);
+                // The folder's own time changes when a file is added to it, as a video of the fix is.
+                let changed = [&folder, &folder.join("note.json")]
+                    .map(|path| fs::metadata(path).and_then(|file| file.modified()).ok());
+                (stamp_of(&folder), folder, changed).hash(&mut hasher);
             }
         }
         hasher.finish()
@@ -185,7 +218,8 @@ impl Store {
                     Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => continue,
                     Err(problem) => (Note::default(), problem.to_string()),
                 };
-                notes.push(Listed { project: project.clone(), id, folder, note, unreadable });
+                let fix_stamp = stamp_of(&folder);
+                notes.push(Listed { project: project.clone(), id, folder, note, unreadable, fix_stamp });
             }
         }
         // The names start with the date and time.
@@ -201,20 +235,27 @@ impl Store {
     /// Fixed notes that still have their clip, because Dogear closed before the minute was over.
     pub fn bin_clips_left_behind(&self) {
         for listed in self.list() {
-            if listed.note.status == Status::Fixed && !listed.note.clip.is_empty() {
+            if listed.note.status == Status::Fixed && !(listed.note.clip.is_empty() && listed.note.fix_video.is_empty())
+            {
                 // If it can't be, the clip stays and the note still shows it.
                 let _ = self.bin_clip_if_fixed(&listed.project, &listed.id);
             }
         }
     }
 
-    /// The clip takes the most room, and isn't needed once the note is fixed.
+    /// Videos take the most room, and aren't needed once the note is fixed: neither yours nor Claude's.
     pub fn bin_clip_if_fixed(&self, project: &str, id: &str) -> Result<()> {
         let folder = self.folder(project, id)?;
-        if read(&folder)?.status != Status::Fixed {
+        let note = read(&folder)?;
+        if note.status != Status::Fixed {
             return Ok(());
         }
-        for name in ["clip.mp4", "frames"] {
+        let mut videos = vec!["clip.mp4", "frames"];
+        let from_claude =
+            note.still_wrong.iter().map(|again| again.fix_video.as_str()).chain([note.fix_video.as_str()]);
+        // Claude wrote these names.
+        videos.extend(from_claude.filter(|name| name.starts_with("fix") && is_here(&folder, name)));
+        for name in videos {
             if folder.join(name).exists() {
                 bin(&folder.join(name))?;
             }
@@ -222,6 +263,8 @@ impl Store {
         self.change(project, id, |note| {
             note.clip.clear();
             note.frames.clear();
+            note.fix_video.clear();
+            note.still_wrong.iter_mut().for_each(|again| again.fix_video.clear());
         })?;
         Ok(())
     }
@@ -238,22 +281,6 @@ fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
         .filter(|entry| entry.path().is_dir())
         .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
         .collect()
-}
-
-/// Gives the picture of a fix that didn't do it a name of its own, as the next one is saved
-/// under the same name. Only for a file in the note's folder: Claude wrote the name.
-fn set_aside(folder: &Path, picture: &str, number: usize) -> String {
-    let name = Path::new(picture);
-    if name.file_name() != Some(name.as_os_str()) || !folder.join(name).is_file() {
-        return String::new();
-    }
-    // Never the picture you took, say.
-    if !picture.starts_with("fix") {
-        return picture.to_string();
-    }
-    let ending = name.extension().and_then(|ending| ending.to_str()).unwrap_or("png");
-    let kept = format!("fix-{number}.{ending}");
-    fs::rename(folder.join(name), folder.join(&kept)).map_or_else(|_| picture.to_string(), |()| kept)
 }
 
 #[cfg(test)]
@@ -322,12 +349,14 @@ mod tests {
         store
             .change("A", &made.id, |note| {
                 note.fix_picture = "fix.png".into();
+                note.fix_video = "fix.mp4".into();
                 note.fix_branch = "fix/bench".into();
                 note.fix_steps = vec!["Pull".into()];
             })
             .unwrap();
         let before = store.list().remove(0).note;
         fs::write(made.folder.join("fix.png"), "first try").unwrap();
+        fs::write(made.folder.join("fix.mp4"), "first video").unwrap();
         store.send_back("A", &made.id, "It's in the wall").unwrap();
         let note = store.list().remove(0).note;
         assert_eq!((note.text.as_str(), note.status, note.fix.as_str()), ("Blocked", Status::Claude, ""));
@@ -338,15 +367,21 @@ mod tests {
                 fix_branch: "fix/bench".into(),
                 fix_steps: vec!["Pull".into()],
                 fix_picture: "fix-1.png".into(),
+                fix_video: "fix-1.mp4".into(),
+                why_no_after: String::new(),
                 text: "It's in the wall".into()
             }]
         );
         assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("> It's in the wall"));
         assert_eq!((note.fix_picture.as_str(), note.fix_branch.as_str(), note.fix_steps.len()), ("", "", 0));
         assert_eq!(fs::read_to_string(made.folder.join("fix-1.png")).unwrap(), "first try");
+        assert!(note.fix_video.is_empty() && made.folder.join("fix-1.mp4").is_file());
         // And back again.
         store.check_again("A", &made.id).unwrap();
-        assert_eq!(store.list().remove(0).note, Note { fix_picture: "fix-1.png".into(), ..before });
+        assert_eq!(
+            store.list().remove(0).note,
+            Note { fix_picture: "fix-1.png".into(), fix_video: "fix-1.mp4".into(), ..before }
+        );
         assert!(!fs::read_to_string(made.folder.join("note.md")).unwrap().contains("in the wall"));
     }
 
@@ -376,12 +411,16 @@ mod tests {
     }
 
     #[test]
-    fn only_a_picture_of_a_fix_is_set_aside() {
-        let folder = tempfile::tempdir().unwrap();
-        fs::write(folder.path().join("picture.png"), "yours").unwrap();
-        assert_eq!(set_aside(folder.path(), "picture.png", 1), "picture.png");
-        assert_eq!(set_aside(folder.path(), "../fix.png", 1), "");
-        assert_eq!(set_aside(folder.path(), "fix.png", 1), "");
+    fn an_older_note_asks_for_a_video_once_its_given_to_claude() {
+        let (_folder, store) = store();
+        let made = store.create("A", &Note { clip_seconds: 10.0, ..saying("Hi") }, at(1)).unwrap();
+        assert!(made.note.asked_for_video);
+        store.change("A", &made.id, |note| note.asked_for_video = false).unwrap();
+        fs::write(made.folder.join("note.md"), "what an older version wrote").unwrap();
+        store.give("A", &made.id).unwrap();
+        let note = store.list().remove(0).note;
+        assert!(note.asked_for_video && note.status == Status::Claude);
+        assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("fixVideo"));
     }
 
     #[test]
@@ -395,7 +434,11 @@ mod tests {
         let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
         let file = fs::File::options().write(true).open(made.folder.join("note.json")).unwrap();
         file.set_modified(later).unwrap();
-        assert_ne!(written, store.stamp());
+        let changed = store.stamp();
+        assert_ne!(written, changed);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(made.folder.join("fix.mp4"), "video").unwrap();
+        assert_ne!(changed, store.stamp());
     }
 
     #[test]

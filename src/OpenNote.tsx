@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as api from "./api";
-import { BinIcon, CheckIcon, CopyIcon, FolderIcon } from "./icons";
+import { BinIcon, CopyIcon, FolderIcon } from "./icons";
 import { copyText } from "./lib/clipboard";
 import { forClaude, placeOf, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
@@ -8,6 +8,7 @@ import { StatusLabel } from "./StatusLabel";
 import { StillWrong } from "./StillWrong";
 import { Tags } from "./Tags";
 import { Tries } from "./Tries";
+import { Verdict } from "./Verdict";
 import "./styles/open-note.css";
 
 interface Props {
@@ -63,14 +64,7 @@ export function OpenNote({ listed, change }: Props) {
         ) : (
           <div className="actions">
             {note.status === "check" && (
-              <>
-                <button type="button" className="main" onClick={() => void change(api.closeNote(listed))}>
-                  <CheckIcon /> Fixed
-                </button>
-                <button type="button" onClick={() => setWrong(true)}>
-                  Still wrong
-                </button>
-              </>
+              <Verdict onFixed={() => void change(api.closeNote(listed))} onWrong={() => setWrong(true)} />
             )}
             {!unreadable && (note.status === "new" || note.status === "claude") && (
               <button
