@@ -7,6 +7,7 @@ import { Settings } from "./Settings";
 const api = vi.hoisted(() => ({
   overview: vi.fn(),
   openApps: vi.fn(),
+  appPicture: vi.fn(),
   addApp: vi.fn(),
   removeApp: vi.fn(),
   setSeconds: vi.fn(),
@@ -15,6 +16,7 @@ const api = vi.hoisted(() => ({
   onChanged: vi.fn(),
 }));
 vi.mock("./api", () => api);
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 
 const NOW: Overview = {
   settings: { shortcut: "Ctrl+F9", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }] },
@@ -40,15 +42,17 @@ afterEach(cleanup);
 const status = async () => (await screen.findByRole("status")).textContent;
 
 describe("settings", () => {
-  it("says what's being recorded", async () => {
+  it("says what's being recorded, on the app's card too", async () => {
     api.overview.mockResolvedValue({ ...NOW, recording: { exe: "lantern.exe", title: "Level 2" } });
     render(<Settings />);
-    expect(await status()).toBe("Recording Lantern: Level 2");
+    expect(await status()).toBe("Recording Lantern");
+    expect(screen.getByText("Recording now")).toBeTruthy();
   });
 
   it("says when nothing is", async () => {
     render(<Settings />);
-    expect(await status()).toBe("Not recording. No app on the list is in front.");
+    expect(await status()).toBe("Not recording");
+    expect(screen.queryByText("Recording now")).toBeNull();
   });
 
   it("pauses and carries on", async () => {
@@ -59,6 +63,7 @@ describe("settings", () => {
 
   it("adds an open app that isn't on the list yet", async () => {
     render(<Settings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add an open app" }));
     await screen.findByRole("option", { name: "paint.exe (Untitled)" });
     expect(screen.queryByRole("option", { name: "lantern.exe (Lantern)" })).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText("App"), "paint.exe");

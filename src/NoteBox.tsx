@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import * as api from "./api";
 import { suggestedProject } from "./lib/names";
 import "./styles/note.css";
@@ -62,27 +62,37 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
     void save();
   }
 
-  const clip = note.seconds >= 0.5 ? `with the last ${Math.round(note.seconds)} s` : "";
   return (
     <>
-      <header>
-        <strong>{project}</strong> <span title={note.window}>{note.window}</span>
-      </header>
       <div className="middle">
         {note.picture && <img src={note.picture} alt="The window when you pressed the shortcut" />}
-        <textarea
-          autoFocus
-          aria-label="What's wrong?"
-          placeholder="What's wrong?"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKey}
-        />
+        <label>
+          <strong title={note.window}>{project}</strong>
+          <textarea
+            autoFocus
+            aria-label="What's wrong?"
+            placeholder="What's wrong?"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKey}
+          />
+        </label>
       </div>
-      <Foot problem={problem || note.problem} hint={`Enter saves ${clip}`.trim()} />
+      {note.strip.length > 0 && (
+        <div className="strip" aria-hidden="true">
+          {note.strip.map((picture, index) => (
+            <img key={index} src={picture} alt="" />
+          ))}
+        </div>
+      )}
+      <Foot problem={problem || note.problem} enter="Save">
+        {note.seconds >= 0.5 && `With the last ${count(Math.round(note.seconds) || 1)}`}
+      </Foot>
     </>
   );
 }
+
+const count = (seconds: number) => (seconds === 1 ? "second" : `${seconds} seconds`);
 
 function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.NoteView | null) => void }) {
   const [project, setProject] = useState(() => suggestedProject(note.exe));
@@ -91,7 +101,7 @@ function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.N
 
   async function add(event: FormEvent) {
     event.preventDefault();
-    if (adding) return;
+    if (adding || !project.trim()) return;
     setAdding(true);
     try {
       onAdded(await api.addAndNote(project));
@@ -103,30 +113,31 @@ function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.N
 
   return (
     <form onSubmit={(event) => void add(event)}>
-      <header>
-        <strong>Record {note.exe}?</strong>
-      </header>
-      <p>Dogear isn't recording this app. If you add it, its last seconds are kept while it's in front.</p>
-      <label>
-        Project
-        <input
-          autoFocus
-          value={project}
-          onChange={(event) => setProject(event.target.value)}
-          onFocus={(event) => event.target.select()}
-        />
-        <button disabled={adding || !project.trim()}>Add</button>
-      </label>
-      <Foot problem={problem} hint="Enter adds it" />
+      <strong>Record {note.exe}?</strong>
+      <p>It isn&apos;t on your list, so nothing has been recorded. Name a project for its notes to add it.</p>
+      <input
+        autoFocus
+        aria-label="Project"
+        value={project}
+        onChange={(event) => setProject(event.target.value)}
+        onFocus={(event) => event.target.select()}
+      />
+      <Foot problem={problem} enter="Add it" />
     </form>
   );
 }
 
-function Foot({ problem, hint }: { problem: string; hint: string }) {
+function Foot({ problem, enter, children }: { problem: string; enter: string; children?: ReactNode }) {
   return (
     <footer>
       {problem && <span role="alert">{problem}</span>}
-      <span className="keys">{hint}, Esc closes</span>
+      <span>
+        <kbd>Enter</kbd> {enter}
+      </span>
+      <span>
+        <kbd>Esc</kbd> Close
+      </span>
+      <span className="end">{children}</span>
     </footer>
   );
 }

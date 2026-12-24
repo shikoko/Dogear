@@ -1,94 +1,173 @@
-.settings {
-  max-width: 680px;
-  margin: 0 auto;
-  padding: 28px 24px;
+body.window-notebook,
+.window-notebook #root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
 
-.settings h2 {
-  margin: 28px 0 8px;
-  font-size: 15px;
+.settings {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 14px 26px 26px;
+  overflow: auto;
 }
 
 .settings p {
-  margin: 8px 0;
+  margin: 0 0 12px;
   color: var(--text-secondary);
 }
 
-.now {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.now::before {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  content: "";
-  background: var(--text-muted);
-  border-radius: 50%;
-}
-
-.now.on::before {
-  background: var(--danger);
-}
-
-.now span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .settings .problem {
-  padding: 8px 14px;
+  padding: 9px 14px;
   color: var(--danger-text);
-  border: 1px solid var(--danger);
+  background: #ff4d5a1f;
   border-radius: 8px;
 }
 
-.settings ul {
-  margin: 0;
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+  gap: 14px;
+  margin: 0 0 26px;
   padding: 0;
   list-style: none;
 }
 
-.settings li,
-.settings .row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  border-bottom: 1px solid var(--border);
+.app {
+  height: 172px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border-radius: 11px;
 }
 
-.settings li span {
+.app .picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 122px;
+  overflow: hidden;
+  font-size: 40px;
+  font-weight: 650;
+  color: var(--text-muted);
+  background: var(--bg-raised);
+}
+
+.app .picture img {
+  width: 100%;
+  height: 122px;
+  object-fit: cover;
+}
+
+.app .picture em {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  padding: 2px 9px;
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 600;
+  color: #2a0004;
+  background: var(--danger);
+  border-radius: 6px;
+}
+
+.app .name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 50px;
+  padding: 0 8px 0 14px;
+  white-space: nowrap;
+}
+
+.app .name span {
   flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
-.settings .row > :first-child {
-  width: 170px;
-  color: var(--text-secondary);
+.app .name button {
+  padding: 0 9px;
 }
 
-.settings code {
+.app.add {
+  width: 100%;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1.5px dashed var(--border-strong);
+}
+
+button.app.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+button.app.add:hover {
+  color: var(--text);
+  background: var(--bg-panel);
+}
+
+form.app.add {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 14px;
+}
+
+form.app.add > div {
+  display: flex;
+  gap: 6px;
+}
+
+form.app.add select,
+form.app.add input {
+  width: 100%;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  height: 98px;
+  padding: 13px 16px 15px;
+  background: var(--bg-panel);
+  border-radius: 11px;
+}
+
+.choice > span {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.choice select {
+  width: 100%;
+  font-weight: 600;
+}
+
+.choice .folder {
+  max-width: 100%;
+  padding-bottom: 6px;
+  overflow-wrap: anywhere;
   user-select: all;
 }
 
-.add {
+.shortcut {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
 }
 
-.add select {
-  flex: 1;
-  min-width: 0;
+.shortcut kbd {
+  background: var(--border-strong);
 }
 
 .shortcut.listening {

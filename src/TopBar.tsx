@@ -1,0 +1,63 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useState } from "react";
+import type { Overview } from "./api";
+import { CrossIcon, Mark, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RestoreIcon } from "./icons";
+import "./styles/top-bar.css";
+
+/** The notebook's title bar: what's being recorded now, and the window's own buttons. */
+export function TopBar({ now, onPause }: { now: Overview; onPause: (paused: boolean) => void }) {
+  const { paused } = now.settings;
+  return (
+    <header className="top-bar" data-tauri-drag-region>
+      <Mark />
+      <strong data-tauri-drag-region>Dogear</strong>
+      <span className={now.recording && !paused ? "recording on" : "recording"} role="status">
+        {recordingWords(now)}
+      </span>
+      <button
+        type="button"
+        className="quiet"
+        title={paused ? "Carry on recording" : "Pause recording"}
+        aria-label={paused ? "Carry on recording" : "Pause recording"}
+        onClick={() => onPause(!paused)}
+      >
+        {paused ? <PlayIcon /> : <PauseIcon />}
+      </button>
+      <WindowButtons />
+    </header>
+  );
+}
+
+function recordingWords({ settings, recording }: Overview): string {
+  if (settings.paused) return "Recording is paused";
+  if (!recording) return "Not recording";
+  return `Recording ${settings.apps.find((app) => app.exe === recording.exe)?.project ?? recording.exe}`;
+}
+
+/** Minimize, maximize and close, as the window has no frame of its own. */
+function WindowButtons() {
+  const [maximized, setMaximized] = useState(false);
+  useEffect(() => {
+    const update = () => void getCurrentWindow().isMaximized().then(setMaximized);
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return (
+    <div className="window-buttons">
+      <button type="button" aria-label="Minimize" onClick={() => void getCurrentWindow().minimize()}>
+        <MinimizeIcon />
+      </button>
+      <button
+        type="button"
+        aria-label={maximized ? "Restore" : "Maximize"}
+        onClick={() => void getCurrentWindow().toggleMaximize()}
+      >
+        {maximized ? <RestoreIcon /> : <MaximizeIcon />}
+      </button>
+      <button type="button" className="close" aria-label="Close" onClick={() => void getCurrentWindow().close()}>
+        <CrossIcon />
+      </button>
+    </div>
+  );
+}

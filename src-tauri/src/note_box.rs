@@ -5,16 +5,15 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Instant;
 
-use base64::Engine;
-use base64::prelude::BASE64_STANDARD;
 use chrono::{DateTime, Local};
-use fast_image_resize::Resizer;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::capture::{self, Still, lock, small_jpeg};
+use crate::capture::{self, lock};
+use crate::clip;
 use crate::error::{Error, Result};
 use crate::note::Note;
+use crate::preview;
 use crate::save::{self, Kept};
 use crate::state::{CHANGED, Dogear};
 use crate::target::{self, Target};
@@ -48,6 +47,8 @@ pub struct View {
     project: Option<String>,
     /// The picture, small, as an address an image can have.
     picture: String,
+    /// A few pictures from the clip, very small, in order.
+    strip: Vec<String>,
     /// How long the clip is, in seconds.
     seconds: f64,
     problem: String,
@@ -55,12 +56,14 @@ pub struct View {
 
 impl Pending {
     fn view(&self) -> View {
+        let strip = clip::strip(&self.kept.frames, self.kept.length);
         View {
             number: self.number,
             exe: self.target.exe.clone(),
             window: self.target.title.clone(),
             project: self.project.clone(),
-            picture: self.kept.still.as_ref().and_then(small).unwrap_or_default(),
+            picture: self.kept.still.as_ref().and_then(preview::small).unwrap_or_default(),
+            strip: strip.iter().filter_map(|jpeg| preview::tiny(jpeg)).collect(),
             seconds: self.kept.length.as_secs_f64(),
             problem: self.problem.clone(),
         }
@@ -85,11 +88,6 @@ impl Pending {
             Err(problem) => self.problem = format!("{} {problem}", self.problem).trim().to_string(),
         }
     }
-}
-
-fn small(still: &Still) -> Option<String> {
-    let jpeg = small_jpeg(&mut Resizer::new(), &still.rgba, still.width, still.height).ok()?;
-    Some(format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(jpeg)))
 }
 
 /// The shortcut was pressed. This is the main thread, so only what can't wait happens here:

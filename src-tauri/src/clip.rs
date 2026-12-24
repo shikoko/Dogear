@@ -41,6 +41,16 @@ pub fn pictures(frames: &[ClipFrame], length: Duration) -> Vec<(Duration, Arc<[u
     chosen
 }
 
+/// The picture showing at each of a few moments, evenly spread: a strip to look at. A window
+/// that didn't change gives the same picture again.
+pub fn strip(frames: &[ClipFrame], length: Duration) -> Vec<Arc<[u8]>> {
+    if frames.is_empty() {
+        return Vec::new();
+    }
+    let moment = |step| length * step as u32 / (PICTURES as u32 - 1);
+    (0..PICTURES).map(|step| frames[showing(frames, moment(step))].jpeg.clone()).collect()
+}
+
 /// Fits a picture into the video's size, for a window that was resized while recording.
 fn fitted(picture: DynamicImage, width: u32, height: u32) -> RgbImage {
     if (picture.width(), picture.height()) == (width, height) {
@@ -115,6 +125,8 @@ mod tests {
     fn a_still_window_gives_one_picture() {
         assert_eq!(pictures(&[frame(0, "a")], Duration::from_secs(10)).len(), 1);
         assert!(pictures(&[], Duration::ZERO).is_empty());
+        assert_eq!(strip(&[frame(0, "a")], Duration::from_secs(10)).len(), PICTURES);
+        assert!(strip(&[], Duration::ZERO).is_empty());
     }
 
     #[test]

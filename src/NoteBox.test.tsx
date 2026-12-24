@@ -19,6 +19,7 @@ const NOTE: NoteView = {
   window: "Lantern",
   project: "Lantern",
   picture: "data:image/jpeg;base64,",
+  strip: [],
   seconds: 10,
   problem: "",
 };

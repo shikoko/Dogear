@@ -32,7 +32,7 @@ export function ShortcutField({ shortcut, onChange }: Props) {
       onBlur={() => setListening(false)}
       onKeyDown={onKey}
     >
-      {listening ? "Press the new shortcut…" : shortcut}
+      {listening ? "Press the new shortcut…" : shortcut.split("+").map((key) => <kbd key={key}>{key}</kbd>)}
     </button>
   );
 }

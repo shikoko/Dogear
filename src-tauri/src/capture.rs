@@ -178,6 +178,11 @@ impl Recorder {
         lock(&self.session).as_ref().filter(|s| !s.control.is_finished()).map(|s| s.hwnd)
     }
 
+    /// The newest picture of the window being recorded.
+    pub fn latest(&self) -> Option<Arc<[u8]>> {
+        lock(&self.session).as_ref().and_then(|session| lock(&session.ring).latest())
+    }
+
     /// The last seconds of this window, up to `now`.
     pub fn clip(&self, hwnd: isize, now: Instant) -> (Vec<ClipFrame>, Duration) {
         match lock(&self.session).as_ref() {

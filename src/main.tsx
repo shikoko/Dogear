@@ -1,3 +1,4 @@
+import "@fontsource-variable/instrument-sans";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

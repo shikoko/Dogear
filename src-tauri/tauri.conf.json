@@ -19,8 +19,9 @@
         "height": 740,
         "minWidth": 760,
         "minHeight": 480,
+        "decorations": false,
         "theme": "Dark",
-        "backgroundColor": "#14161b"
+        "backgroundColor": "#0b0b0c"
       },
       {
         "label": "note",

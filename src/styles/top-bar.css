@@ -1,0 +1,62 @@
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding-left: 18px;
+  user-select: none;
+}
+
+.recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.recording::before {
+  width: 9px;
+  height: 9px;
+  content: "";
+  background: var(--border-strong);
+  border-radius: 50%;
+}
+
+.recording.on::before {
+  background: var(--danger);
+}
+
+.top-bar .quiet {
+  padding: 0 9px;
+}
+
+.window-buttons {
+  display: flex;
+  height: 100%;
+}
+
+.window-buttons button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border-radius: 0;
+}
+
+.window-buttons button:hover {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.window-buttons .close:hover {
+  background: #c42b1c;
+}
+
+.window-buttons button:focus-visible {
+  outline-offset: -3px;
+}

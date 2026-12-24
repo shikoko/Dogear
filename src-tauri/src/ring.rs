@@ -39,6 +39,11 @@ impl Ring {
         }
     }
 
+    /// The newest picture.
+    pub fn latest(&self) -> Option<Arc<[u8]>> {
+        self.shots.back().map(|shot| shot.jpeg.clone())
+    }
+
     /// The clip that ends at `now`, and how long it is.
     pub fn clip(&self, now: Instant) -> (Vec<ClipFrame>, Duration) {
         let begins = now.checked_sub(self.span);

@@ -14,6 +14,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::overview,
             commands::open_apps,
+            commands::app_picture,
             commands::add_app,
             commands::remove_app,
             commands::set_seconds,

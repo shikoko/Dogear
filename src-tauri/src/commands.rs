@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::settings::{LONGEST, SHORTEST, Settings};
 use crate::state::Dogear;
 use crate::target::{self, Target};
-use crate::{shortcut, tray};
+use crate::{preview, shortcut, tray};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +43,11 @@ pub fn overview(dogear: State<'_, Dogear>) -> Overview {
 #[tauri::command(async)]
 pub fn open_apps() -> Vec<Target> {
     target::open_apps()
+}
+
+#[tauri::command(async)]
+pub fn app_picture(dogear: State<'_, Dogear>, exe: String) -> Option<String> {
+    preview::of_app(&dogear, &exe)
 }
 
 #[tauri::command(async)]
