@@ -58,6 +58,9 @@ Choices made on the way:
 - A video is short if you've only just come back to the window: recording starts again each time. The note says so.
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
   needs nothing from Dogear. Only apps on the list are listened to, and never while recording is paused.
+- The copied message has your whole sentence. **Copy all** on the New group copies its notes together, when they're all of one
+  project: a message goes to one Claude.
+- Claude writes which branch its fix is on (`fixBranch`), and the open note shows it.
 - **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
   you said to `note.json` (`stillWrong`) and `note.md`.
 - The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.

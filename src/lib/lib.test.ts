@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { suggestedProject } from "./names";
-import { secondsBefore, when } from "./notes";
+import { placeOf, secondsFrom, when } from "./notes";
 import { shortcutFrom } from "./shortcut";
 
 const press = (code: string, held: string[] = []) =>
@@ -36,9 +36,11 @@ it("suggests a project from the program's name", () => {
   expect(suggestedProject("feast-of_the forgotten.exe")).toBe("Feast of the forgotten");
 });
 
-it("reads how long before the shortcut a frame was", () => {
-  expect(secondsBefore("frames/03-7.1s-before.jpg")).toBe(7.1);
-  expect(secondsBefore("picture.png")).toBeNull();
+it("reads when a frame was, from the shortcut", () => {
+  expect(secondsFrom("frames/03-7.1s-before.jpg")).toBe(-7.1);
+  expect(Object.is(secondsFrom("frames/08-0.0s-before.jpg"), 0)).toBe(true);
+  expect(secondsFrom("frames/10-2.0s-after.jpg")).toBe(2);
+  expect(secondsFrom("picture.png")).toBeNull();
 });
 
 it("says when a note was made", () => {
@@ -47,4 +49,11 @@ it("says when a note was made", () => {
   expect(when(new Date(2026, 2, 4, 23, 0).toISOString(), now)).toBe("Yesterday");
   expect(when(new Date(2026, 2, 3, 9, 0).toISOString(), now)).toMatch(/3/);
   expect(when("", now)).toBe("");
+});
+
+it("says where you were, from whatever the app said", () => {
+  const at = (place?: Record<string, unknown>) => placeOf({ place } as Parameters<typeof placeOf>[0]);
+  expect(at({ level: "Town", position: { x: 1204.5, y: -310, z: 92.1 } })).toBe("Town, 1205 -310 92");
+  expect(at({ level: 3, position: "here" })).toBe("");
+  expect(at()).toBe("");
 });

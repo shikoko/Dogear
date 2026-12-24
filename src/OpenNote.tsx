@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { BinIcon, CheckIcon, CopyIcon, FolderIcon } from "./icons";
 import { copyText } from "./lib/clipboard";
-import { forClaude, when } from "./lib/notes";
+import { forClaude, placeOf, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
 import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
@@ -18,11 +18,11 @@ export function OpenNote({ listed, change }: Props) {
   const { note, unreadable } = listed;
   const [wrong, setWrong] = useState(false);
   const [copied, setCopied] = useState(false);
-  const where = [listed.project, when(note.at), note.window === listed.project ? "" : note.window];
+  const where = [listed.project, when(note.at), note.window === listed.project ? "" : note.window, placeOf(note)];
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
   async function copy(then: () => Promise<void>) {
-    const done = await change(copyText(forClaude(listed)).then(then));
+    const done = await change(copyText(forClaude([listed])).then(then));
     setCopied(done);
     return done;
   }
@@ -55,6 +55,11 @@ export function OpenNote({ listed, change }: Props) {
           <section>
             <h2>What Claude changed</h2>
             <p>{note.fix}</p>
+            {note.fixBranch && (
+              <small>
+                On the branch <b>{note.fixBranch}</b>
+              </small>
+            )}
           </section>
         )}
         {wrong && note.status === "check" ? (

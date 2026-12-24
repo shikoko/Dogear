@@ -58,6 +58,8 @@ export interface Listed {
     text: string;
     status: Status;
     fix: string;
+    /** The git branch the fix is on. */
+    fixBranch?: string;
     stillWrong?: { fix: string; text: string }[];
     app: string;
     window: string;
@@ -68,6 +70,8 @@ export interface Listed {
     clip: string;
     frames: string[];
     clipSeconds: number;
+    /** What the app said about where you were: anything can be in it. */
+    place?: Record<string, unknown>;
     problem: string;
   };
 }

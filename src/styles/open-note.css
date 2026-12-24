@@ -68,7 +68,7 @@
   color: var(--text-faint);
 }
 
-.frames button:last-child small,
+.frames small.now,
 .frames button[aria-pressed="true"] small {
   color: var(--accent);
 }

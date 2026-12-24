@@ -2,13 +2,17 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { useState } from "react";
 import type { Listed } from "./api";
 import { PlayIcon } from "./icons";
-import { inFolder, secondsBefore } from "./lib/notes";
+import { inFolder, secondsFrom } from "./lib/notes";
 
-/** When a frame was showing, counted back from the shortcut. */
-function timeOf(frame: string): string {
-  const seconds = secondsBefore(frame);
+/** When a frame was showing, counted from the shortcut. */
+function timeOf(seconds: number | null): string {
   if (seconds === null) return "";
-  return seconds === 0 ? "0s" : `-${seconds}s`;
+  return `${seconds > 0 ? "+" : ""}${seconds}s`;
+}
+
+function described(seconds: number | null): string {
+  if (seconds === null) return "A moment from the video";
+  return `${Math.abs(seconds)} seconds ${seconds > 0 ? "after" : "before"}`;
 }
 
 /** The big picture, the clip, and the clip's frames to step through. */
@@ -45,7 +49,7 @@ export function Pictures({ listed }: { listed: Listed }) {
             <button
               type="button"
               key={file}
-              aria-label={`${secondsBefore(file) ?? "Some"} seconds before`}
+              aria-label={described(secondsFrom(file))}
               aria-pressed={!playing && file === frame}
               onClick={() => {
                 setPlaying(false);
@@ -54,7 +58,7 @@ export function Pictures({ listed }: { listed: Listed }) {
               }}
             >
               <img src={address(file)} alt="" decoding="async" />
-              <small>{timeOf(file)}</small>
+              <small className={secondsFrom(file) === 0 ? "now" : undefined}>{timeOf(secondsFrom(file))}</small>
             </button>
           ))}
         </div>

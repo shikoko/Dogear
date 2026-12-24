@@ -35,9 +35,22 @@ export function projects(notes: Listed[]): [string, number][] {
   return [...open].sort(([a], [b]) => a.localeCompare(b));
 }
 
-/** What you paste to Claude. note.md says the rest. */
-export function forClaude(note: Listed): string {
-  return `Please fix what this note from Dogear describes. Start with ${inFolder(note, "note.md")}, which says where the pictures are and what to do when it's fixed.`;
+/** What you paste to Claude: your words, and where the rest is. */
+export function forClaude(notes: Listed[]): string {
+  const about = "note.md says where the pictures are and what to do when it's fixed.";
+  const [first, ...others] = notes.map((it) => `"${it.note.text}"\n${inFolder(it, "note.md")}`);
+  if (others.length === 0) return `Please fix this, which I noted with Dogear:\n\n${first ?? ""}\n\nStart with that file: ${about}`;
+  const list = [first, ...others].map((words, index) => `${index + 1}. ${words}`).join("\n\n");
+  return `Please fix these ${notes.length} things, which I noted with Dogear:\n\n${list}\n\nStart each one with its file: ${about}`;
+}
+
+/** Where you were in the app, if it said: the level, and the coordinates. */
+export function placeOf({ place }: Listed["note"]): string {
+  if (!place) return "";
+  const { x, y, z } = (place.position ?? {}) as Record<string, unknown>;
+  const spot = [x, y, z].filter((side) => typeof side === "number").map((side) => Math.round(side));
+  const level = typeof place.level === "string" ? place.level : "";
+  return [level, spot.join(" ")].filter(Boolean).join(", ");
 }
 
 /** Windows' kind of path if the folder has one. */
@@ -46,10 +59,12 @@ export function inFolder({ folder }: Listed, file: string): string {
   return [folder, ...file.split("/")].join(slash);
 }
 
-/** "frames/03-7.1s-before.jpg" was showing 7.1 seconds before the shortcut. */
-export function secondsBefore(frame: string): number | null {
-  const found = /-(\d+(?:\.\d+)?)s-before/.exec(frame);
-  return found ? Number(found[1]) : null;
+/** "frames/03-7.1s-before.jpg" was showing 7.1 seconds before the shortcut, so it gives -7.1. */
+export function secondsFrom(frame: string): number | null {
+  const found = /-(\d+(?:\.\d+)?)s-(before|after)/.exec(frame);
+  if (!found) return null;
+  const seconds = Number(found[1]);
+  return found[2] === "before" && seconds > 0 ? -seconds : seconds;
 }
 
 /** When a note was made, short enough for the list: the time today, the day before that. */

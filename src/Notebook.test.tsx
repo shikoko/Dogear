@@ -71,7 +71,28 @@ describe("the notebook", () => {
     const user = await open(NEW);
     await user.click(button("Copy for Claude"));
     expect(writeText.mock.calls[0]?.[0]).toContain("C:\\Dogear\\Lantern\\1\\note.md");
+    expect(writeText.mock.calls[0]?.[0]).toContain("The bench blocks the door");
     expect(api.givenToClaude).toHaveBeenCalledWith(NEW);
+  });
+
+  it("copies all the new notes together", async () => {
+    const other = note("6", { text: "The lamp hums" });
+    const user = await open(NEW, other, CHECK);
+    await user.click(button("Copy all 2"));
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(writeText.mock.calls[0]?.[0]).toMatch(/1\. "The bench blocks the door"[^]*2\. "The lamp hums"/);
+    await screen.findByText("Copied 2 notes. Paste them to Claude.");
+    expect(api.givenToClaude.mock.calls).toEqual([[NEW], [other]]);
+  });
+
+  it("doesn't mix projects when it copies notes together", async () => {
+    await open(NEW, note("7", { text: "Too many weeds" }, { project: "Garden" }));
+    expect(screen.queryByRole("button", { name: /Copy all/ })).toBeNull();
+  });
+
+  it("says which branch a fix is on", async () => {
+    await open(note("8", { text: "Dark", status: "check", fix: "Added a lamp", fixBranch: "fix/lamp" }));
+    expect(screen.getByText("fix/lamp")).toBeTruthy();
   });
 
   it("leaves a note where it is if it couldn't be copied", async () => {

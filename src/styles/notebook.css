@@ -87,7 +87,7 @@ body.window-notebook,
   overflow: auto;
 }
 
-.list button {
+.card {
   position: relative;
   display: flex;
   gap: 11px;
@@ -100,13 +100,30 @@ body.window-notebook,
   border-radius: 6px;
 }
 
-.list button:hover {
+.card:hover {
   background: var(--bg-hover);
 }
 
-.list button[aria-current="true"],
-.list button[aria-current="true"]:hover {
+.card[aria-current="true"],
+.card[aria-current="true"]:hover {
   background: var(--bg-raised);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.heading button {
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 10px;
+}
+
+.list [role="status"] {
+  margin: 4px 2px 0;
+  color: var(--text-secondary);
 }
 
 .thumbnail {
@@ -119,8 +136,8 @@ body.window-notebook,
   border-radius: 4px;
 }
 
-.list button[aria-current="true"] .thumbnail,
-.list button[aria-current="true"] .tags > span {
+.card[aria-current="true"] .thumbnail,
+.card[aria-current="true"] .tags > span {
   background: var(--bg-raised-hover);
 }
 
@@ -157,7 +174,7 @@ body.window-notebook,
   color: var(--text-faint);
 }
 
-.list button[aria-current="true"] small {
+.card[aria-current="true"] small {
   color: var(--text-muted);
 }
 

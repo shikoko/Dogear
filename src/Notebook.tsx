@@ -1,6 +1,7 @@
 import { useState } from "react";
 import * as api from "./api";
-import { type Filter, grouped, keyOf, shown } from "./lib/notes";
+import { copyText } from "./lib/clipboard";
+import { type Filter, forClaude, grouped, keyOf, shown } from "./lib/notes";
 import { NoteList } from "./NoteList";
 import { OpenNote } from "./OpenNote";
 import { Settings } from "./Settings";
@@ -23,6 +24,14 @@ export function Notebook() {
   const listed = groups.flatMap((group) => group.notes);
   const open = listed.find((note) => keyOf(note) === picked) ?? listed[0];
   const problems = [problem, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
+
+  /** Copies first: a note that says it's with Claude must have been given to it. */
+  function copyAll(together: api.Listed[]) {
+    const give = async () => {
+      for (const note of together) await api.givenToClaude(note);
+    };
+    return change(copyText(forClaude(together)).then(give));
+  }
 
   function show(next: Filter) {
     setFilter(next);
@@ -47,7 +56,7 @@ export function Notebook() {
         {showing === "settings" && <Settings now={now} change={change} />}
         {showing === "notes" && open && (
           <>
-            <NoteList groups={groups} open={keyOf(open)} onOpen={(note) => setPicked(keyOf(note))} />
+            <NoteList groups={groups} open={keyOf(open)} onOpen={(note) => setPicked(keyOf(note))} onCopy={copyAll} />
             <OpenNote key={keyOf(open)} listed={open} change={change} />
           </>
         )}
