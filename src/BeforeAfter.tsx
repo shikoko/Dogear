@@ -1,10 +1,9 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { type ReactNode, useState } from "react";
 import type { Listed } from "./api";
 import { ImageDots, VideoDots } from "./dots";
 import { PlayIcon } from "./icons";
+import { address } from "./lib/address";
 import { whyNoAfter } from "./lib/checking";
-import { inFolder } from "./lib/notes";
 import { useTogether } from "./useTogether";
 import "./styles/before-after.css";
 
@@ -20,7 +19,6 @@ export function BeforeAfter({ listed }: { listed: Listed }) {
   const files = failed.listed === listed ? failed.files : [];
   const good = (file: string) => (files.includes(file) ? "" : file);
   const fail = (file: string) => () => setFailed({ listed, files: [...files, file] });
-  const address = (file: string) => convertFileSrc(inFolder(listed, file));
   const together = useTogether(playing, files.length);
 
   const sides = (["before", "after"] as const).filter((which) => !alone || alone === which);
@@ -45,7 +43,7 @@ export function BeforeAfter({ listed }: { listed: Listed }) {
             <div className={`side ${which}`} key={which}>
               {playing && video && (
                 <video
-                  src={address(video)}
+                  src={address(listed, video)}
                   aria-label={which === "before" ? "Your video" : "Claude's video of it fixed"}
                   controls
                   preload="auto"
@@ -62,10 +60,10 @@ export function BeforeAfter({ listed }: { listed: Listed }) {
                   onClick={() => pick(which)}
                 >
                   {still ? (
-                    <img src={address(still)} alt={names[which]} decoding="async" onError={fail(still)} />
+                    <img src={address(listed, still)} alt={names[which]} decoding="async" onError={fail(still)} />
                   ) : (
                     // Its first picture.
-                    <video src={address(video)} muted preload="auto" onError={fail(video)} />
+                    <video src={address(listed, video)} muted preload="auto" onError={fail(video)} />
                   )}
                 </button>
               )}

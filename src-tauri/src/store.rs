@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use crate::capture::lock;
 use crate::error::{Error, Result};
+use crate::fix_files::{is_here, set_aside, stamp_of};
 use crate::note::{Again, Note, Status, for_claude};
 
 /// A note and where it is. A note whose file can't be read is still listed, saying why.
@@ -23,6 +24,8 @@ pub struct Listed {
     pub folder: PathBuf,
     pub note: Note,
     pub unreadable: String,
+    /// Changes with Claude's pictures and videos, so that the notebook reads them again.
+    pub fix_stamp: u32,
 }
 
 pub struct Store {
@@ -108,7 +111,7 @@ impl Store {
         let note = Note { asked_for_video: note.wants_video(), ..note.clone() };
         write(&folder, &note)?;
         write_page(&folder, &note)?;
-        Ok(Listed { project, id, folder, note, unreadable: String::new() })
+        Ok(Listed { project, id, folder, note, unreadable: String::new(), fix_stamp: 0 })
     }
 
     /// The note's folder, making sure it is one: these names come from the window.
@@ -199,7 +202,7 @@ impl Store {
                 // The folder's own time changes when a file is added to it, as a video of the fix is.
                 let changed = [&folder, &folder.join("note.json")]
                     .map(|path| fs::metadata(path).and_then(|file| file.modified()).ok());
-                (folder, changed).hash(&mut hasher);
+                (stamp_of(&folder), folder, changed).hash(&mut hasher);
             }
         }
         hasher.finish()
@@ -215,7 +218,8 @@ impl Store {
                     Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => continue,
                     Err(problem) => (Note::default(), problem.to_string()),
                 };
-                notes.push(Listed { project: project.clone(), id, folder, note, unreadable });
+                let fix_stamp = stamp_of(&folder);
+                notes.push(Listed { project: project.clone(), id, folder, note, unreadable, fix_stamp });
             }
         }
         // The names start with the date and time.
@@ -277,27 +281,6 @@ fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
         .filter(|entry| entry.path().is_dir())
         .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
         .collect()
-}
-
-/// Gives the picture or video of a fix that didn't do it a name of its own, as the next one is saved
-/// under the same name. Only for a file in the note's folder: Claude wrote the name.
-fn set_aside(folder: &Path, picture: &str, number: usize) -> String {
-    let name = Path::new(picture);
-    if !is_here(folder, picture) {
-        return String::new();
-    }
-    // Never the picture you took, say.
-    if !picture.starts_with("fix") {
-        return picture.to_string();
-    }
-    let ending = name.extension().and_then(|ending| ending.to_str()).unwrap_or("png");
-    let kept = format!("fix-{number}.{ending}");
-    fs::rename(folder.join(name), folder.join(&kept)).map_or_else(|_| picture.to_string(), |()| kept)
-}
-
-/// It names a file that's in the note's folder, and nothing outside it.
-fn is_here(folder: &Path, name: &str) -> bool {
-    Path::new(name).file_name() == Some(Path::new(name).as_os_str()) && folder.join(name).is_file()
 }
 
 #[cfg(test)]
@@ -438,15 +421,6 @@ mod tests {
         let note = store.list().remove(0).note;
         assert!(note.asked_for_video && note.status == Status::Claude);
         assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("fixVideo"));
-    }
-
-    #[test]
-    fn only_a_picture_of_a_fix_is_set_aside() {
-        let folder = tempfile::tempdir().unwrap();
-        fs::write(folder.path().join("picture.png"), "yours").unwrap();
-        assert_eq!(set_aside(folder.path(), "picture.png", 1), "picture.png");
-        assert_eq!(set_aside(folder.path(), "../fix.png", 1), "");
-        assert_eq!(set_aside(folder.path(), "fix.png", 1), "");
     }
 
     #[test]

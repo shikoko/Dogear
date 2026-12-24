@@ -191,7 +191,7 @@ pub fn for_claude(note: &Note) -> String {
              `[\"Pull\", \"Build\", \"Restart the game\"]`. Fixes on the same branch are checked together, so write \
              the same step the same way in each. Leave `fixSteps` out if there's nothing to do.\n\n";
     page += if note.wants_video() { SHOW_A_VIDEO } else { SHOW_A_PICTURE };
-    page += "\n\nLeave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
+    page += "\n\nFinish that file before you change `note.json`. Leave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
              `fixed` yourself.\n";
     page
 }

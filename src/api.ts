@@ -64,6 +64,8 @@ export interface Listed {
   id: string;
   folder: string;
   unreadable: string;
+  /** Changes with Claude's pictures and videos. */
+  fixStamp?: number;
   note: {
     text: string;
     status: Status;

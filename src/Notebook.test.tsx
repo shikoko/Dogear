@@ -96,15 +96,15 @@ describe("the notebook", () => {
   });
 
   it("shows Claude's picture of the fix beside yours, and either one large", async () => {
-    const user = await open(note("9", { text: "Dark", status: "check", fix: "Added a lamp", fixPicture: "fix.png" }));
+    const user = await open(note("9", { text: "Dark", status: "check", fix: "Added a lamp", fixPicture: "fix.png" }, { fixStamp: 7 }));
     const yours = () => screen.queryByAltText("The window when you made this note");
     const claudes = () => screen.queryByAltText("Claude's picture of it fixed");
     expect([yours()?.getAttribute("src"), claudes()?.getAttribute("src")]).toEqual([
       "asset:C:\\Dogear\\Lantern\\9\\picture.png",
-      "asset:C:\\Dogear\\Lantern\\9\\fix.png",
+      "asset:C:\\Dogear\\Lantern\\9\\fix.png?v=7",
     ]);
     await user.click(claudes() as HTMLElement);
-    expect([yours(), claudes()?.getAttribute("src")]).toEqual([null, "asset:C:\\Dogear\\Lantern\\9\\fix.png"]);
+    expect([yours(), claudes()?.getAttribute("src")]).toEqual([null, "asset:C:\\Dogear\\Lantern\\9\\fix.png?v=7"]);
     await user.click(button("Before and after"));
     fireEvent.error(claudes() as HTMLElement);
     expect(claudes()).toBeNull();

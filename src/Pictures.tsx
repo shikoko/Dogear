@@ -1,9 +1,9 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { useState } from "react";
 import type { Listed } from "./api";
 import { BeforeAfter } from "./BeforeAfter";
 import { PlayIcon } from "./icons";
-import { inFolder, secondsFrom } from "./lib/notes";
+import { address } from "./lib/address";
+import { secondsFrom } from "./lib/notes";
 
 /** When a frame was showing, counted from the shortcut. */
 function timeOf(seconds: number | null): string {
@@ -24,7 +24,6 @@ export function Pictures({ listed }: { listed: Listed }) {
   const [broken, setBroken] = useState(false);
   const large = frames.includes(frame);
   const fixed = !!fixPicture || !!fixVideo;
-  const address = (file: string) => convertFileSrc(inFolder(listed, file));
   const still = large ? frame : picture || frames.at(-1);
 
   if (!still && !clip && !fixed) return null;
@@ -33,8 +32,8 @@ export function Pictures({ listed }: { listed: Listed }) {
       {fixed && !large && <BeforeAfter listed={listed} />}
       {(!fixed || large) && (
         <div className="shot">
-          {playing && clip && <video src={address(clip)} autoPlay controls loop onError={() => setBroken(true)} />}
-          {!playing && still && <img src={address(still)} alt="The window when you made this note" decoding="async" />}
+          {playing && clip && <video src={address(listed, clip)} autoPlay controls loop onError={() => setBroken(true)} />}
+          {!playing && still && <img src={address(listed, still)} alt="The window when you made this note" decoding="async" />}
           {fixed && (
             <button type="button" className="both" onClick={() => setFrame("")}>
               Before and after
@@ -64,7 +63,7 @@ export function Pictures({ listed }: { listed: Listed }) {
                 setFrame(file === frame && !playing ? "" : file);
               }}
             >
-              <img src={address(file)} alt="" decoding="async" />
+              <img src={address(listed, file)} alt="" decoding="async" />
               <small className={secondsFrom(file) === 0 ? "now" : undefined}>{timeOf(secondsFrom(file))}</small>
             </button>
           ))}
