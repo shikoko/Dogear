@@ -72,5 +72,24 @@ $opened = Wait-For 60 { Get-Process dogear -ErrorAction SilentlyContinue | Where
 if (-not $opened -or -not (Wait-For 60 { Find-Window })) { Stop-Check "Dogear didn't open again after the update." }
 Write-Output "Dogear updated itself to $new and opened again."
 
+# The button in the settings starts a look in another way than Dogear does by itself. It's off while Dogear looks.
+function Find-Button([string]$Name) {
+  $window = Find-Window
+  if (-not $window) { return }
+  Find-Named $window "Descendants" $Name | Select-Object -First 1
+}
+function Press($Button) { $Button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Find-Free-Check { $check = Find-Button "Check for updates"; if ($check -and $check.Current.IsEnabled) { $check } }
+# With no apps added, Dogear opens on its settings.
+if (-not (Wait-For 60 { Find-Button "Check for updates" })) { Stop-Check "The settings don't show Check for updates." }
+# Dogear looks by itself 10 seconds after it opens.
+Start-Sleep -Seconds 20
+$check = Wait-For 100 { Find-Free-Check }
+if (-not $check) { Stop-Check "Dogear is still looking for updates by itself." }
+Press $check
+Start-Sleep -Seconds 2
+if (-not (Wait-For 100 { Find-Free-Check })) { Stop-Check "Check for updates never ended." }
+Write-Output "Check for updates works too."
+
 if ((Get-Content $note) -ne "A note") { Stop-Check "The update touched the notes." }
 Write-Output "The notes are still there."
