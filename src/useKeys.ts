@@ -21,11 +21,14 @@ export function useKeys(keys: Keys | null) {
       if (!action) return;
       // Space would also press the button you clicked last, and a letter would be typed in what opens.
       event.preventDefault();
+      // An arrow would also seek in a video you clicked.
+      event.stopPropagation();
       // Or the browser would now draw a line around that button.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       if (!event.repeat || name.startsWith("arrow")) action();
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before the page's own parts get the key.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 }

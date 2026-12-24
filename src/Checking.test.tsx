@@ -210,6 +210,18 @@ describe("checking notes", () => {
     play.mockRestore();
   });
 
+  it("doesn't pass the arrows on to a video you clicked", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10 }));
+    await user.click(button("Play the video"));
+    const video = screen.getByLabelText("Your video");
+    const seek = vi.fn();
+    video.addEventListener("keydown", seek);
+    fireEvent.keyDown(video, { key: "ArrowLeft" });
+    fireEvent.keyDown(video, { key: "ArrowRight" });
+    expect(seek).not.toHaveBeenCalled();
+  });
+
   it("says when there's nothing to check", async () => {
     await check(note("1", "Bench", { status: "new" }));
     expect(screen.getByText("Nothing to check")).toBeTruthy();
