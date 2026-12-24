@@ -1,0 +1,96 @@
+.settings {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 28px 24px;
+}
+
+.settings h2 {
+  margin: 28px 0 8px;
+  font-size: 15px;
+}
+
+.settings p {
+  margin: 8px 0;
+  color: var(--text-secondary);
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.now::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  content: "";
+  background: var(--text-muted);
+  border-radius: 50%;
+}
+
+.now.on::before {
+  background: var(--danger);
+}
+
+.now span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings .problem {
+  padding: 8px 14px;
+  color: var(--danger-text);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+}
+
+.settings ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings li,
+.settings .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings li span {
+  flex: 1;
+  color: var(--text-muted);
+}
+
+.settings .row > :first-child {
+  width: 170px;
+  color: var(--text-secondary);
+}
+
+.settings code {
+  user-select: all;
+}
+
+.add {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.add select {
+  flex: 1;
+  min-width: 0;
+}
+
+.shortcut.listening {
+  color: var(--fold);
+}

@@ -8,6 +8,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::store::{folder_name, write_whole};
 
+/// The shortest and the longest a clip can be, in seconds.
+pub const SHORTEST: u64 = 3;
+pub const LONGEST: u64 = 30;
+
 /// An app Dogear may record, and the project its notes go to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppRule {
@@ -51,7 +55,7 @@ impl Settings {
     }
 
     fn sensible(mut self) -> Self {
-        self.seconds = self.seconds.clamp(3, 30);
+        self.seconds = self.seconds.clamp(SHORTEST, LONGEST);
         self
     }
 }

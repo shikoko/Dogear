@@ -1,0 +1,77 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Overview } from "./api";
+import { Settings } from "./Settings";
+
+const api = vi.hoisted(() => ({
+  overview: vi.fn(),
+  openApps: vi.fn(),
+  addApp: vi.fn(),
+  removeApp: vi.fn(),
+  setSeconds: vi.fn(),
+  setPaused: vi.fn(),
+  setShortcut: vi.fn(),
+  onChanged: vi.fn(),
+}));
+vi.mock("./api", () => api);
+
+const NOW: Overview = {
+  settings: { shortcut: "Ctrl+F9", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }] },
+  folder: "C:\\Users\\you\\Dogear",
+  recording: null,
+  recordingProblem: "",
+  settingsProblem: "",
+  shortcutProblem: "",
+  secondsRange: [3, 30],
+};
+
+beforeEach(() => {
+  for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
+  api.overview.mockResolvedValue(NOW);
+  api.onChanged.mockResolvedValue(() => {});
+  api.openApps.mockResolvedValue([
+    { exe: "lantern.exe", title: "Lantern" },
+    { exe: "paint.exe", title: "Untitled" },
+  ]);
+});
+afterEach(cleanup);
+
+const status = async () => (await screen.findByRole("status")).textContent;
+
+describe("settings", () => {
+  it("says what's being recorded", async () => {
+    api.overview.mockResolvedValue({ ...NOW, recording: { exe: "lantern.exe", title: "Level 2" } });
+    render(<Settings />);
+    expect(await status()).toBe("Recording Lantern: Level 2");
+  });
+
+  it("says when nothing is", async () => {
+    render(<Settings />);
+    expect(await status()).toBe("Not recording. No app on the list is in front.");
+  });
+
+  it("pauses and carries on", async () => {
+    render(<Settings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Pause recording" }));
+    expect(api.setPaused).toHaveBeenCalledWith(true);
+  });
+
+  it("adds an open app that isn't on the list yet", async () => {
+    render(<Settings />);
+    await screen.findByRole("option", { name: "paint.exe (Untitled)" });
+    expect(screen.queryByRole("option", { name: "lantern.exe (Lantern)" })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("App"), "paint.exe");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(api.addApp).toHaveBeenCalledWith("paint.exe", "Paint");
+  });
+
+  it("changes the shortcut, and says why if it can't", async () => {
+    api.setShortcut.mockRejectedValue("Another app already uses Ctrl+Shift+A. Choose another shortcut.");
+    render(<Settings />);
+    await userEvent.click(await screen.findByRole("button", { name: /^Shortcut: Ctrl\+F9/ }));
+    await userEvent.keyboard("{Control>}{Shift>}[KeyA]{/Shift}{/Control}");
+    expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Shift+A");
+    expect((await screen.findByRole("alert")).textContent).toContain("Another app already uses");
+  });
+});

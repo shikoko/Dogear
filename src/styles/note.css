@@ -1,0 +1,108 @@
+/* The note box: a page with its top right corner folded over. The window is see-through, so
+   the corner behind the fold shows the app. */
+body.window-note {
+  background: transparent;
+  overflow: hidden;
+}
+
+.note {
+  --corner: 30px;
+  position: relative;
+  height: 100vh;
+  padding: 12px 14px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px 0 10px 10px;
+  clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%);
+}
+
+.note,
+.note form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note form {
+  flex: 1;
+}
+
+.fold {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: var(--corner);
+  height: var(--corner);
+  background: linear-gradient(to top right, var(--fold) 50%, transparent 50%);
+  border-bottom-left-radius: 6px;
+}
+
+.note header {
+  display: flex;
+  gap: 8px;
+  padding-right: var(--corner);
+  white-space: nowrap;
+}
+
+.note header span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.note p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.note .middle {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+}
+
+.note img {
+  width: 132px;
+  height: 100%;
+  object-fit: contain;
+  background: var(--bg);
+  border-radius: 6px;
+}
+
+.note textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  resize: none;
+}
+
+.note label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.note input {
+  flex: 1;
+  min-width: 0;
+}
+
+.note footer {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.note [role="alert"] {
+  color: var(--danger-text);
+}
+
+.note .keys {
+  flex: none;
+  margin-left: auto;
+}

@@ -21,6 +21,22 @@
         "minHeight": 480,
         "theme": "Dark",
         "backgroundColor": "#14161b"
+      },
+      {
+        "label": "note",
+        "title": "Dogear note",
+        "visible": false,
+        "width": 440,
+        "height": 212,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "theme": "Dark"
       }
     ],
     "security": {

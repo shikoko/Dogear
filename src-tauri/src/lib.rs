@@ -3,10 +3,15 @@
 pub mod app;
 pub mod capture;
 pub mod clip;
+mod commands;
 pub mod error;
+mod follow;
 pub mod note;
+mod note_box;
 pub mod ring;
+mod save;
 pub mod settings;
+mod shortcut;
 mod state;
 pub mod store;
 pub mod target;

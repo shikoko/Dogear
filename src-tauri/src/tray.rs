@@ -4,6 +4,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
+use crate::capture::lock;
 use crate::state::Dogear;
 use crate::windows;
 
@@ -31,7 +32,7 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
             let _ = set_paused(app, !paused);
             tick(app);
         }
-        "quit" => app.exit(0),
+        "quit" => save_and_quit(app),
         _ => {}
     })
     .on_tray_icon_event(|tray, event| {
@@ -50,6 +51,16 @@ pub fn set_paused(app: &AppHandle, paused: bool) -> crate::error::Result<()> {
     })?;
     tick(app);
     Ok(())
+}
+
+/// Quits once a note that's being saved has its picture and clip.
+fn save_and_quit(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let dogear = app.state::<Dogear>();
+        let _saved = lock(&dogear.saving);
+        app.exit(0);
+    });
 }
 
 fn tick(app: &AppHandle) {
