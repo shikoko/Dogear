@@ -5,6 +5,7 @@ It works the same way as in Tributary and Mathom.
 - **A merge into `develop` is a beta,** like `0.2.0-beta.4`. The Build workflow builds the setup, signs it for updates, tests
   it on Windows and publishes it as a pre-release. Copies of Dogear that get betas are offered it (**Settings**,
   **Updates**, **Betas**). The newest five are kept. A merge of only documentation isn't built.
+  Then the beta before it is installed on GitHub's Windows machine and has to update itself to the new one.
 - **A merge into `main` is a release,** offered to everyone.
 - **To try a branch,** open **Actions**, **Build**, **Run workflow** and choose it. The setup is in the run's
   **Artifacts**. It isn't signed for updates.

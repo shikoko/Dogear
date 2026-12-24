@@ -1,0 +1,76 @@
+# Installs an older beta and lets it update itself from GitHub to the newest one, as someone's PC would:
+#
+#   .github/scripts/updates-work.ps1 <the older setup>
+#
+# For a machine without Dogear: it installs for real, and makes a notes folder in the user's folder.
+param([Parameter(Mandatory)][string]$Setup)
+$ErrorActionPreference = "Stop"
+$channel = "https://raw.githubusercontent.com/shikoko/dogear/updates/beta/latest.json"
+$registry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dogear"
+$log = "$env:LOCALAPPDATA\io.github.shikoko.dogear\logs\setup.log"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+
+function Stop-Check([string]$Why) {
+  Write-Output "::error::$Why"
+  if (Test-Path $log) { Get-Content $log }
+  $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+  [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+  $picture.Save("$PWD\screen.png")
+  Write-Output "What Dogear's window says:"
+  $window = Find-Window
+  if ($window) {
+    $window.FindAll("Descendants", [System.Windows.Automation.Condition]::TrueCondition) |
+      ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }
+  }
+  exit 1
+}
+function Wait-For([int]$Seconds, [scriptblock]$Find) {
+  $until = (Get-Date).AddSeconds($Seconds)
+  while ((Get-Date) -lt $until) {
+    $found = & $Find
+    if ($found) { return $found }
+    Start-Sleep -Milliseconds 500
+  }
+}
+function Find-Named($Inside, [string]$Scope, [string]$Name) {
+  $named = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $Name
+  $Inside.FindAll($Scope, $named)
+}
+# Dogear has hidden windows of the same name, which Windows doesn't list here.
+function Find-Window { Find-Named ([System.Windows.Automation.AutomationElement]::RootElement) "Children" "Dogear" | Select-Object -First 1 }
+function Get-Version { (Get-ItemProperty $registry).DisplayVersion }
+
+$note = "$env:USERPROFILE\Dogear\Lantern\kept.txt"
+New-Item -ItemType Directory -Force (Split-Path $note) | Out-Null
+Set-Content $note "A note"
+
+Start-Process $Setup -ArgumentList "/S", "/NS" -Wait
+$old = Get-Version
+$folder = (Get-ItemProperty $registry).InstallLocation.Trim('"')
+Write-Output "Installed $old in $folder."
+
+# GitHub can go on answering with the channel as it was for five minutes, and Dogear only looks
+# again after six hours.
+$new = Wait-For 420 {
+  $offered = (Invoke-RestMethod $channel).version
+  if ($offered -ne $old) { $offered } else { Start-Sleep -Seconds 10 }
+}
+if (-not $new) { Stop-Check "The beta channel still offers $old." }
+Write-Output "The beta channel offers $new."
+
+Start-Process "$folder\dogear.exe"
+if (-not (Wait-For 60 { Find-Window })) { Stop-Check "Dogear's window didn't open." }
+$button = Wait-For 180 { $window = Find-Window; if ($window) { Find-Named $window "Descendants" "Restart to update" | Select-Object -First 1 } }
+if (-not $button) { Stop-Check "Dogear didn't offer to restart to update." }
+Write-Output "Dogear found the update by itself and downloaded it."
+
+$before = (Get-Process dogear).Id
+$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+if (-not (Wait-For 180 { (Get-Version) -eq $new })) { Stop-Check "Windows still lists Dogear $(Get-Version), not $new." }
+$opened = Wait-For 60 { Get-Process dogear -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $before } }
+if (-not $opened -or -not (Wait-For 60 { Find-Window })) { Stop-Check "Dogear didn't open again after the update." }
+Write-Output "Dogear updated itself to $new and opened again."
+
+if ((Get-Content $note) -ne "A note") { Stop-Check "The update touched the notes." }
+Write-Output "The notes are still there."
