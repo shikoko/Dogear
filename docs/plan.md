@@ -67,6 +67,11 @@ while you type what's still wrong. There, Enter sends it, as in the note box, an
 **A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
 `fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
 
+**Version numbers.** An app can say its version in its live file. The note keeps it, and the notebook, `note.md` and the
+copied message all give it. Claude can answer with `fixVersion`, the first version with the fix. An open note in **Check
+this** then says to update first, if the running app is surely older (`running.rs`, `lib/version.ts`). Only versions made
+of numbers and dots are compared. For any others, the notebook gives both and you decide.
+
 **A note with a video gets an After video.** `note.md` asks Claude for one (`fixVideo`), with a picture (`fixPicture`) if
 it can't, and the reason (`whyNoAfter`). A note with only an image asks for a picture. Before and After start together and
 wait for each other at the end (`useTogether.ts`). `askedForVideo` says that Claude was asked, as older notes weren't. A

@@ -3,6 +3,7 @@ import * as api from "./api";
 import { BeforeAfter } from "./BeforeAfter";
 import { BranchBar } from "./BranchBar";
 import { CheckQueue } from "./CheckQueue";
+import { UpdateFirst, WhereFixed } from "./FixVersion";
 import { BinIcon, FolderIcon } from "./icons";
 import { JustDone } from "./JustDone";
 import { answered, asChecked, byBranch, nextAfter, sentBack } from "./lib/checking";
@@ -23,13 +24,15 @@ interface Props {
   done: string[];
   onDone: (done: string[]) => void;
   change: (asked: Promise<void>) => Promise<boolean>;
+  /** The versions of the apps that are running. */
+  running: api.Running[];
   /** To the other notes. */
   onBack: () => void;
 }
 
 /** Goes through what Claude fixed, one note at a time. Notes on the same branch come one after another. The ones you've
     answered stay, so that you can go back and change your answer, and all of them are shown together at the end. */
-export function Checking({ notes, done, onDone, change, onBack }: Props) {
+export function Checking({ notes, done, onDone, change, running, onBack }: Props) {
   /** Empty at the end. */
   const [picked, setPicked] = useState("");
   const [wrong, setWrong] = useState(false);
@@ -115,11 +118,13 @@ export function Checking({ notes, done, onDone, change, onBack }: Props) {
       {/* Only this scrolls, so that everything else stays where it is from note to note. */}
       <div className="body" key={`${keyOf(open)} words`}>
         <h1 className={note.text.length > 90 ? "long" : undefined}>{note.text}</h1>
+        <UpdateFirst listed={seen} apps={running} />
         {note.problem && <p className="missing">{note.problem}</p>}
         <Tries listed={seen} />
         <section>
           <h2>What Claude changed</h2>
           <p>{note.fix || "Claude didn't say."}</p>
+          <WhereFixed listed={seen} apps={running} />
         </section>
         {said && (
           <section>

@@ -20,6 +20,7 @@ export const OVERVIEW: Overview = {
   shortcutProblem: "",
   secondsRange: [3, 30],
   update: { version: "0.2.0-beta.12", supported: true, betas: true, stage: "idle", found: "", checked: null, problem: "" },
+  running: [{ project: "The Garden of Forgotten Things", version: "2026.12.24.1735" }],
 };
 
 export function note(id: string, status: Status, text: string, project = "Lantern", rest: Partial<Listed["note"]> = {}): Listed {
@@ -52,7 +53,12 @@ export const NOTES: Listed[] = [
     fix: "Added a lamp by the well.",
     fixBranch: "fix/a-lamp-by-the-well-in-the-garden",
     branch: "feature/a-new-garden-behind-the-old-bakery",
-    place: { level: "Lvl_TheGardenOfForgottenThings", position: { x: -134234, y: -185501, z: 11661 }, commit: "3f9c2b7e1d4a" },
+    place: { level: "Lvl_TheGardenOfForgottenThings", position: { x: -134234, y: -185501, z: 11661 }, commit: "3f9c2b7e1d4a", version: "0.4.11-nightly.20261224" },
+    fixVersion: "0.4.12-nightly.20261225",
+  }),
+  note("6", "check", "The gate opens the wrong way", "The Garden of Forgotten Things", {
+    fix: "Turned the gate around.",
+    fixVersion: "2026.12.25.1840",
   }),
   note("4", "claude", "Donaudampfschifffahrtsgesellschaftskapitän can't be selected"),
   note("5", "fixed", "No sound", "Lantern", { picture: "", clip: "", frames: [], clipSeconds: 0 }),

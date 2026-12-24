@@ -24,16 +24,20 @@ every note, so the app can be moved.
 
 ## What's in it
 
-Everything is optional. The file can be up to 64 KB. With `commit` or `builtAt`, Claude is asked to check whether the problem
-was already fixed in a newer build before changing anything.
+Everything is optional. The file can be up to 64 KB. With `version`, `commit` or `builtAt`, Claude is asked to check
+whether the problem was already fixed in a newer build before changing anything.
 
 | Name | What it is |
 | --- | --- |
 | `log` | The full path of the log this process writes. Dogear keeps its last 300 lines in the note, as `log.txt` |
 | `folder` | The full path of the project's folder, or one inside it. Dogear reads which git branch it's on |
+| `version` | The version of the running build, as text in the app's own way of writing it, like `0.4.12` |
 | `commit` | The full hash of the commit the running build was made from, not where the branch is now |
 | `builtAt` | When that build was made, with the time zone, like `2026-12-24T17:40:00+02:00` |
 | Anything else | Kept in the note as it is, under `place`, and shown to Claude |
+
+With `version`, Claude can say which version has a fix, and Dogear warns when the running one is older. It can only compare
+versions made of numbers and dots. For any others it shows both.
 
 The notebook shows `level`, `position`, the build and the branch in the open note.
 
@@ -43,6 +47,7 @@ A game could say:
 {
   "log": "D:\\Projects\\my-game\\Saved\\Logs\\MyGame.log",
   "folder": "D:\\Projects\\my-game",
+  "version": "0.4.12",
   "commit": "3f9c2b7e1d4a5068b9c7d2e1f0a3b4c5d6e7f809",
   "builtAt": "2026-12-24T17:40:00+02:00",
   "level": "Town",

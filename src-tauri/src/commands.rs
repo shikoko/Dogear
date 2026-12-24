@@ -7,6 +7,7 @@ use tauri::{AppHandle, State};
 
 use crate::capture::lock;
 use crate::error::Result;
+use crate::running::Running;
 use crate::settings::{LONGEST, SHORTEST, Settings};
 use crate::state::Dogear;
 use crate::target::{self, Target};
@@ -26,6 +27,8 @@ pub struct Overview {
     /// The shortest and the longest a clip can be, in seconds.
     seconds_range: (u64, u64),
     update: Update,
+    /// The versions of the apps that are running, for the ones that say it.
+    running: Vec<Running>,
 }
 
 #[tauri::command]
@@ -40,6 +43,7 @@ pub fn overview(app: AppHandle, dogear: State<'_, Dogear>) -> Overview {
         shortcut_problem: lock(&dogear.shortcut_problem).clone(),
         seconds_range: (SHORTEST, LONGEST),
         update: updates::now(&app),
+        running: lock(&dogear.running).clone(),
     }
 }
 

@@ -21,9 +21,9 @@ export const answered = (listed: Listed) => listed.note.status === "fixed" || se
 export function asChecked(listed: Listed): Listed {
   const last = listed.note.stillWrong?.at(-1);
   if (!last || !sentBack(listed)) return listed;
-  const { fix, fixBranch, fixSteps, fixPicture, fixVideo, fixIsPreview, whyNoAfter } = last;
+  const { fix, fixBranch, fixSteps, fixVersion, fixPicture, fixVideo, fixIsPreview, whyNoAfter } = last;
   const stillWrong = listed.note.stillWrong?.slice(0, -1);
-  const checked = { fix, fixBranch, fixSteps, fixPicture, fixVideo, fixIsPreview, whyNoAfter, stillWrong };
+  const checked = { fix, fixBranch, fixSteps, fixVersion, fixPicture, fixVideo, fixIsPreview, whyNoAfter, stillWrong };
   return { ...listed, note: { ...listed.note, ...checked } };
 }
 

@@ -33,6 +33,9 @@ pub struct Note {
     /// What to do before the fix shows, in order: "Pull", "Build".
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "one_or_more")]
     pub fix_steps: Vec<String>,
+    /// The app's first version with the fix, in the app's own words.
+    #[serde(skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub fix_version: String,
     /// Claude's picture of it fixed, from the running app: a file in the note's folder.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fix_picture: String,
@@ -99,6 +102,8 @@ pub struct Again {
     pub fix_branch: String,
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "one_or_more")]
     pub fix_steps: Vec<String>,
+    #[serde(skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub fix_version: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fix_picture: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -119,6 +124,26 @@ fn is_false(it: &bool) -> bool {
 fn yes<'de, D: Deserializer<'de>>(from: D) -> Result<bool, D::Error> {
     let written = Value::deserialize(from)?;
     Ok(written == true || written.as_str().is_some_and(|word| word.eq_ignore_ascii_case("true")))
+}
+
+/// Claude writes this by hand: a version can look like a number, and anything else is left out.
+fn text<'de, D: Deserializer<'de>>(from: D) -> Result<String, D::Error> {
+    Ok(words(Some(&Value::deserialize(from)?)))
+}
+
+/// Text or a number, as one line.
+fn words(value: Option<&Value>) -> String {
+    let said = match value {
+        Some(Value::String(said)) => said.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        _ => String::new(),
+    };
+    said.trim().lines().next().unwrap_or_default().trim().to_string()
+}
+
+/// The version of the app that's running, if it says one: text in the app's own words.
+pub fn version_of(place: &Map<String, Value>) -> String {
+    words(place.get("version"))
 }
 
 /// Claude writes this by hand: one step that isn't in a list mustn't make the note unreadable.
@@ -168,6 +193,9 @@ pub fn for_claude(note: &Note) -> String {
         if !again.fix_branch.is_empty() {
             page += &format!("It's on the git branch `{}`.\n\n", again.fix_branch);
         }
+        if !again.fix_version.is_empty() {
+            page += &format!("It's in version `{}`.\n\n", again.fix_version);
+        }
         if !again.fix_picture.is_empty() {
             page += &format!("Its picture: `{}`\n\n", again.fix_picture);
         }
@@ -207,7 +235,7 @@ pub fn for_claude(note: &Note) -> String {
         .place
         .clone()
         .into_iter()
-        .filter(|(name, value)| !(BUILD.contains(&name.as_str()) && value.is_string()))
+        .filter(|(name, value)| !BUILD.contains(&name.as_str()) || in_code(name, value).is_empty())
         .collect();
     if !place.is_empty() {
         let place = serde_json::to_string_pretty(&place).unwrap_or_default();
@@ -227,6 +255,10 @@ pub fn for_claude(note: &Note) -> String {
              `fixSteps` to a list of what the person has to do before it shows, in order and in a few words each, like \
              `[\"Pull\", \"Build\", \"Restart the game\"]`. Fixes on the same branch are checked together, so write \
              the same step the same way in each. Leave `fixSteps` out if there's nothing to do.\n\n";
+    if !version_of(&note.place).is_empty() {
+        page += "This app has version numbers. Set `fixVersion` to the first version that has the fix, written the way the \
+                 app writes it, so that the person knows when to look. Leave it out if you don't know it yet.\n\n";
+    }
     page += if note.wants_video() { SHOW_A_VIDEO } else { SHOW_A_PICTURE };
     page += &format!("\n\n{A_PREVIEW}");
     page += "\n\nFinish that file before you change `note.json`. Leave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
@@ -235,23 +267,29 @@ pub fn for_claude(note: &Note) -> String {
 }
 
 /// What an app says about the build that's running (docs/telling-dogear.md).
-const BUILD: [&str; 2] = ["commit", "builtAt"];
+const BUILD: [&str; 3] = ["version", "commit", "builtAt"];
+
+/// What it says about its build, ready to stand between backticks. Only the version can be a number.
+fn in_code(name: &str, value: &Value) -> String {
+    if name == "version" || value.is_string() { words(Some(value)).replace('`', "") } else { String::new() }
+}
 
 /// The build the person was using, and what to do with that.
 fn build(place: &Map<String, Value>) -> String {
-    let [commit, built] = BUILD.map(|name| {
-        let said = place.get(name).and_then(Value::as_str).unwrap_or_default();
-        said.lines().next().unwrap_or_default().replace('`', "").trim().to_string()
-    });
-    let mut line = match (commit.is_empty(), built.is_empty()) {
-        (true, true) => return String::new(),
-        (false, true) => format!("- **The build being used:** from commit `{commit}`."),
-        (true, false) => format!("- **The build being used:** built at `{built}`."),
-        (false, false) => format!("- **The build being used:** from commit `{commit}`, built at `{built}`."),
+    let said = |name: &str, before: &str| {
+        let words = place.get(name).map(|value| in_code(name, value)).unwrap_or_default();
+        (!words.is_empty()).then(|| format!("{before} `{words}`"))
     };
-    line += " Before you change anything, check whether this was already fixed after that. If it was, change nothing, and \
-             say in `fix` which commit fixed it.\n";
-    line
+    let parts = [said("version", "version"), said("commit", "from commit"), said("builtAt", "built at")];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+    format!(
+        "- **The build being used:** {}. Before you change anything, check whether this was already fixed after that. If \
+         it was, change nothing, and say in `fix` which commit or version fixed it.\n",
+        parts.join(", ")
+    )
 }
 
 fn quoted(text: &str) -> String {
@@ -320,6 +358,29 @@ mod tests {
         assert!(both.contains("\"level\"") && !both.contains("\"commit\""));
         assert!(!page(r#"{ "commit": "abc123" }"#).contains("```"));
         assert!(!page(r#"{ "level": "Town", "commit": 7 }"#).contains("already fixed"));
+    }
+
+    #[test]
+    fn claude_is_told_the_version_and_asked_for_the_fixs() {
+        let page = |place: &str| for_claude(&Note { place: serde_json::from_str(place).unwrap(), ..Note::default() });
+        let both = page(r#"{ "version": " 0.4.12-dev\nmore ", "commit": "abc123" }"#);
+        assert!(both.contains("version `0.4.12-dev`, from commit `abc123`.") && both.contains("`fixVersion`"));
+        assert!(!both.contains("\"version\""));
+        assert!(page(r#"{ "version": 12 }"#).contains("version `12`"));
+        // It's kept as it is if it isn't what was expected, and the rest works without it.
+        let odd = page(r#"{ "version": { "major": 1 } }"#);
+        assert!(odd.contains("\"major\": 1") && !odd.contains("fixVersion") && !odd.contains("build being used"));
+        let again = Again { fix_version: "0.4.11".into(), ..Again::default() };
+        assert!(for_claude(&Note { still_wrong: vec![again], ..Note::default() }).contains("It's in version `0.4.11`"));
+    }
+
+    #[test]
+    fn a_fixs_version_reads_however_claude_wrote_it() {
+        let version = |written: &str| {
+            let note: Note = serde_json::from_str(&format!(r#"{{ "text": "Hi", "fixVersion": {written} }}"#)).unwrap();
+            note.fix_version
+        };
+        assert_eq!([version(r#"" 1.5 ""#), version("1.5"), version("null"), version("[1]")], ["1.5", "1.5", "", ""]);
     }
 
     #[test]

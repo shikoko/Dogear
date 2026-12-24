@@ -28,6 +28,11 @@ it("says the level, the position and the build, from whatever the app said", () 
   }
 });
 
+it("says only the version, if the app has one", () => {
+  expect(buildOf(at({ version: " 0.4.12-dev ", commit: "3f9c2b7e1d4a5068" }))).toBe("0.4.12-dev");
+  expect([buildOf(at({ version: 12 })), buildOf(at({ version: { major: 1 } }))]).toEqual(["12", ""]);
+});
+
 it("says the time also for another day", () => {
   const now = new Date(2026, 2, 5, 15, 0);
   expect(dayAndTime(new Date(2026, 2, 5, 9, 5).toISOString(), now)).toMatch(/^\D?9:05/);

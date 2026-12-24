@@ -35,8 +35,8 @@ fn process(hwnd: isize) -> u32 {
     pid
 }
 
-/// Works for programs run as administrator too, which only give out this much.
-fn program(pid: u32) -> Option<String> {
+/// The program's file name, in lower case. Works for programs run as administrator too, which only give out this much.
+pub fn program(pid: u32) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
     unsafe {

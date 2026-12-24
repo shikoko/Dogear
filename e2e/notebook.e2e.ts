@@ -25,7 +25,10 @@ test("a round of checking ends on the answers, and one can be changed", async ({
   await openPage(page, notebook);
   await page.getByRole("button", { name: /^Check this/ }).click();
   await page.keyboard.press("f");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 fixed");
+  await expect(page.getByText(/^Update first: the fix is in/)).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+  await page.keyboard.press("f");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 fixed");
   expect(await cutOff(page)).toEqual([]);
   await page.getByRole("list").getByRole("button", { name: /Too dark by the well/ }).click();
   await page.getByRole("button", { name: "Undo" }).click();

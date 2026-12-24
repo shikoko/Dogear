@@ -35,6 +35,13 @@ export interface Overview {
   shortcutProblem: string;
   secondsRange: [number, number];
   update: Update;
+  /** The versions of the apps that are running, for the ones that say it. */
+  running: Running[];
+}
+
+export interface Running {
+  project: string;
+  version: string;
 }
 
 /** The version of Dogear that's running, and a newer one if there is one (updates.rs). */
@@ -77,6 +84,7 @@ export interface Again {
   fixBranch?: string;
   fixSteps?: string[];
   fixPicture?: string;
+  fixVersion?: string;
   fixVideo?: string;
   fixIsPreview?: boolean;
   whyNoAfter?: string;
@@ -99,6 +107,8 @@ export interface Listed {
     fixBranch?: string;
     /** What to do before the fix shows, in order. */
     fixSteps?: string[];
+    /** The app's first version with the fix, in the app's own words. */
+    fixVersion?: string;
     /** Claude's picture of it fixed. */
     fixPicture?: string;
     /** Claude's video of it fixed. */
