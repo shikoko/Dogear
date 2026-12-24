@@ -11,6 +11,7 @@ use crate::error::Result;
 use crate::note_box::Wanted;
 use crate::pending::Pending;
 use crate::running::Running;
+use crate::saving::Saving;
 use crate::settings::{self, Settings};
 use crate::store::Store;
 use crate::target::Target;
@@ -35,8 +36,8 @@ pub struct Dogear {
     pub pressing: AtomicBool,
     /// What was asked for by pressing one again before the note box opened.
     pub pressed_again: Mutex<Option<Wanted>>,
-    /// Held while a note's picture and clip are saved, so that Quit can wait for them.
-    pub saving: Mutex<()>,
+    /// The notes whose picture and clip are being saved, so that Quit can wait for them.
+    pub saving: Saving,
     /// Why the settings are the defaults, if they couldn't be read.
     pub settings_problem: String,
     /// Why a shortcut doesn't work, if one doesn't.
@@ -60,7 +61,7 @@ impl Dogear {
             pending: Mutex::new(None),
             pressing: AtomicBool::new(false),
             pressed_again: Mutex::new(None),
-            saving: Mutex::new(()),
+            saving: Saving::default(),
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),
             settling: Mutex::new(()),
