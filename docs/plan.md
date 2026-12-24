@@ -18,18 +18,19 @@ All in `src-tauri/src`, with tests:
 | `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
 | `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
 | `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
-| `commands.rs`, `src/Settings.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
+| `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
+| `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
 | `preview.rs` | The pictures shown in the note box and the settings |
 
-The steps are the ones below. Step 1 was run on Windows. **Steps 2 to 5 and 7 haven't been tried in the real app yet:**
-they were written in the cloud, where only the tests and the windows' pages can be run. "Not checked yet" lists what to try.
+The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
+editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
+**The notebook hasn't been tried in the real app yet.** "Not checked yet" lists what to try.
 
 `examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
 
 **The look** is the one Bogdan chose from five drawings: `docs/look.jpg`, with a made-up game. A sidebar, the list of
-notes and the open note beside it, on black, with a big picture and the clip's frames. The note box and the settings have
-it already. The sidebar comes with the notebook in step 6. The font is Instrument Sans, which comes with the app.
+notes and the open note beside it, on black, with a big picture and the clip's frames. The font is Instrument Sans, which comes with the app.
 
 Choices made on the way:
 
@@ -40,20 +41,23 @@ Choices made on the way:
 - An app's card in the settings shows it as it is now if it's being recorded, or else the picture from its newest note, or
   its first letter. No picture is kept just for the card.
 - Quit waits for a note's clip to be saved.
+- **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
+  you said to `note.json` (`stillWrong`) and `note.md`.
+- The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.
+- A game run from the Unreal editor is the same program as the editor, so adding one adds both.
 
 The front end is in `src`. `npm run tauri dev` runs the app, and
 `npm run tauri build -- --debug --no-bundle` builds one that runs by itself.
 
 ## Next: the first version
 
-**What's left is step 6,** then moving the settings beside the notes: until then, they're all the notebook window shows.
-Bogdan sees the shortcut and the note box running before step 6 is built.
+**Everything is written. What's left is trying it in the real app,** and the game check at the top of "Not checked yet".
 
 1. **The app's shell.** Done. The tray's menu hasn't been clicked through yet.
 2. **Following the front window.** Look about three times a second. An app on the list: record it. Dogear's own windows:
    leave the recording as it is. Anything else, or paused: stop after about two seconds, which also forgets the recording.
    Keep the decision itself a plain function, with tests.
-3. **The shortcut,** `Ctrl+F9` to start with, and changeable. If another app has it, say so in the notebook. When pressed:
+3. **The shortcut,** `Alt+Q` to start with, and changeable. If another app has it, say so in the notebook. When pressed:
    note the window in front, take the clip and the still *before* showing the note box, then show it.
 4. **The note box.** Small, always on top, near the bottom left of the window it's about, with the folded corner. Shows a
    small picture and the project. Enter saves, Escape throws the note away, and both put the app back in front
@@ -78,7 +82,9 @@ Bogdan sees the shortcut and the note box running before step 6 is built.
 
 - Feast of the Forgotten in full screen, with DLSS and frame generation: whether it records at all, and whether it slows the
   game. This matters most, so try it with the probe before building much on top.
-- 4K windows, and how much processor and graphics card time following a window takes.
+- The notebook in the real app: the pictures and the clip show, copying works, Claude's changes appear by themselves, and
+  Fixed, Still wrong, opening the folder and deleting do what they say.
+- How much processor and graphics card time following a window takes.
 - Memory while a clip is made: the encoder's queue has no limit, so a 10-second clip could briefly take about 450 MB.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
@@ -88,7 +94,6 @@ Bogdan sees the shortcut and the note box running before step 6 is built.
 - The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
-- A whole note saved from the app, with its `clip.mp4`. The cloud's tests ran without Windows' video encoder.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 

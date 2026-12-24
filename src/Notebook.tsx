@@ -1,6 +1,65 @@
+import { useState } from "react";
+import * as api from "./api";
+import { type Filter, grouped, keyOf, shown } from "./lib/notes";
+import { NoteList } from "./NoteList";
+import { OpenNote } from "./OpenNote";
 import { Settings } from "./Settings";
+import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
+import { useNotebook } from "./useNotebook";
+import "./styles/notebook.css";
 
-/** The notebook window. Its list of notes comes in step 6 of docs/plan.md; for now it has the settings. */
+/** The notebook window: the notes, or the settings, beside the sidebar. */
 export function Notebook() {
-  return <Settings />;
+  const { now, notes, problem, change } = useNotebook();
+  const [page, setPage] = useState<"notes" | "settings" | null>(null);
+  const [filter, setFilter] = useState<Filter>({ status: null, project: null });
+  const [picked, setPicked] = useState("");
+
+  if (!now || !notes) return null;
+  // The first thing to do is to add an app.
+  const showing = page ?? (now.settings.apps.length === 0 && notes.length === 0 ? "settings" : "notes");
+  const groups = grouped(shown(notes, filter));
+  const listed = groups.flatMap((group) => group.notes);
+  const open = listed.find((note) => keyOf(note) === picked) ?? listed[0];
+  const problems = [problem, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
+
+  function show(next: Filter) {
+    setFilter(next);
+    setPage("notes");
+  }
+
+  return (
+    <>
+      <TopBar now={now} onPause={(paused) => void change(api.setPaused(paused))} />
+      {problems.map((words) => (
+        <p className="problem" role="alert" key={words}>
+          {words}
+        </p>
+      ))}
+      <div className="notebook">
+        <Sidebar
+          notes={notes}
+          filter={showing === "notes" ? filter : null}
+          onFilter={show}
+          onSettings={() => setPage("settings")}
+        />
+        {showing === "settings" && <Settings now={now} change={change} />}
+        {showing === "notes" && open && (
+          <>
+            <NoteList groups={groups} open={keyOf(open)} onOpen={(note) => setPicked(keyOf(note))} />
+            <OpenNote key={keyOf(open)} listed={open} change={change} />
+          </>
+        )}
+        {showing === "notes" && !open && (
+          <main className="nothing">
+            <h2>{notes.length === 0 ? "No notes yet" : "Nothing here"}</h2>
+            {notes.length === 0 && (
+              <p>Press {now.settings.shortcut} in an app when you see something wrong, and say what it is.</p>
+            )}
+          </main>
+        )}
+      </div>
+    </>
+  );
 }

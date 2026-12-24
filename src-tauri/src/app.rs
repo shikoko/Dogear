@@ -1,7 +1,9 @@
 //! Puts the app together and runs it.
 
+use tauri::Manager;
+
 use crate::state::Dogear;
-use crate::{commands, follow, note_box, settings, shortcut, tray, windows};
+use crate::{commands, follow, note_box, notes, settings, shortcut, tray, windows};
 
 pub fn run() {
     let app = tauri::Builder::default()
@@ -20,6 +22,12 @@ pub fn run() {
             commands::set_seconds,
             commands::set_paused,
             commands::set_shortcut,
+            notes::notes,
+            notes::given_to_claude,
+            notes::close_note,
+            notes::send_back,
+            notes::delete_note,
+            notes::open_note_folder,
             note_box::note_box,
             note_box::add_and_note,
             note_box::save_note,
@@ -28,7 +36,9 @@ pub fn run() {
         .setup(|app| {
             tray::add(app.handle())?;
             shortcut::start(app.handle());
+            show_pictures(app)?;
             follow::start(app.handle().clone());
+            notes::watch(app.handle().clone());
             windows::show_notebook(app.handle());
             Ok(())
         })
@@ -38,4 +48,13 @@ pub fn run() {
         // There's no window to say it in.
         Err(problem) => eprintln!("Dogear couldn't start: {problem}"),
     }
+}
+
+/// Lets the notebook show the pictures and clips in the notes' folder, and nothing outside it.
+/// The folder has to be there first, or Windows' two ways of writing its path don't match.
+fn show_pictures(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let root = app.state::<Dogear>().store.root().to_path_buf();
+    std::fs::create_dir_all(&root)?;
+    app.asset_protocol_scope().allow_directory(&root, true)?;
+    Ok(())
 }

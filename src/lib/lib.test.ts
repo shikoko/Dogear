@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { suggestedProject } from "./names";
+import { secondsBefore, when } from "./notes";
 import { shortcutFrom } from "./shortcut";
 
 const press = (code: string, held: string[] = []) =>
@@ -16,6 +17,7 @@ describe("reading a shortcut", () => {
     expect(press("F9", ["ctrl"])).toBe("Ctrl+F9");
     expect(press("KeyA", ["shift", "ctrl"])).toBe("Ctrl+Shift+A");
     expect(press("Digit1", ["alt"])).toBe("Alt+1");
+    expect(press("KeyQ", ["alt"])).toBe("Alt+Q");
     expect(press("F8")).toBe("F8");
   });
 
@@ -32,4 +34,17 @@ describe("reading a shortcut", () => {
 
 it("suggests a project from the program's name", () => {
   expect(suggestedProject("feast-of_the forgotten.exe")).toBe("Feast of the forgotten");
+});
+
+it("reads how long before the shortcut a frame was", () => {
+  expect(secondsBefore("frames/03-7.1s-before.jpg")).toBe(7.1);
+  expect(secondsBefore("picture.png")).toBeNull();
+});
+
+it("says when a note was made", () => {
+  const now = new Date(2026, 2, 5, 15, 0);
+  expect(when(new Date(2026, 2, 5, 9, 5).toISOString(), now)).toMatch(/9:05/);
+  expect(when(new Date(2026, 2, 4, 23, 0).toISOString(), now)).toBe("Yesterday");
+  expect(when(new Date(2026, 2, 3, 9, 0).toISOString(), now)).toMatch(/3/);
+  expect(when("", now)).toBe("");
 });

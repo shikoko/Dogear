@@ -25,6 +25,9 @@ pub struct Note {
     pub status: Status,
     /// What was changed to fix it, in Claude's words.
     pub fix: String,
+    /// The fixes that didn't do it, the oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub still_wrong: Vec<Again>,
     /// The program's file name, like "tributary.exe".
     pub app: String,
     /// The window's title.
@@ -43,9 +46,26 @@ pub struct Note {
     pub extra: Map<String, Value>,
 }
 
-/// What Claude reads. Nothing in here changes later, so it never disagrees with note.json.
+/// A fix that didn't do it, and what you said about it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Again {
+    pub fix: String,
+    pub text: String,
+}
+
+/// What Claude reads. It's written again when a note goes back, and nothing in it changes
+/// otherwise, so it never disagrees with note.json.
 pub fn for_claude(note: &Note) -> String {
     let mut page = format!("# A note from Dogear\n\n{}\n\n", quoted(&note.text));
+    for again in &note.still_wrong {
+        let fix = if again.fix.trim().is_empty() { "(it didn't say what was changed)" } else { &again.fix };
+        page += &format!("## Still wrong after this fix\n\nThe fix:\n\n{}\n\n", quoted(fix));
+        page += &format!("What the person said about it:\n\n{}\n\n", quoted(&again.text));
+    }
+    if !note.still_wrong.is_empty() {
+        page += "## Where it was\n\n";
+    }
     page += &format!("- **App:** {} (window: \"{}\")\n- **When:** {}\n", note.app, note.window, note.at);
     page += &format!(
         "- **Picture:** `picture.png`, the window when the shortcut was pressed\n\
@@ -89,5 +109,13 @@ mod tests {
         assert!(page.contains("> Two\n> lines"));
         assert!(page.contains("The 10 seconds before that"));
         assert!(page.contains("`\"check\"`"));
+        assert!(!page.contains("Still wrong"));
+    }
+
+    #[test]
+    fn claude_is_told_what_was_tried_before() {
+        let again = Again { fix: "Moved the bench".into(), text: "Now it's in the wall".into() };
+        let page = for_claude(&Note { text: "Blocked".into(), still_wrong: vec![again], ..Note::default() });
+        assert!(page.contains("> Moved the bench") && page.contains("> Now it's in the wall"));
     }
 }

@@ -1,0 +1,56 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { useState } from "react";
+import type { Listed } from "./api";
+import { PlayIcon } from "./icons";
+import { inFolder, secondsBefore } from "./lib/notes";
+
+/** The big picture, the clip, and the clip's frames to step through. */
+export function Pictures({ listed }: { listed: Listed }) {
+  const { picture, clip, frames, clipSeconds } = listed.note;
+  const [playing, setPlaying] = useState(false);
+  const [frame, setFrame] = useState("");
+  const [broken, setBroken] = useState(false);
+  const address = (file: string) => convertFileSrc(inFolder(listed, file));
+  const still = frames.includes(frame) ? frame : picture || frames.at(-1);
+  const seconds = Math.round(clipSeconds);
+
+  if (!still && !clip) return null;
+  return (
+    <>
+      <div className="shot">
+        {playing && clip ? (
+          <video src={address(clip)} autoPlay controls loop onError={() => setBroken(true)} />
+        ) : (
+          still && <img src={address(still)} alt="The window when you made this note" decoding="async" />
+        )}
+        {clip && !playing && (
+          <button type="button" className="main play" onClick={() => setPlaying(true)}>
+            <PlayIcon /> Play {seconds > 1 ? `the last ${seconds} seconds` : "the clip"}
+          </button>
+        )}
+        {broken && playing && (
+          <p role="alert">The clip can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>
+        )}
+      </div>
+      {frames.length > 1 && (
+        <div className="frames">
+          {frames.map((file) => (
+            <button
+              type="button"
+              key={file}
+              aria-label={`${secondsBefore(file) ?? "Some"} seconds before`}
+              aria-pressed={!playing && file === frame}
+              onClick={() => {
+                setPlaying(false);
+                // Choosing it again goes back to the full-size picture.
+                setFrame(file === frame && !playing ? "" : file);
+              }}
+            >
+              <img src={address(file)} alt="" decoding="async" />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

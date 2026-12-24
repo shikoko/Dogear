@@ -8,6 +8,7 @@ pub mod error;
 mod follow;
 pub mod note;
 mod note_box;
+mod notes;
 mod preview;
 pub mod ring;
 mod save;

@@ -30,7 +30,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { shortcut: "Ctrl+F9".into(), seconds: 10, paused: false, apps: Vec::new() }
+        Self { shortcut: "Alt+Q".into(), seconds: 10, paused: false, apps: Vec::new() }
     }
 }
 

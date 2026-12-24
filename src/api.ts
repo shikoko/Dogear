@@ -42,6 +42,40 @@ export interface NoteView {
   problem: string;
 }
 
+export type Status = "new" | "claude" | "check" | "fixed";
+
+/** A note, and where it is. `unreadable` says why, if its file can't be read. */
+export interface Listed {
+  project: string;
+  id: string;
+  folder: string;
+  unreadable: string;
+  note: {
+    text: string;
+    status: Status;
+    fix: string;
+    stillWrong?: { fix: string; text: string }[];
+    app: string;
+    window: string;
+    at: string;
+    picture: string;
+    clip: string;
+    frames: string[];
+    clipSeconds: number;
+    problem: string;
+  };
+}
+
+type Which = Pick<Listed, "project" | "id">;
+const which = ({ project, id }: Which) => ({ project, id });
+
+export const notes = () => invoke<Listed[]>("notes");
+export const givenToClaude = (note: Which) => invoke<void>("given_to_claude", which(note));
+export const closeNote = (note: Which) => invoke<void>("close_note", which(note));
+export const sendBack = (note: Which, text: string) => invoke<void>("send_back", { ...which(note), text });
+export const deleteNote = (note: Which) => invoke<void>("delete_note", which(note));
+export const openNoteFolder = (note: Which) => invoke<void>("open_note_folder", which(note));
+
 export const overview = () => invoke<Overview>("overview");
 /** The open windows, sorted by app. */
 export const openApps = () => invoke<Target[]>("open_apps");
@@ -58,7 +92,7 @@ export const addAndNote = (project: string) => invoke<NoteView | null>("add_and_
 export const saveNote = (text: string) => invoke<void>("save_note", { text });
 export const discardNote = () => invoke<void>("discard_note");
 
-/** The settings, or what's being recorded, changed. */
+/** The settings, the notes, or what's being recorded, changed. */
 export const onChanged = (then: () => void) => listen("changed", then);
 /** The note box is about to show, for something new. */
 export const onNoteBox = (then: () => void) => listen("note-box", then);

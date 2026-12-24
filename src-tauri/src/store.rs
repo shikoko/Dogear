@@ -2,6 +2,7 @@
 //! ordinary files, so Claude (or anything else) can read them without Dogear.
 
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
@@ -11,7 +12,7 @@ use serde::Serialize;
 
 use crate::capture::lock;
 use crate::error::{Error, Result};
-use crate::note::{Note, for_claude};
+use crate::note::{Again, Note, Status, for_claude};
 
 /// A note and where it is. A note whose file can't be read is still listed, saying why.
 #[derive(Clone, Debug, Serialize)]
@@ -122,6 +123,35 @@ impl Store {
         Ok(note)
     }
 
+    /// It's fixed. The clip goes to the Recycle Bin once that's written down.
+    pub fn close(&self, project: &str, id: &str) -> Result<()> {
+        self.change(project, id, |note| note.status = Status::Fixed)?;
+        self.bin_clip(project, id)?;
+        Ok(())
+    }
+
+    /// The fix didn't do it: adds what you said about it, and gives the note back to Claude.
+    pub fn send_back(&self, project: &str, id: &str, text: &str) -> Result<()> {
+        let note = self.change(project, id, |note| {
+            let fix = std::mem::take(&mut note.fix);
+            note.still_wrong.push(Again { fix, text: text.to_string() });
+            note.status = Status::Claude;
+        })?;
+        write_whole(&self.folder(project, id)?.join("note.md"), for_claude(&note).as_bytes())
+    }
+
+    /// Changes when any note is made, changed or deleted, by Dogear or by anything else.
+    pub fn stamp(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for (_, parent) in folders(&self.root) {
+            for (_, folder) in folders(&parent) {
+                let changed = fs::metadata(folder.join("note.json")).and_then(|file| file.modified()).ok();
+                (folder, changed).hash(&mut hasher);
+            }
+        }
+        hasher.finish()
+    }
+
     /// Every note, the newest first.
     pub fn list(&self) -> Vec<Listed> {
         let mut notes = Vec::new();
@@ -229,6 +259,32 @@ mod tests {
         let made = store.create("A", &saying("Hi"), at(1)).unwrap();
         fs::write(made.folder.join("note.json"), "{ \"text\": ").unwrap();
         assert!(!store.list()[0].unreadable.is_empty());
+    }
+
+    #[test]
+    fn a_note_that_goes_back_keeps_what_was_tried() {
+        let (_folder, store) = store();
+        let made = store.create("A", &saying("Blocked"), at(1)).unwrap();
+        store.change("A", &made.id, |note| (note.status, note.fix) = (Status::Check, "Moved it".into())).unwrap();
+        store.send_back("A", &made.id, "It's in the wall").unwrap();
+        let note = store.list().remove(0).note;
+        assert_eq!((note.text.as_str(), note.status, note.fix.as_str()), ("Blocked", Status::Claude, ""));
+        assert_eq!(note.still_wrong, [Again { fix: "Moved it".into(), text: "It's in the wall".into() }]);
+        assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("> It's in the wall"));
+    }
+
+    #[test]
+    fn changes_from_outside_are_noticed() {
+        let (_folder, store) = store();
+        let empty = store.stamp();
+        let made = store.create("A", &saying("Hi"), at(1)).unwrap();
+        let written = store.stamp();
+        assert_ne!(empty, written);
+        assert_eq!(written, store.stamp());
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+        let file = fs::File::options().write(true).open(made.folder.join("note.json")).unwrap();
+        file.set_modified(later).unwrap();
+        assert_ne!(written, store.stamp());
     }
 
     #[test]

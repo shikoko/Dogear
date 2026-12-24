@@ -21,6 +21,11 @@ pub fn show_notebook(app: &AppHandle) {
     }
 }
 
+pub fn notebook_showing(app: &AppHandle) -> bool {
+    app.get_webview_window(NOTEBOOK)
+        .is_some_and(|window| window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false))
+}
+
 /// Closing the notebook only hides it: Dogear carries on by the clock. Closing the note box
 /// throws the note away, like Escape.
 pub fn on_event(window: &Window, event: &WindowEvent) {

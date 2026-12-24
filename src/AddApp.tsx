@@ -35,7 +35,10 @@ export function AddApp({ listed, onAdd }: Props) {
 
   function choose(next: string) {
     setPicked(next);
-    setProject(suggestedProject(windows.find((window) => name(window) === next)?.exe ?? ""));
+    const window = windows.find((window) => name(window) === next);
+    // A program shared by a game and its editor says nothing about the project: the title does.
+    const shares = windows.filter((other) => other.exe === window?.exe).length > 1;
+    setProject(suggestedProject((shares ? window?.title.split(" - ")[0] : window?.exe) ?? ""));
   }
 
   async function add(event: FormEvent) {

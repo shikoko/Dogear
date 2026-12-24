@@ -59,7 +59,7 @@ mod tests {
     #[test]
     fn shortcuts_are_read_as_they_are_shown() {
         assert!(parse(&Settings::default().shortcut).is_ok());
-        for keys in ["Ctrl+Shift+A", "Alt+1", "F8", "Ctrl+Alt+Super+PageDown"] {
+        for keys in ["Ctrl+Shift+A", "Alt+Q", "Alt+1", "F8", "Ctrl+Alt+Super+PageDown"] {
             assert!(parse(keys).is_ok(), "{keys}");
         }
         for keys in ["", "Ctrl", "Ctrl+Nonsense"] {

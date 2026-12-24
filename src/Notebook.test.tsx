@@ -1,0 +1,128 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Listed } from "./api";
+import { Notebook } from "./Notebook";
+
+const api = vi.hoisted(() => ({
+  overview: vi.fn(),
+  notes: vi.fn(),
+  appPicture: vi.fn(),
+  givenToClaude: vi.fn(),
+  closeNote: vi.fn(),
+  sendBack: vi.fn(),
+  deleteNote: vi.fn(),
+  openNoteFolder: vi.fn(),
+  onChanged: vi.fn(),
+}));
+vi.mock("./api", () => api);
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
+vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => `asset:${path}` }));
+
+function note(id: string, words: Partial<Listed["note"]>, rest: Partial<Listed> = {}): Listed {
+  const files = { picture: "picture.png", clip: "clip.mp4", frames: ["frames/01-9.6s-before.jpg", "frames/02-0.0s-before.jpg"] };
+  const empty = { text: "", status: "new" as const, fix: "", app: "a.exe", window: "", at: "", clipSeconds: 10, problem: "" };
+  return { project: "Lantern", id, folder: `C:\\Dogear\\Lantern\\${id}`, unreadable: "", note: { ...empty, ...files, ...words }, ...rest };
+}
+
+const NEW = note("1", { text: "The bench blocks the door" });
+const CHECK = note("2", { text: "The lamp is too bright", status: "check", fix: "Dimmed the lamp" }, { project: "Garden" });
+
+const writeText = vi.fn<(text: string) => Promise<void>>();
+
+beforeEach(() => {
+  for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
+  const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }] };
+  const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
+  api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], ...problems });
+  api.onChanged.mockResolvedValue(() => {});
+  Element.prototype.scrollIntoView = vi.fn();
+  writeText.mockReset().mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+async function open(...notes: Listed[]) {
+  api.notes.mockResolvedValue(notes);
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  render(<Notebook />);
+  await screen.findByRole("navigation");
+  return user;
+}
+const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
+describe("the notebook", () => {
+  it("opens what needs you first, and shows what Claude changed", async () => {
+    await open(NEW, CHECK);
+    expect(title()).toBe("The lamp is too bright");
+    expect(screen.getByText("Dimmed the lamp")).toBeTruthy();
+  });
+
+  it("shows one project's notes", async () => {
+    const user = await open(NEW, CHECK);
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^Lantern/ }));
+    expect(title()).toBe("The bench blocks the door");
+    expect(screen.queryByText("The lamp is too bright")).toBeNull();
+  });
+
+  it("copies a note, then moves it to Claude", async () => {
+    const user = await open(NEW);
+    await user.click(button("Copy for Claude"));
+    expect(writeText.mock.calls[0]?.[0]).toContain("C:\\Dogear\\Lantern\\1\\note.md");
+    expect(api.givenToClaude).toHaveBeenCalledWith(NEW);
+  });
+
+  it("leaves a note where it is if it couldn't be copied", async () => {
+    writeText.mockRejectedValue(new Error("no"));
+    document.execCommand = () => false;
+    const user = await open(NEW);
+    await user.click(button("Copy for Claude"));
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't be copied");
+    expect(api.givenToClaude).not.toHaveBeenCalled();
+  });
+
+  it("closes a note once you say it's fixed", async () => {
+    const user = await open(CHECK);
+    await user.click(button("Fixed"));
+    expect(api.closeNote).toHaveBeenCalledWith(CHECK);
+  });
+
+  it("sends a note back with what's still wrong", async () => {
+    const user = await open(CHECK);
+    await user.click(button("Still wrong"));
+    await user.keyboard("Now it's off{Enter}");
+    await waitFor(() => expect(api.sendBack).toHaveBeenCalledWith(CHECK, "Now it's off"));
+    expect(writeText).toHaveBeenCalled();
+  });
+
+  it("plays the clip, and shows a frame from it", async () => {
+    const user = await open(NEW);
+    await user.click(button("Play the last 10 seconds"));
+    expect(document.querySelector("video")?.getAttribute("src")).toBe("asset:C:\\Dogear\\Lantern\\1\\clip.mp4");
+    await user.click(button("9.6 seconds before"));
+    expect(document.querySelector("video")).toBeNull();
+    expect(screen.getByAltText("The window when you made this note").getAttribute("src")).toContain("01-9.6s-before.jpg");
+  });
+
+  it("says why a note can't be read, and doesn't offer to copy it", async () => {
+    await open(note("3", { picture: "", clip: "", frames: [] }, { unreadable: "note.json is broken" }));
+    expect(screen.getByRole("alert").textContent).toBe("note.json is broken");
+    expect(screen.queryByRole("button", { name: "Copy for Claude" })).toBeNull();
+  });
+
+  it("says how to make the first note", async () => {
+    await open();
+    expect(screen.getByText(/Press Alt\+Q in an app/)).toBeTruthy();
+  });
+
+  it("reads the notes again when something changed", async () => {
+    await open(NEW);
+    api.notes.mockResolvedValue([NEW, CHECK]);
+    const changed = api.onChanged.mock.calls[0]?.[0] as () => void;
+    changed();
+    await screen.findByText("Dimmed the lamp");
+    fireEvent.click(button(/The bench blocks the door/));
+    expect(title()).toBe("The bench blocks the door");
+  });
+});

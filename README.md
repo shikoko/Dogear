@@ -3,8 +3,8 @@
 Mark what's wrong in any app, the moment you see it. Press a shortcut, say what's wrong, and carry on. Dogear keeps a
 picture of the window and the last few seconds of video, so whoever fixes it (you, or Claude) sees what you saw.
 
-**Work in progress.** The recording and the notes on disk work and are tested. The app has the shortcut, the note box and
-the settings, which haven't been tried on Windows yet. The list of notes comes next (see [the plan](docs/plan.md)).
+**Work in progress.** The recording and the notes on disk work and are tested. The shortcut and
+the note box have been tried on Windows. The list of notes is new and hasn't been yet (see [the plan](docs/plan.md)).
 
 ## How it will work
 
