@@ -17,9 +17,8 @@ use crate::ring::ClipFrame;
 /// How many pictures Claude gets from before the shortcut. After it, there's one a second.
 const PICTURES: usize = 8;
 
-/// Half of one picture's time in the video. Each gets the recorded picture nearest to it, so one
-/// that came a little late isn't lost, with the one before it shown twice.
-const NEAREST: Duration = Duration::from_millis(500 / RATE as u64);
+/// How long the video shows one picture.
+const ONE: Duration = Duration::from_nanos(1_000_000_000 / RATE as u64);
 
 /// When a picture was showing.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +30,22 @@ pub enum Moment {
 /// The picture showing at a moment: the last one that came before it.
 fn showing(frames: &[ClipFrame], at: Duration) -> usize {
     frames.iter().rposition(|frame| frame.offset <= at).unwrap_or(0)
+}
+
+/// Which picture the video shows at each step. Pictures don't come exactly on time, so two can
+/// come within one step and none in the next. Each may be shown up to a step early or late, so
+/// that both are seen, instead of one being left out and the other shown twice.
+fn steps(frames: &[ClipFrame], length: Duration) -> Vec<usize> {
+    let count = (length.as_secs_f64() * f64::from(RATE)).ceil().max(1.0) as u32;
+    let mut next = 0;
+    (0..=count)
+        .map(|number| {
+            let at = Duration::from_secs(1) * number / RATE;
+            let index = next.clamp(showing(frames, at.saturating_sub(ONE)), showing(frames, at + ONE));
+            next = index + 1;
+            index
+        })
+        .collect()
 }
 
 /// Pictures spread evenly over the clip, whose last `after` came after the shortcut.
@@ -102,11 +117,9 @@ pub fn write(frames: &[ClipFrame], length: Duration, path: &Path) -> Result<()> 
     .map_err(|e| failed(e.to_string()))?;
 
     // A steady rate, holding a picture for as long as it was showing.
-    let count = (length.as_secs_f64() * f64::from(RATE)).ceil().max(1.0) as u32;
     let mut held: Option<(usize, Vec<u8>)> = None;
-    for number in 0..=count {
-        let at = Duration::from_secs(1) * number / RATE;
-        let index = showing(frames, at + NEAREST);
+    for (number, index) in steps(frames, length).into_iter().enumerate() {
+        let at = Duration::from_secs(1) * number as u32 / RATE;
         if held.as_ref().is_none_or(|(shown, _)| *shown != index) {
             let picture = image::load_from_memory(&frames[index].jpeg)?;
             held = Some((index, for_encoder(&fitted(picture, width, height))));
@@ -121,7 +134,10 @@ pub fn write(frames: &[ClipFrame], length: Duration, path: &Path) -> Result<()> 
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::*;
+    use crate::pace::Pace;
 
     fn frame(ms: u64, name: &str) -> ClipFrame {
         ClipFrame { offset: Duration::from_millis(ms), jpeg: Arc::from(name.as_bytes()) }
@@ -140,6 +156,39 @@ mod tests {
         assert_eq!(chosen.len(), PICTURES + 3);
         assert_eq!((chosen[PICTURES - 1].0, &*chosen[PICTURES - 1].1), (Moment::Before(Duration::ZERO), &b"70"[..]));
         assert_eq!((chosen[PICTURES].0, &*chosen[PICTURES].1), (Moment::After(Duration::from_secs(1)), &b"80"[..]));
+    }
+
+    /// How many different pictures the video shows, of a window that changes this often, with
+    /// each picture up to 8 ms late.
+    fn shown(changes: u64, starts: u64) -> (usize, usize) {
+        let (mut pace, zero) = (Pace::new(RATE), Instant::now());
+        let frames: Vec<ClipFrame> = (0..changes * 10)
+            .map(|n| n * 1000 / changes + n * 7919 % 9)
+            .filter(|ms| pace.take(zero + Duration::from_millis(*ms)))
+            .map(|ms| frame(ms + starts, ""))
+            .collect();
+        let mut steps = steps(&frames, Duration::from_secs(10));
+        steps.dedup();
+        (frames.len(), steps.len())
+    }
+
+    #[test]
+    fn nearly_every_recorded_picture_is_in_the_video() {
+        for changes in [24, 30, 37, 45, 60, 75, 144] {
+            for starts in [0, 5, 11, 16, 22, 28] {
+                let (recorded, shown) = shown(changes, starts);
+                assert!(shown + 6 >= recorded, "{changes} a second from {starts} ms: {shown} of {recorded}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_video_keeps_time() {
+        // A change after a second of nothing, and then nothing again.
+        let steps = steps(&[frame(0, "a"), frame(1000, "b")], Duration::from_secs(2));
+        assert_eq!(steps.len(), 61);
+        assert!((29..=31).contains(&steps.iter().position(|index| *index == 1).unwrap()));
+        assert_eq!(steps.last(), Some(&1));
     }
 
     #[test]
