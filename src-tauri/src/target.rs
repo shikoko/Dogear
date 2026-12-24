@@ -1,5 +1,5 @@
-//! Which window is in front, and what it belongs to. The only place that talks to Windows
-//! directly, so the only place unsafe code is allowed.
+//! Which window is in front, and what it belongs to. It talks to Windows directly.
+//! Only here and in gpu.rs is unsafe code allowed.
 #![allow(unsafe_code)]
 
 use serde::Serialize;

@@ -22,7 +22,7 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
 - No file of code over 500 lines; aim for under 300. When one nears the limit, split it by what its parts do rather than
   squeezing lines together. Tests count. Lock files, files a tool writes, JSON data and Markdown don't.
 - Everything the user reads is in plain, short sentences: the app, commit messages and pull requests.
-- `unsafe` is only allowed in `src-tauri/src/target.rs`. App code returns errors instead of panicking.
+- `unsafe` is only allowed in `src-tauri/src/target.rs` and `src-tauri/src/gpu.rs`. App code returns errors instead of panicking.
 - Before pushing, from `src-tauri`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
   `cargo test --workspace`. Then `npm run lint`, `npm test`, `npm run build`, `npm run setup:build` and
   `npm run test:browser`. The Checks workflow runs them all, and tests the real app on Windows (`npm run test:desktop`).
