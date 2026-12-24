@@ -31,6 +31,9 @@ const RELEASES: &str = "https://github.com/shikoko/dogear/releases/latest/downlo
 /// The first look is a little after starting.
 const FIRST: Duration = Duration::from_secs(10);
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// How long each place has to answer, and then how long the download can take.
+const ANSWER: Duration = Duration::from_secs(30);
+const DOWNLOAD: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -106,7 +109,7 @@ pub fn now(app: &AppHandle) -> Update {
 
 /// Looks for a new version by itself, a little after starting and every six hours.
 pub fn start(app: AppHandle) {
-    std::thread::spawn(move || {
+    apart(move || {
         std::thread::sleep(FIRST);
         loop {
             if supported() && app.state::<Dogear>().settings().auto_update {
@@ -117,13 +120,28 @@ pub fn start(app: AppHandle) {
     });
 }
 
+/// Runs this on a thread of its own. It has to be one that may wait for the network: the threads that
+/// commands run on may not, and waiting there panics.
+fn apart(work: impl FnOnce() + Send + 'static) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(work)
+}
+
 /// Changes what's known, and tells the windows.
 fn learn(app: &AppHandle, learned: impl FnOnce(&mut Known)) {
     learned(&mut lock(&app.state::<Dogear>().updates.0));
     let _ = app.emit(CHANGED, ());
 }
 
-/// Looks for a new version and downloads it. This waits for the network.
+/// However looking for a new version ends, you're told, and can look again.
+struct Ending<'a>(&'a AppHandle);
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        learn(self.0, Known::ended);
+    }
+}
+
+/// Looks for a new version and downloads it. This waits for the network, so run it `apart`.
 fn look(app: &AppHandle) {
     let begun = {
         let dogear = app.state::<Dogear>();
@@ -132,6 +150,7 @@ fn look(app: &AppHandle) {
     if !begun {
         return;
     }
+    let _ending = Ending(app);
     let _ = app.emit(CHANGED, ());
     match tauri::async_runtime::block_on(newest(app)) {
         Ok(update) => {
@@ -144,7 +163,7 @@ fn look(app: &AppHandle) {
 
 async fn newest(app: &AppHandle) -> tauri_plugin_updater::Result<Option<tauri_plugin_updater::Update>> {
     let betas = now(app).betas;
-    let mut builder = app.updater_builder().timeout(Duration::from_secs(30)).endpoints(places(betas))?;
+    let mut builder = app.updater_builder().timeout(ANSWER).endpoints(places(betas))?;
     // The setup updates the copy in this folder: yours, or the one for everyone on the PC.
     if let Some(folder) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|it| it.display().to_string())) {
         builder = builder.installer_arg(format!("\"/INSTALLED={folder}\""));
@@ -162,7 +181,8 @@ fn download(app: &AppHandle) {
         let known = lock(&dogear.updates.0);
         known.update.clone().filter(|_| known.stage == Stage::Downloading)
     };
-    let Some(update) = wanted else { return };
+    let Some(mut update) = wanted else { return };
+    update.timeout = Some(DOWNLOAD);
     // Its signature is checked here too.
     match tauri::async_runtime::block_on(update.download(|_, _| {}, || {})) {
         Ok(setup) => learn(app, |known| {
@@ -205,6 +225,13 @@ impl Known {
         self.stage = if self.setup.is_some() { Stage::Ready } else { Stage::Idle };
     }
 
+    /// Nobody is looking any more. If it didn't say how it went, something broke.
+    fn ended(&mut self) {
+        if matches!(self.stage, Stage::Checking | Stage::Downloading) {
+            self.failed("Dogear couldn't look for updates. Something went wrong. Try again.".into());
+        }
+    }
+
     /// What to install, once.
     fn take(&mut self) -> Option<(tauri_plugin_updater::Update, Vec<u8>)> {
         if self.stage != Stage::Ready {
@@ -228,7 +255,7 @@ pub fn install_on_quit(app: &AppHandle) {
 #[tauri::command(async)]
 pub fn check_for_update(app: AppHandle) {
     if supported() {
-        look(&app);
+        apart(move || look(&app));
     }
 }
 
@@ -303,6 +330,32 @@ mod tests {
         known.found(None);
         assert_eq!(known.stage, Stage::Idle);
         assert!(known.checked.is_some() && known.take().is_none());
+    }
+
+    #[test]
+    fn a_look_that_breaks_doesnt_go_on_forever() {
+        for stage in [Stage::Checking, Stage::Downloading] {
+            let mut known = Known { stage, ..Known::default() };
+            known.ended();
+            assert!(known.stage == Stage::Idle && known.problem.contains("Try again") && known.begin());
+        }
+        // One that went well stays as it is.
+        let mut known = Known { stage: Stage::Ready, setup: Some(vec![1]), ..Known::default() };
+        known.ended();
+        assert!(known.stage == Stage::Ready && known.problem.is_empty());
+    }
+
+    #[test]
+    fn a_command_can_start_a_look_that_waits() {
+        fn wait() {
+            tauri::async_runtime::block_on(async {});
+        }
+        // Commands run on this kind of thread.
+        let run = |command: fn() -> bool| {
+            tauri::async_runtime::block_on(tauri::async_runtime::spawn(async move { command() })).unwrap()
+        };
+        assert!(run(|| apart(wait).join().is_ok()));
+        assert!(!run(|| std::panic::catch_unwind(wait).is_ok()), "waiting right there panics");
     }
 
     #[test]
