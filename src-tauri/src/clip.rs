@@ -5,6 +5,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use fast_image_resize::images::{Image, ImageRef};
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::{DynamicImage, RgbImage, imageops};
 use windows_capture::encoder::{
     AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder, VideoSettingsSubType,
@@ -82,16 +84,28 @@ pub fn strip(frames: &[ClipFrame], length: Duration) -> Vec<Arc<[u8]>> {
     (0..PICTURES).map(|step| frames[showing(frames, moment(step))].jpeg.clone()).collect()
 }
 
-/// Fits a picture into the video's size, for a window that was resized while recording.
-fn fitted(picture: DynamicImage, width: u32, height: u32) -> RgbImage {
-    if (picture.width(), picture.height()) == (width, height) {
-        return picture.into_rgb8();
+/// Fits a picture into the video's size, for a window that was resized while recording. That can be
+/// hundreds of pictures, so it uses the same quick way to resize as the recording.
+fn fitted(resizer: &mut Resizer, picture: DynamicImage, width: u32, height: u32) -> Result<RgbImage> {
+    let picture = picture.into_rgb8();
+    let (from_width, from_height) = picture.dimensions();
+    if (from_width, from_height) == (width, height) {
+        return Ok(picture);
     }
-    let small = picture.resize(width, height, imageops::FilterType::Triangle).into_rgb8();
-    let mut page = RgbImage::new(width, height);
+    let failed = |problem: String| Error::Clip(problem);
+    let scale = f64::min(f64::from(width) / f64::from(from_width), f64::from(height) / f64::from(from_height));
+    let side = |from: u32, most: u32| ((f64::from(from) * scale).round() as u32).clamp(1, most);
+    let mut small = Image::new(side(from_width, width), side(from_height, height), PixelType::U8x3);
+    let from = ImageRef::new(from_width, from_height, picture.as_raw(), PixelType::U8x3);
+    let how = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear));
+    resizer.resize(&from.map_err(|e| failed(e.to_string()))?, &mut small, &how).map_err(|e| failed(e.to_string()))?;
+
     let (left, top) = ((width - small.width()) / 2, (height - small.height()) / 2);
+    let small = RgbImage::from_raw(small.width(), small.height(), small.into_vec())
+        .ok_or_else(|| failed("a picture couldn't be resized".into()))?;
+    let mut page = RgbImage::new(width, height);
     imageops::replace(&mut page, &small, i64::from(left), i64::from(top));
-    page
+    Ok(page)
 }
 
 /// The bytes Windows' encoder takes: blue first, and the bottom row first.
@@ -117,12 +131,13 @@ pub fn write(frames: &[ClipFrame], length: Duration, path: &Path) -> Result<()> 
     .map_err(|e| failed(e.to_string()))?;
 
     // A steady rate, holding a picture for as long as it was showing.
+    let mut resizer = Resizer::new();
     let mut held: Option<(usize, Vec<u8>)> = None;
     for (number, index) in steps(frames, length).into_iter().enumerate() {
         let at = Duration::from_secs(1) * number as u32 / RATE;
         if held.as_ref().is_none_or(|(shown, _)| *shown != index) {
             let picture = image::load_from_memory(&frames[index].jpeg)?;
-            held = Some((index, for_encoder(&fitted(picture, width, height))));
+            held = Some((index, for_encoder(&fitted(&mut resizer, picture, width, height)?)));
         }
         if let Some((_, bytes)) = &held {
             let ticks = (at.as_nanos() / 100) as i64;
@@ -210,9 +225,12 @@ mod tests {
     #[test]
     fn a_resized_window_keeps_its_shape() {
         let wide = DynamicImage::ImageRgb8(RgbImage::from_pixel(100, 50, image::Rgb([255; 3])));
-        let page = fitted(wide, 100, 100);
+        let page = fitted(&mut Resizer::new(), wide, 100, 100).unwrap();
         assert_eq!(page.dimensions(), (100, 100));
         assert_eq!(page.get_pixel(50, 5).0, [0; 3]);
         assert_eq!(page.get_pixel(50, 50).0, [255; 3]);
+        // Smaller than the video, and of an odd shape.
+        let thin = DynamicImage::ImageRgb8(RgbImage::from_pixel(1, 77, image::Rgb([9; 3])));
+        assert_eq!(fitted(&mut Resizer::new(), thin, 1280, 720).unwrap().get_pixel(640, 360).0, [9; 3]);
     }
 }
