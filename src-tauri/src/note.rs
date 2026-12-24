@@ -43,6 +43,9 @@ pub struct Note {
     /// Claude was asked for a video of the fix. Dogear didn't always ask.
     #[serde(skip_serializing_if = "is_false")]
     pub asked_for_video: bool,
+    /// When you marked it fixed, with the time zone.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fixed_at: String,
     /// The fixes that didn't do it, the oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub still_wrong: Vec<Again>,

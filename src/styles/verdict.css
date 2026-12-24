@@ -11,6 +11,19 @@
   --tint: 26%;
 }
 
+/* What you answered. */
+.pixel.verdict[aria-pressed="true"] {
+  --tint: 38%;
+}
+
+.pixel.verdict[aria-pressed="true"]::after {
+  content: none;
+}
+
+.pixel.verdict[aria-pressed="false"]:not(:hover) {
+  --tint: 8%;
+}
+
 .pixel.verdict.fixed {
   --left: url("./crumbs-fixed.svg") left / 28px 40px no-repeat;
   --ink: var(--fixed);

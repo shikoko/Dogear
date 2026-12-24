@@ -1,0 +1,46 @@
+/* The end of a round of checking. It has the same parts as a note there: a line above, a panel and the buttons. */
+.checking > .summary {
+  padding-top: 18px;
+  border-radius: 6px 6px 0 0;
+}
+
+.summary h1 {
+  margin: 0;
+}
+
+.summary ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary .card {
+  height: 100%;
+  margin: 0;
+  background: var(--bg-hover);
+}
+
+.summary .card:hover:enabled {
+  background: var(--bg-raised);
+}
+
+.summary .said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-secondary);
+}
+
+.answer-wrong {
+  color: var(--danger);
+}
+
+.summary .words {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}

@@ -190,10 +190,6 @@
   border-radius: 4px;
 }
 
-.thumbs button:disabled {
-  opacity: 1;
-}
-
 .queue .thumbnail {
   display: block;
   width: 128px;
@@ -201,16 +197,28 @@
   border-radius: 0;
 }
 
-.thumbs button:disabled .thumbnail {
+.thumbs .answered:not(:hover, [aria-current="true"]) .thumbnail {
   opacity: 0.35;
 }
 
+/* What you answered, in the corner, so that the picture can still be seen. */
 .thumbs button > .dots {
   position: absolute;
-  top: calc(50% - 13px);
-  left: calc(50% - 13px);
-  width: 26px;
-  height: 26px;
+  right: 6px;
+  bottom: 6px;
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 3px;
+  background: #0a0c11e6;
+}
+
+.thumbs .answered {
+  color: var(--fixed);
+}
+
+.thumbs .answered.wrong {
+  color: var(--danger);
 }
 
 /* Beside the buttons, in room that's there anyway. */
@@ -248,10 +256,9 @@
   }
 
   .thumbs button > .dots {
-    top: calc(50% - 9px);
-    left: calc(50% - 9px);
-    width: 18px;
-    height: 18px;
+    right: 2px;
+    bottom: 2px;
+    padding: 1px;
   }
 
   .checking .side {

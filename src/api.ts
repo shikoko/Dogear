@@ -70,6 +70,7 @@ export interface Again {
   fixSteps?: string[];
   fixPicture?: string;
   fixVideo?: string;
+  whyNoAfter?: string;
   text: string;
 }
 
@@ -97,6 +98,8 @@ export interface Listed {
     whyNoAfter?: string;
     /** Claude was asked for a video. Dogear didn't always ask. */
     askedForVideo?: boolean;
+    /** When you marked it fixed. Its videos stay for a week. */
+    fixedAt?: string;
     stillWrong?: Again[];
     app: string;
     window: string;

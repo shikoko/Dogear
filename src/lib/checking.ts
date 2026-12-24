@@ -11,16 +11,33 @@ export interface Branch {
   notes: Listed[];
 }
 
-/** Where the last fix is. It moves to `stillWrong` when the note goes back to Claude. */
-function lastFix({ note }: Listed): { fixBranch?: string; fixSteps?: string[] } {
-  return note.status === "claude" ? (note.stillWrong?.at(-1) ?? note) : note;
+/** It went back to Claude, who hasn't answered yet. */
+export const sentBack = ({ note }: Listed) => note.status === "claude" && !note.fix && !!note.stillWrong?.length;
+
+/** You've answered it, and can still change that. */
+export const answered = (listed: Listed) => listed.note.status === "fixed" || sentBack(listed);
+
+/** The note as it was when you checked it: its last fix moves to `stillWrong` when it goes back to Claude. */
+export function asChecked(listed: Listed): Listed {
+  const last = listed.note.stillWrong?.at(-1);
+  if (!last || !sentBack(listed)) return listed;
+  const { fix, fixBranch, fixSteps, fixPicture, fixVideo, whyNoAfter } = last;
+  const stillWrong = listed.note.stillWrong?.slice(0, -1);
+  return { ...listed, note: { ...listed.note, fix, fixBranch, fixSteps, fixPicture, fixVideo, whyNoAfter, stillWrong } };
+}
+
+/** "4 fixed, 1 still wrong" */
+export function count(notes: Listed[]): string {
+  const wrong = notes.filter(sentBack).length;
+  const fixed = notes.length - wrong;
+  return [fixed > 0 && `${fixed} fixed`, wrong > 0 && `${wrong} still wrong`].filter(Boolean).join(", ");
 }
 
 /** The notes by branch, in the order they came. The ones without a branch are last. */
 export function byBranch(notes: Listed[]): Branch[] {
   const branches = new Map<string, Branch>();
   for (const listed of notes) {
-    const { fixBranch = "", fixSteps = [] } = lastFix(listed);
+    const { fixBranch = "", fixSteps = [] } = asChecked(listed).note;
     const name = fixBranch.trim();
     const key = `${listed.project}/${name}`;
     const branch = branches.get(key) ?? { name, project: listed.project, steps: [], notes: [] };
@@ -43,10 +60,10 @@ function together(steps: string[], more: string[]): string[] {
   return all;
 }
 
-/** The note to check after this one: the next, or the first again. None if this was the last. */
-export function nextAfter(waiting: Listed[], done: Listed): Listed | undefined {
-  const at = waiting.findIndex((it) => keyOf(it) === keyOf(done));
-  return waiting[at + 1] ?? (at > 0 ? waiting[0] : undefined);
+/** The note to check after this one: the next that's left, or the first again. None if this was the last. */
+export function nextAfter(all: Listed[], done: Listed): Listed | undefined {
+  const at = all.findIndex((it) => keyOf(it) === keyOf(done));
+  return [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))].find((it) => it.note.status === "check");
 }
 
 /** Why Claude's side is empty. */

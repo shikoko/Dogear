@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Listed } from "../api";
-import { byBranch, nextAfter } from "./checking";
+import { answered, asChecked, byBranch, count, nextAfter } from "./checking";
 
 const note = (id: string, words: Partial<Listed["note"]>, project = "Lantern") =>
   ({ project, id, note: { status: "check", ...words } }) as Listed;
@@ -29,7 +29,22 @@ describe("notes by branch", () => {
   });
 });
 
-it("goes on to the next note, then back to the ones you skipped", () => {
-  const [a, b] = [note("a", {}), note("b", {})] as [Listed, Listed];
-  expect([nextAfter([a, b], a), nextAfter([a, b], b), nextAfter([a], a)]).toEqual([b, a, undefined]);
+it("goes on to the next note that's left, then back to the ones you skipped", () => {
+  const [a, b, c] = [note("a", {}), note("b", { status: "fixed" }), note("c", {})] as [Listed, Listed, Listed];
+  const all = [a, b, c];
+  expect([nextAfter(all, a), nextAfter(all, b), nextAfter(all, c), nextAfter([a, b], a)]).toEqual([c, c, a, undefined]);
+});
+
+describe("answers", () => {
+  const back = note("a", { status: "claude", fix: "", stillWrong: [{ fix: "One", text: "No" }, { fix: "Two", text: "Not yet" }] });
+
+  it("can be changed until Claude has answered again", () => {
+    const again = { ...back, note: { ...back.note, fix: "Three" } };
+    expect([back, again, note("b", { status: "fixed" }), note("c", { status: "claude" })].map(answered)).toEqual([true, false, true, false]);
+  });
+
+  it("shows a note that went back as it was when you checked it", () => {
+    expect(asChecked(back).note).toMatchObject({ fix: "Two", stillWrong: [{ fix: "One" }] });
+    expect(count([back, note("b", { status: "fixed" })])).toBe("1 fixed, 1 still wrong");
+  });
 });

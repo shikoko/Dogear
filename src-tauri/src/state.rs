@@ -1,10 +1,8 @@
 //! What the running app holds on to.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
 
 use tauri::{AppHandle, Emitter};
 
@@ -37,8 +35,6 @@ pub struct Dogear {
     pub pressed_again: AtomicBool,
     /// Held while a note's picture and clip are saved, so that Quit can wait for them.
     pub saving: Mutex<()>,
-    /// The last time each note was marked fixed, by its project and id.
-    pub fixed: Mutex<HashMap<(String, String), Instant>>,
     /// Why the settings are the defaults, if they couldn't be read.
     pub settings_problem: String,
     /// Why the shortcut doesn't work, if it doesn't.
@@ -59,7 +55,6 @@ impl Dogear {
             pressing: AtomicBool::new(false),
             pressed_again: AtomicBool::new(false),
             saving: Mutex::new(()),
-            fixed: Mutex::new(HashMap::new()),
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),
             updates: Updates::default(),
