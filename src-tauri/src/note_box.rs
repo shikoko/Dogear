@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Local, TimeDelta};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::capture::{AFTER, lock};
+use crate::capture::{AFTER, Recorded, lock};
 use crate::error::{Error, Result};
 use crate::marks::Mark;
 use crate::pending::{JUST_ADDED, NOT_LISTED, PAUSED, Pending, View, cut_short};
@@ -166,8 +166,11 @@ fn open(
             let pid = pending.target.pid;
             let told = thread::spawn(move || told::live_folder().map(|live| told::by(&live, pid)));
             let wanted = Duration::from_secs(settings.seconds);
-            (pending.kept.frames, pending.kept.length) = dogear.recorder.clip(hwnd, now, wanted);
-            pending.whole = Some(whole(app.clone(), hwnd, now, wanted));
+            let recorded = dogear.recorder.recorded(hwnd);
+            if let Some(recorded) = &recorded {
+                (pending.kept.frames, pending.kept.length) = recorded.clip(now, wanted);
+            }
+            pending.whole = Some(whole(app.clone(), hwnd, recorded, now, wanted));
             let recorded = if pending.kept.frames.is_empty() { Duration::ZERO } else { pending.kept.length };
             pending.no_clip = cut_short(recorded, wanted);
             pending.take_still();
@@ -181,11 +184,19 @@ fn open(
 
 /// The clip with the seconds after the shortcut too. What happens next is often the point, and
 /// the app goes on being recorded while you type.
-fn whole(app: AppHandle, hwnd: isize, pressed: Instant, before: Duration) -> JoinHandle<(Vec<ClipFrame>, Duration)> {
+fn whole(
+    app: AppHandle,
+    hwnd: isize,
+    recorded: Option<Recorded>,
+    pressed: Instant,
+    before: Duration,
+) -> JoinHandle<(Vec<ClipFrame>, Duration)> {
     thread::spawn(move || {
         let end = pressed + AFTER;
         thread::sleep(end.saturating_duration_since(Instant::now()));
-        app.state::<Dogear>().recorder.clip(hwnd, end, before + AFTER)
+        // The recording may only have started after the shortcut.
+        let recorded = recorded.or_else(|| app.state::<Dogear>().recorder.recorded(hwnd));
+        recorded.map(|recorded| recorded.clip(end, before + AFTER)).unwrap_or_default()
     })
 }
 

@@ -199,7 +199,7 @@ impl Pending {
             kept.frames.clear();
             return kept;
         }
-        // It's shorter if you went elsewhere meanwhile, which forgets what was recorded.
+        // It ends sooner if the app closed, or you went elsewhere for a while.
         let whole = self.whole.and_then(|whole| whole.join().ok());
         if let Some((frames, length)) = whole.filter(|(_, length)| *length > kept.length) {
             kept.after = length - kept.length;

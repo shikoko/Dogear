@@ -57,7 +57,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let recorder = capture::Recorder::default();
     recorder.follow(hwnd, Duration::from_secs(seconds))?;
     sleep(Duration::from_secs(seconds + 1));
-    let (frames, length) = recorder.clip(hwnd, Instant::now(), Duration::from_secs(seconds));
+    let (frames, length) = recorder
+        .recorded(hwnd)
+        .map(|recorded| recorded.clip(Instant::now(), Duration::from_secs(seconds)))
+        .unwrap_or_default();
     let bytes: usize = frames.iter().map(|f| f.jpeg.len()).sum();
     println!("{} pictures over {length:?}, {} KB in memory", frames.len(), bytes / 1024);
     still(hwnd, &folder.join("during.png"))?;

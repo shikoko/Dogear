@@ -199,8 +199,9 @@ Choices made on the way:
 - An app that's opening can have a window in front that Windows doesn't let anything record. The notebook says "Waiting for
   Lantern to open" at the top, and Dogear tries again three times a second. It's only called a problem after two minutes, or
   after 5 seconds if it's something else that goes wrong. Bogdan asked for this on 2026-12-24, as it looked like an error.
-- When an app closes, the notebook goes back to "Not recording", also while the notebook is in front. A note that's being
-  written then still gets what was recorded.
+- When an app closes, the notebook goes back to "Not recording", also while the notebook is in front.
+- A note holds on to what was recorded of its app (`Recorded`). If the app closes, or you go elsewhere, within the 3 seconds
+  after the shortcut, the video ends there.
 - A menu or a small window that can't be recorded doesn't stop the recording of the app it belongs to.
 - A video is short if you've only just come back to the window: recording starts again each time. The note says so.
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
