@@ -20,22 +20,6 @@
   object-fit: contain;
 }
 
-.shot .play {
-  position: absolute;
-  bottom: 18px;
-  left: 20px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px 0 12px;
-  background: #0a0c11e0;
-}
-
-.shot .play:hover:enabled {
-  background: var(--bg-raised);
-}
-
 .shot .both {
   position: absolute;
   top: 14px;
@@ -219,13 +203,11 @@
 
 /* The font sits a little high in its line. This lowers the words, and leaves the picture beside them in the middle. */
 .actions button:not(.pixel),
-.shot .play,
 .shot .both {
   padding-top: 1.5px;
 }
 
-.actions button .icon,
-.shot .play .icon {
+.actions button .icon {
   margin-top: -1.5px;
 }
 

@@ -195,7 +195,10 @@ describe("checking notes", () => {
   it("plays both videos together, once both can", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10, fixVideo: "fix.mp4", fixPicture: "" }));
-    await user.click(button("Play both videos"));
+    // Each side says that it has a video.
+    const signs = screen.getAllByRole("button", { name: "Play both videos" });
+    expect(signs).toHaveLength(2);
+    await user.click(signs[1] as HTMLElement);
     const [yours, claudes] = [screen.getByLabelText("Your video"), screen.getByLabelText("Claude's video of it fixed")];
     const ready = (video: HTMLElement) => {
       Object.defineProperty(video, "readyState", { value: 4 });
@@ -210,6 +213,23 @@ describe("checking notes", () => {
     expect(screen.getByRole("alert").textContent).toContain("fix.mp4");
     expect(screen.getByLabelText("Your video")).toBe(yours);
     play.mockRestore();
+  });
+
+  it("shows what each side has, and changes both with one switch", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10 }), note("2", "Bench"));
+    const tags = () => [...document.querySelectorAll(".side")].map((side) => side.querySelector(".tags")?.textContent);
+    expect(tags()).toEqual(["ImageVideo, 10 s", "Image"]);
+    expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(1);
+    await user.click(button("Videos"));
+    expect(screen.getByLabelText("Your video")).toBeTruthy();
+    expect(tags()).toEqual([undefined, "Image"]);
+    await user.click(button("Images"));
+    expect(screen.queryByLabelText("Your video")).toBeNull();
+    expect(tags()).toEqual(["ImageVideo, 10 s", "Image"]);
+    // There's nothing to switch to without a video.
+    await user.click(button("Next note"));
+    expect(screen.queryByRole("button", { name: "Videos" })).toBeNull();
   });
 
   it("labels a preview, also once it's still wrong", async () => {

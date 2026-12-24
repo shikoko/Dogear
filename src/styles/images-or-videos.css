@@ -1,0 +1,53 @@
+.images-or-videos {
+  position: absolute;
+  z-index: 1;
+  top: 11px;
+  left: 50%;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: #0a0c11f2;
+  border-radius: 6px;
+  translate: -50%;
+}
+
+.images-or-videos button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  background: transparent;
+  border-radius: 4px;
+}
+
+.images-or-videos button:hover:enabled {
+  color: var(--text);
+  background: var(--bg-raised);
+  border-radius: 4px;
+}
+
+.images-or-videos button[aria-pressed="true"],
+.images-or-videos button[aria-pressed="true"]:hover:enabled {
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 4px;
+}
+
+/* The colour says it already. */
+.images-or-videos button:enabled::after {
+  content: none;
+}
+
+.images-or-videos button[aria-pressed="true"] .dots {
+  color: var(--accent-ink);
+}
+
+/* The font sits a little high in its line. */
+.images-or-videos button span {
+  margin-top: 1.5px;
+  line-height: 1;
+}
