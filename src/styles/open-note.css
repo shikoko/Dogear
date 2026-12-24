@@ -234,11 +234,12 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px 5px;
+  gap: 7px 9px;
 }
 
-.where small {
-  margin-left: 4px;
+/* As close to the tags as they are to each other. */
+.where .status:has(+ .tags) {
+  margin-right: -4px;
 }
 
 /* The font sits a little high in its line. This lowers the words, and leaves the picture beside them in the middle. */
