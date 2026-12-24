@@ -6,8 +6,8 @@ import { BENCH, noteBox } from "./made-up.mjs";
 const STYLE = `
 .hero { position: relative; width: 1280px; height: 560px; overflow: hidden; border-radius: 18px; background: radial-gradient(900px 620px at 78% 40%, #1c2136, #0a0c11 72%); }
 .words { position: absolute; left: 60px; top: 104px; width: 420px; }
-.name { display: flex; align-items: center; gap: 10px; }
-.name img { width: 78px; margin-left: -10px; }
+.name { display: flex; align-items: center; gap: 20px; }
+.name img { width: 76px; margin-left: -7px; }
 .words h1 { margin: 44px 0 16px; font: 600 38px/1.18 var(--font); letter-spacing: -0.01em; }
 .words p { margin: 0; font-size: 19px; line-height: 1.5; color: var(--text-secondary); }
 .game { position: absolute; left: 532px; top: 52px; width: 900px; height: 562px; object-fit: cover; object-position: 0 0; border-radius: 10px; box-shadow: 0 24px 80px #000a, 0 0 0 1px #ffffff1a; }
@@ -30,8 +30,8 @@ export async function hero(open, pictures, root) {
         <p>Press a shortcut, type what's wrong, and carry on. Claude gets your words, a picture and the last seconds of video.</p></div></div>`;
       const name = document.querySelector(".wordmark");
       const [width, height] = [name.width.baseVal.value, name.height.baseVal.value];
-      name.setAttribute("width", 296);
-      name.setAttribute("height", (296 * height) / width);
+      name.setAttribute("width", 286);
+      name.setAttribute("height", (286 * height) / width);
     },
     [wordmark, icon, pictures.bench],
   );
