@@ -1,6 +1,7 @@
 // What the windows ask the app for. The shapes match commands.rs, note_box.rs and settings.rs.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Mark, Size } from "./lib/marks";
 
 export interface AppRule {
   exe: string;
@@ -55,6 +56,8 @@ export interface NoteView {
   /** What switches between an image and a video. */
   shortcut: string;
   picture: string;
+  /** How wide and tall the full-size picture is. */
+  pictureSize: Size | null;
   /** A few small pictures from the clip, in order. */
   strip: string[];
   seconds: number;
@@ -108,6 +111,8 @@ export interface Listed {
     window: string;
     at: string;
     picture: string;
+    /** The picture with what you drew on it, if you did. */
+    markedPicture?: string;
     /** The picture, small. Older notes don't have it. */
     thumbnail?: string;
     clip: string;
@@ -152,7 +157,9 @@ export const noteBox = () => invoke<NoteView | null>("note_box");
 export const addAndNote = (project: string) => invoke<NoteView | null>("add_and_note", { project });
 /** From an image to a video, and back. */
 export const switchNote = () => invoke<void>("switch_note");
-export const saveNote = (text: string) => invoke<void>("save_note", { text });
+/** Makes the note box large, to draw on the picture, and small again. */
+export const drawOnNote = (drawing: boolean) => invoke<void>("draw_on_note", { drawing });
+export const saveNote = (text: string, marks: Mark[]) => invoke<void>("save_note", { text, marks });
 export const discardNote = () => invoke<void>("discard_note");
 
 /** The settings, the notes, or what's being recorded, changed. */

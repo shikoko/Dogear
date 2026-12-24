@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::capture::{AFTER, lock};
 use crate::error::{Error, Result};
+use crate::marks::Mark;
 use crate::pending::{JUST_ADDED, PAUSED, Pending, View, cut_short};
 use crate::ring::ClipFrame;
 use crate::save::{self, Kept};
@@ -53,14 +54,15 @@ fn pressed_in(
     pressed: DateTime<Local>,
 ) -> Result<()> {
     let ours = front.as_ref().is_some_and(|front| front.pid == std::process::id());
-    let writing = lock(&dogear.pending).as_ref().map(|pending| (pending.target.hwnd, pending.pressed));
-    if let Some((hwnd, first)) = writing {
+    let writing =
+        lock(&dogear.pending).as_ref().map(|pending| (pending.target.hwnd, pending.pressed, pending.drawn_on()));
+    if let Some((hwnd, first, drawn_on)) = writing {
         // Pressed again in the note box, or before it was ready to type in.
         if ours || pressed - first < TWICE {
             switch(app, dogear);
         }
         // A note that's half written is brought back, never replaced.
-        return windows::show_note(app, target::place(hwnd));
+        return windows::show_note(app, target::place(hwnd), drawn_on);
     }
     // On Dogear's own windows it does nothing. Nor on the desktop and the taskbar, which
     // aren't an app.
@@ -83,6 +85,17 @@ pub fn switch_note(app: AppHandle, dogear: State<'_, Dogear>) {
     switch(&app, &dogear);
 }
 
+/// Makes the note box large, to draw on the picture, and small again.
+#[tauri::command(async)]
+pub fn draw_on_note(app: AppHandle, dogear: State<'_, Dogear>, drawing: bool) -> Result<()> {
+    let mut writing = lock(&dogear.pending);
+    let Some(pending) = writing.as_mut() else { return Ok(()) };
+    pending.drawing = drawing;
+    let (hwnd, drawn_on) = (pending.target.hwnd, pending.drawn_on());
+    drop(writing);
+    windows::show_note(&app, target::place(hwnd), drawn_on)
+}
+
 /// Keeps what's needed for either an image or a video, and opens the note box.
 fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed: DateTime<Local>) -> Result<()> {
     let hwnd = target.hwnd;
@@ -99,6 +112,7 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
         told: Told::default(),
         no_clip: String::new(),
         problem: String::new(),
+        drawing: false,
     };
     if pending.project.is_some() {
         if settings.paused {
@@ -117,7 +131,7 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
     }
     *lock(&dogear.pending) = Some(pending);
     app.emit_to(windows::NOTE, OPENED, ())?;
-    windows::show_note(app, target::place(hwnd))
+    windows::show_note(app, target::place(hwnd), None)
 }
 
 /// The clip with the seconds after the shortcut too. What happens next is often the point, and
@@ -159,7 +173,7 @@ pub fn add_and_note(app: AppHandle, dogear: State<'_, Dogear>, project: String) 
 /// Saves the words, puts the app back in front, and then saves the picture, and the clip if
 /// it's wanted.
 #[tauri::command(async)]
-pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String) -> Result<()> {
+pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String, marks: Vec<Mark>) -> Result<()> {
     let text = text.trim();
     if text.is_empty() {
         return Err(Error::said("Type what's wrong first."));
@@ -168,7 +182,11 @@ pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String) -> Res
     let Some(pending) = writing.as_ref() else { return Err(Error::said("That note was already closed.")) };
     let Some(project) = &pending.project else { return Err(Error::said("Add the app first.")) };
     // If this fails, the note box stays open with what you typed.
-    let made = dogear.store.create(project, &pending.note(text), pending.pressed)?;
+    let mut note = pending.note(text);
+    if pending.kept.still.is_some() {
+        note.marks = marks.into_iter().map(Mark::tidy).collect();
+    }
+    let made = dogear.store.create(project, &note, pending.pressed)?;
     let saved = writing.take();
     drop(writing);
     let Some(saved) = saved else { return Ok(()) };
