@@ -60,6 +60,25 @@ pub struct SeePictures {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+pub struct SendPlan {
+    /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
+    pub project: String,
+    /// The whole plan, in Markdown, as this tool's description says.
+    pub plan: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ReadResults {
+    /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
+    pub project: String,
+    /// The plan's name, as `send_plan` gives it. Leave it out for the newest.
+    #[serde(default)]
+    pub plan: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct ReadyToCheck {
     /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
     pub note: String,

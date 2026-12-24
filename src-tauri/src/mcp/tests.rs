@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use super::*;
 use crate::note::Note;
+use crate::plans::Verdict;
 
 struct Agent {
     folder: tempfile::TempDir,
@@ -84,7 +85,15 @@ fn an_agent_of_either_kind_is_told_what_dogear_is() {
     assert!(answers[0]["result"]["instructions"].as_str().unwrap().starts_with("Dogear keeps"), "{}", answers[0]);
     let tools = answers[1]["result"]["tools"].as_array().unwrap();
     let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["list_notes", "read_note", "ready_to_check", "see_pictures"]);
+    assert_eq!(names, ["list_notes", "read_note", "read_results", "ready_to_check", "see_pictures", "send_plan"]);
+    // Claude Code cuts what a tool says about itself at this length, too.
+    let longest = tools.iter().filter_map(|tool| tool["description"].as_str()).map(str::len).max().unwrap();
+    assert!(longest < 2048, "{longest}");
+    // The example it gives is right, but for the note that isn't there.
+    let words = tools.iter().find(|tool| tool["name"] == "send_plan").unwrap()["description"].as_str().unwrap();
+    let example = words.split("```").nth(1).unwrap().strip_prefix("markdown\n").unwrap();
+    let mistakes = agent.store.check_plan("Lantern Town", example);
+    assert!(mistakes.len() == 1 && mistakes[0].words.starts_with("There's no note"), "{mistakes:?}");
     assert!(tools.iter().all(|tool| tool["description"].as_str().is_some_and(|words| words.contains("Dogear"))));
     let old = agent.call("list_notes", json!({}));
     assert_eq!(old, (true, "There are no notes to do.".into()));
@@ -139,6 +148,40 @@ fn the_version_is_only_asked_for_where_there_are_versions() {
     let fixed = json!({ "note": with, "fix": "Added a lamp.", "version": "0.4.13", "why_no_after": "It's night." });
     assert!(agent.call("ready_to_check", fixed).0);
     assert_eq!(agent.store.one("Lantern Town", id).unwrap().note.fix_version, "0.4.13");
+}
+
+#[test]
+fn a_test_plan_goes_to_the_person_and_its_results_come_back() {
+    let mut agent = Agent::new();
+    agent.note("Lantern Town", "Too dark", 0.0);
+    fs::create_dir(agent.folder.path().join(".live")).unwrap();
+    let send = |project: &str, plan: &str| agent.call("send_plan", json!({ "project": project, "plan": plan }));
+    let plan = "# Rain\nBranch: feature/rain\n\n## Walk\n- Start the game: `npm run game`\n- Look at the rain\n";
+
+    let (worked, why) = send("Lantern Village", plan);
+    assert!(!worked && why.contains("Its projects: Lantern Town."), "{why}");
+    let (worked, why) = send("Lantern Town", "# Rain\n\n- Look: `rain\n- Stop:\n");
+    assert!(
+        !worked && why.contains("isn't saved") && why.contains("- Line 3: ") && why.contains("- Line 4: "),
+        "{why}"
+    );
+    assert!(agent.store.plans().is_empty());
+    let (worked, said) = send("lantern town", plan);
+    assert!(worked && said.contains("`feature-rain`") && said.contains("2 of 2"), "{said}");
+
+    let store = &agent.store;
+    store.answer_step("Lantern Town", "feature-rain", "start the game", Some((Verdict::Done, "")), true).unwrap();
+    let wrong = Note { text: "It rains inside".into(), ..Note::default() };
+    store.wrong_at("Lantern Town", "feature-rain", "look at the rain", &wrong, Local::now()).unwrap();
+    let (worked, read) = agent.call("read_results", json!({ "project": "Lantern Town" }));
+    assert!(worked && read.contains("\"It rains inside\"") && read.contains("- Look at the rain\n"), "{read}");
+    let made = store.list().into_iter().find(|listed| listed.note.text == "It rains inside").unwrap();
+    assert_eq!(made.note.status, Status::Claude);
+
+    let (_, said) = send("Lantern Town", &plan.replace("the rain\n", "the rain [again: only outside now]\n"));
+    assert!(said.contains("1 of 2") && agent.store.plans().len() == 1, "{said}");
+    let (worked, why) = agent.call("read_results", json!({ "project": "Lantern Town", "plan": "snow" }));
+    assert!(!worked && why.contains("`feature-rain`"), "{why}");
 }
 
 #[test]

@@ -30,9 +30,9 @@ All in `src-tauri/src`, with tests:
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
 | `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
-| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI list the notes, read one, see its pictures, and say that it's ready to check |
+| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say that one is ready to check, send a test plan and read how it went |
 | `answer.rs`, `after.rs` | An AI's answer to a note, with its After picture or video copied into the note once it's been checked |
-| `turns.rs` | Lets the app and the AIs change the notes one at a time (`.lock`) |
+| `turns.rs` | Lets the app and the AIs change the notes, and the answers to a plan, one at a time (`.lock`, `.lock-plans`) |
 | `connect.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
@@ -127,10 +127,15 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
 - It works with any AI tool that takes MCP servers. What an AI has to know is in the server's own words: its instructions,
   and what it says about each tool. The instructions are under 2,048 characters, as some versions of Claude Code cut them
   there.
-- It has four tools: `list_notes`, `read_note`, `see_pictures` and `ready_to_check`. None of them can mark a note as fixed.
+- It has six tools: `list_notes`, `read_note`, `see_pictures` and `ready_to_check` for notes, and `send_plan` and
+  `read_results` for test plans. None of them can mark a note as fixed.
 - `read_note` moves a new note to With Claude, as copying it does.
 - `ready_to_check` asks for the same things as `note.md`, and says at once what's missing. It opens the After picture or
   video and refuses one that Dogear couldn't show, like a video that isn't finished or isn't H.264.
+- `send_plan` refuses a plan with mistakes, and says all of them at once with their lines (`plan_check.rs`). Only a project
+  that Dogear knows can have one, so a wrong name doesn't make a new project.
+- `read_results` counts as copying the results: the new notes in it are with Claude then. It ends with the plan's text, as
+  the next plan is made from it.
 - Claude Code's own command connects it (`claude mcp add`). Dogear reads Claude Code's settings to see whether it worked, and
   never writes them.
 - `.asked.json` has which AIs used Dogear and when, so that the settings can show it.
