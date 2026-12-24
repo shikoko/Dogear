@@ -7,6 +7,7 @@ mod commands;
 pub mod error;
 mod fix_files;
 mod follow;
+pub mod marks;
 pub mod note;
 mod note_box;
 mod notes;

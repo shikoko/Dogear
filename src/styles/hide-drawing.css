@@ -1,0 +1,33 @@
+/* Over the picture's bottom right corner, across from the button that plays the video. */
+.drawing {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0a0c11e6;
+}
+
+.shot .drawing {
+  right: 20px;
+  bottom: 18px;
+  height: 40px;
+  padding: 1.5px 16px 0 13px;
+}
+
+.side .drawing {
+  right: 14px;
+  bottom: 14px;
+  padding: 1.5px 14px 0 11px;
+}
+
+/* The font sits a little high in its line: this keeps the picture in the middle. */
+.drawing .dots {
+  margin-top: -1.5px;
+}
+
+/* On Before, it would run into the button that plays the videos. */
+@media (max-width: 960px) {
+  .side .drawing span {
+    display: none;
+  }
+}

@@ -34,6 +34,7 @@ pub fn run() {
             note_box::note_box,
             note_box::add_and_note,
             note_box::switch_note,
+            note_box::draw_on_note,
             note_box::save_note,
             note_box::discard_note,
             updates::check_for_update,

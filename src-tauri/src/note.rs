@@ -3,6 +3,8 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
+use crate::marks::Mark;
+
 /// Where a note is on its way to being fixed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -60,6 +62,11 @@ pub struct Note {
     pub at: String,
     /// File names in the note's folder. Empty until they're made, or if they couldn't be.
     pub picture: String,
+    /// What you drew on it, and the picture with that on it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Mark>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub marked_picture: String,
     /// The picture again, small, for the list of notes: the full-size one can be very big.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub thumbnail: String,
@@ -174,6 +181,13 @@ pub fn for_claude(note: &Note) -> String {
     }
     page += &format!("- **App:** {} (window: \"{}\")\n- **When:** {}\n", note.app, note.window, note.at);
     page += "- **Picture:** `picture.png`, the window when the shortcut was pressed\n";
+    if !note.marks.is_empty() {
+        page += "- **The same picture, marked:** `marked.png`. Look at this one first: the person drew on it to show what \
+             they mean. The yellow lines aren't part of the app, and `picture.png` shows what's under them. They drew:\n";
+        for mark in &note.marks {
+            page += &format!("  - {}\n", mark.in_words());
+        }
+    }
     if note.clip_seconds > 0.0 {
         page += &format!(
             "- **The {:.0} seconds before that:** `frames/`, as pictures. Each name says how many seconds before or \
@@ -317,6 +331,14 @@ mod tests {
         };
         assert!(preview("true") && preview(r#""true""#));
         assert!(!preview("false") && !preview("null") && !preview(r#""no""#));
+    }
+
+    #[test]
+    fn claude_is_told_what_was_drawn() {
+        let drawn = r#"{ "marks": [{ "shape": "circle", "from": [0.1, 0.1], "to": [0.2, 0.2] }] }"#;
+        let page = for_claude(&serde_json::from_str(drawn).unwrap());
+        assert!(page.contains("`marked.png`") && page.contains("  - A circle around the top left"));
+        assert!(page.contains("`picture.png`") && !for_claude(&Note::default()).contains("marked.png"));
     }
 
     #[test]

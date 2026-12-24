@@ -39,6 +39,8 @@ pub struct Pending {
     /// Why a video would have no clip, or a short one.
     pub no_clip: String,
     pub problem: String,
+    /// The note box is large, to draw on the picture.
+    pub drawing: bool,
 }
 
 /// What the note box shows.
@@ -56,6 +58,8 @@ pub struct View {
     again: bool,
     /// The picture, small, as an address an image can have.
     picture: String,
+    /// How wide and tall the full-size picture is.
+    picture_size: Option<(u32, u32)>,
     /// A few pictures from the clip, very small, in order.
     strip: Vec<String>,
     /// How long the clip is, in seconds.
@@ -87,10 +91,20 @@ impl Pending {
             shortcut: shortcut.clone(),
             again: !two,
             picture: self.kept.still.as_ref().and_then(preview::small).unwrap_or_default(),
+            picture_size: self.picture_size(),
             strip: strip.iter().filter_map(|jpeg| preview::tiny(jpeg)).collect(),
             seconds: self.kept.length.as_secs_f64(),
             problem: self.problem(),
         }
+    }
+
+    fn picture_size(&self) -> Option<(u32, u32)> {
+        self.kept.still.as_ref().map(|still| (still.width, still.height))
+    }
+
+    /// The picture's size while it's being drawn on, which the note box makes room for.
+    pub fn drawn_on(&self) -> Option<(u32, u32)> {
+        self.picture_size().filter(|_| self.drawing)
     }
 
     pub fn note(&self, text: &str) -> Note {
@@ -170,6 +184,7 @@ mod tests {
             told: Told::default(),
             no_clip: no_clip.into(),
             problem: "The picture failed.".into(),
+            drawing: false,
         }
     }
 

@@ -65,6 +65,7 @@ export const NOTE_BOX: NoteView = {
   shortcut: "Ctrl+Shift+F12",
   again: true,
   picture: "",
+  pictureSize: null,
   strip: [],
   seconds: 10,
   problem: "",
