@@ -35,6 +35,10 @@ export interface NoteView {
   exe: string;
   window: string;
   project: string | null;
+  /** The clip is saved too, not only the picture. */
+  video: boolean;
+  /** What switches between an image and a video. */
+  shortcut: string;
   picture: string;
   /** A few small pictures from the clip, in order. */
   strip: string[];
@@ -59,6 +63,8 @@ export interface Listed {
     window: string;
     at: string;
     picture: string;
+    /** The picture, small. Older notes don't have it. */
+    thumbnail?: string;
     clip: string;
     frames: string[];
     clipSeconds: number;
@@ -89,10 +95,12 @@ export const setShortcut = (shortcut: string) => invoke<void>("set_shortcut", { 
 
 export const noteBox = () => invoke<NoteView | null>("note_box");
 export const addAndNote = (project: string) => invoke<NoteView | null>("add_and_note", { project });
+/** From an image to a video, and back. */
+export const switchNote = () => invoke<void>("switch_note");
 export const saveNote = (text: string) => invoke<void>("save_note", { text });
 export const discardNote = () => invoke<void>("discard_note");
 
 /** The settings, the notes, or what's being recorded, changed. */
 export const onChanged = (then: () => void) => listen("changed", then);
-/** The note box is about to show, for something new. */
+/** The note box is about to show, or its note became a video or an image. */
 export const onNoteBox = (then: () => void) => listen("note-box", then);

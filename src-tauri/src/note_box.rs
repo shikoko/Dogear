@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Instant;
 
-use chrono::{DateTime, Local};
+use chrono::{DateTime, Local, TimeDelta};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -22,6 +22,8 @@ use crate::windows;
 /// Tells the note box that it's about something new.
 const OPENED: &str = "note-box";
 const PAUSED: &str = "Recording was paused, so there's no picture or clip.";
+/// Pressed again this soon, it's a video, even if the note box wasn't ready yet.
+const TWICE: TimeDelta = TimeDelta::milliseconds(1500);
 const TOO_SOON: &str = "The app had only just come to the front, so there's no clip.";
 const JUST_ADDED: &str = "The app was only just added, so there's no clip.";
 
@@ -33,7 +35,11 @@ pub struct Pending {
     pressed: DateTime<Local>,
     /// None for an app that isn't on the list: nothing of it is recorded.
     project: Option<String>,
+    /// The shortcut was pressed again: the clip is wanted too, not only the picture.
+    video: bool,
     kept: Kept,
+    /// Why a video would have no clip, if it wouldn't.
+    no_clip: &'static str,
     problem: String,
 }
 
@@ -45,6 +51,9 @@ pub struct View {
     exe: String,
     window: String,
     project: Option<String>,
+    video: bool,
+    /// What switches between an image and a video.
+    shortcut: String,
     /// The picture, small, as an address an image can have.
     picture: String,
     /// A few pictures from the clip, very small, in order.
@@ -55,17 +64,19 @@ pub struct View {
 }
 
 impl Pending {
-    fn view(&self) -> View {
+    fn view(&self, shortcut: String) -> View {
         let strip = clip::strip(&self.kept.frames, self.kept.length);
         View {
             number: self.number,
             exe: self.target.exe.clone(),
             window: self.target.title.clone(),
             project: self.project.clone(),
+            video: self.video,
+            shortcut,
             picture: self.kept.still.as_ref().and_then(preview::small).unwrap_or_default(),
             strip: strip.iter().filter_map(|jpeg| preview::tiny(jpeg)).collect(),
             seconds: self.kept.length.as_secs_f64(),
-            problem: self.problem.clone(),
+            problem: self.problem(),
         }
     }
 
@@ -75,17 +86,23 @@ impl Pending {
             app: self.target.exe.clone(),
             window: self.target.title.clone(),
             at: self.pressed.to_rfc3339(),
-            clip_seconds: self.kept.length.as_secs_f64(),
-            problem: self.problem.clone(),
+            clip_seconds: if self.video { self.kept.length.as_secs_f64() } else { 0.0 },
+            problem: self.problem(),
             ..Note::default()
         }
+    }
+
+    /// What's missing. An image has no clip to miss.
+    fn problem(&self) -> String {
+        let no_clip = if self.video { self.no_clip } else { "" };
+        format!("{no_clip} {}", self.problem).trim().to_string()
     }
 
     /// Takes the full-size picture, or says why there isn't one.
     fn take_still(&mut self) {
         match capture::still(self.target.hwnd) {
             Ok(still) => self.kept.still = Some(still),
-            Err(problem) => self.problem = format!("{} {problem}", self.problem).trim().to_string(),
+            Err(problem) => self.problem = problem.to_string(),
         }
     }
 }
@@ -94,28 +111,64 @@ impl Pending {
 /// which window, and when.
 pub fn press(app: &AppHandle) {
     let (now, pressed) = (Instant::now(), Local::now());
-    // On Dogear's own windows it does nothing. Nor on the desktop and the taskbar, which
-    // aren't an app.
-    let Some(target) = target::front().filter(|t| t.pid != std::process::id() && t.exe != "explorer.exe") else {
-        return;
-    };
+    let front = target::front();
     let app = app.clone();
     thread::spawn(move || {
         let dogear = app.state::<Dogear>();
         if dogear.pressing.swap(true, Ordering::AcqRel) {
+            // Pressed twice so quickly that the note box isn't open yet.
+            dogear.pressed_again.store(true, Ordering::Release);
             return;
         }
-        let _ = open(&app, &dogear, target, now, pressed);
+        dogear.pressed_again.store(false, Ordering::Release);
+        let _ = pressed_in(&app, &dogear, front, now, pressed);
         dogear.pressing.store(false, Ordering::Release);
+        if dogear.pressed_again.swap(false, Ordering::AcqRel) {
+            switch(&app, &dogear);
+        }
     });
 }
 
-fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed: DateTime<Local>) -> Result<()> {
-    // A note that's half written is brought back, never replaced.
-    let writing = lock(&dogear.pending).as_ref().map(|pending| pending.target.hwnd);
-    if let Some(hwnd) = writing {
+fn pressed_in(
+    app: &AppHandle,
+    dogear: &Dogear,
+    front: Option<Target>,
+    now: Instant,
+    pressed: DateTime<Local>,
+) -> Result<()> {
+    let ours = front.as_ref().is_some_and(|front| front.pid == std::process::id());
+    let writing = lock(&dogear.pending).as_ref().map(|pending| (pending.target.hwnd, pending.pressed));
+    if let Some((hwnd, first)) = writing {
+        // Pressed again in the note box, or before it was ready to type in.
+        if ours || pressed - first < TWICE {
+            switch(app, dogear);
+        }
+        // A note that's half written is brought back, never replaced.
         return windows::show_note(app, target::place(hwnd));
     }
+    // On Dogear's own windows it does nothing. Nor on the desktop and the taskbar, which
+    // aren't an app.
+    match front.filter(|front| !ours && front.exe != "explorer.exe") {
+        Some(target) => open(app, dogear, target, now, pressed),
+        None => Ok(()),
+    }
+}
+
+/// From an image to a video, and back.
+fn switch(app: &AppHandle, dogear: &Dogear) {
+    if let Some(pending) = lock(&dogear.pending).as_mut().filter(|pending| pending.project.is_some()) {
+        pending.video = !pending.video;
+    }
+    let _ = app.emit_to(windows::NOTE, OPENED, ());
+}
+
+#[tauri::command(async)]
+pub fn switch_note(app: AppHandle, dogear: State<'_, Dogear>) {
+    switch(&app, &dogear);
+}
+
+/// Keeps what's needed for either an image or a video, and opens the note box.
+fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed: DateTime<Local>) -> Result<()> {
     let hwnd = target.hwnd;
     let settings = dogear.settings();
     let project = settings.project(&target.exe).map(str::to_string);
@@ -124,7 +177,9 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
         target,
         pressed,
         project,
+        video: false,
         kept: Kept::default(),
+        no_clip: "",
         problem: String::new(),
     };
     if pending.project.is_some() {
@@ -133,7 +188,7 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
         } else {
             (pending.kept.frames, pending.kept.length) = dogear.recorder.clip(hwnd, now);
             if pending.kept.frames.is_empty() {
-                pending.problem = TOO_SOON.into();
+                pending.no_clip = TOO_SOON;
             }
             pending.take_still();
         }
@@ -145,7 +200,8 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
 
 #[tauri::command(async)]
 pub fn note_box(dogear: State<'_, Dogear>) -> Option<View> {
-    lock(&dogear.pending).as_ref().map(Pending::view)
+    let shortcut = dogear.settings().shortcut;
+    lock(&dogear.pending).as_ref().map(|pending| pending.view(shortcut))
 }
 
 /// You said yes to recording this app: adds it to the list, and only then takes a picture.
@@ -162,13 +218,14 @@ pub fn add_and_note(app: AppHandle, dogear: State<'_, Dogear>, project: String) 
     if settings.paused {
         pending.problem = PAUSED.into();
     } else {
-        pending.problem = JUST_ADDED.into();
+        pending.no_clip = JUST_ADDED;
         pending.take_still();
     }
-    Ok(Some(pending.view()))
+    Ok(Some(pending.view(settings.shortcut)))
 }
 
-/// Saves the words, puts the app back in front, and then saves the picture and the clip.
+/// Saves the words, puts the app back in front, and then saves the picture, and the clip if
+/// it's wanted.
 #[tauri::command(async)]
 pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String) -> Result<()> {
     let text = text.trim();
@@ -182,7 +239,10 @@ pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String) -> Res
     let made = dogear.store.create(project, &pending.note(text), pending.pressed)?;
     let saved = writing.take();
     drop(writing);
-    let Some(Pending { target, kept, .. }) = saved else { return Ok(()) };
+    let Some(Pending { target, mut kept, video, .. }) = saved else { return Ok(()) };
+    if !video {
+        kept.frames.clear();
+    }
     close(&app, target.hwnd);
     let _ = app.emit(CHANGED, ());
     thread::spawn(move || {
@@ -213,4 +273,35 @@ pub fn discard(app: &AppHandle) {
 fn close(app: &AppHandle, hwnd: isize) {
     target::bring_back(hwnd);
     windows::hide_note(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn pending(video: bool, no_clip: &'static str) -> Pending {
+        Pending {
+            number: 1,
+            target: Target { hwnd: 0, pid: 0, exe: "a.exe".into(), title: "A".into() },
+            pressed: Local::now(),
+            project: Some("A".into()),
+            video,
+            kept: Kept { length: Duration::from_secs(10), ..Kept::default() },
+            no_clip,
+            problem: "The picture failed.".into(),
+        }
+    }
+
+    #[test]
+    fn an_image_says_nothing_about_a_clip() {
+        let note = pending(false, TOO_SOON).note("Hi");
+        assert_eq!((note.clip_seconds, note.problem.as_str()), (0.0, "The picture failed."));
+    }
+
+    #[test]
+    fn a_video_says_why_it_has_no_clip() {
+        assert_eq!(pending(true, "").note("Hi").clip_seconds, 10.0);
+        assert_eq!(pending(true, TOO_SOON).note("Hi").problem, format!("{TOO_SOON} The picture failed."));
+    }
 }

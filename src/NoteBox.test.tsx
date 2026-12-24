@@ -7,6 +7,7 @@ import { NoteBox } from "./NoteBox";
 const api = vi.hoisted(() => ({
   noteBox: vi.fn(),
   addAndNote: vi.fn(),
+  switchNote: vi.fn(),
   saveNote: vi.fn(),
   discardNote: vi.fn(),
   onNoteBox: vi.fn(),
@@ -18,8 +19,10 @@ const NOTE: NoteView = {
   exe: "lantern.exe",
   window: "Lantern",
   project: "Lantern",
+  video: false,
+  shortcut: "Alt+Q",
   picture: "data:image/jpeg;base64,",
-  strip: [],
+  strip: ["data:image/jpeg;base64,"],
   seconds: 10,
   problem: "",
 };
@@ -67,6 +70,21 @@ describe("the note box", () => {
     pressed();
     await waitFor(() => expect(api.noteBox.mock.calls.length).toBeGreaterThan(1));
     expect((await field()).value).toBe("Half a no");
+  });
+
+  it("starts as an image, and becomes a video when the shortcut is pressed again", async () => {
+    render(<NoteBox />);
+    await userEvent.type(await field(), "Half a no");
+    const video = screen.getByRole("switch", { name: "Video" });
+    expect(video.getAttribute("aria-checked")).toBe("false");
+    expect(document.querySelector(".strip")).toBeNull();
+    api.noteBox.mockResolvedValue({ ...NOTE, video: true });
+    pressed();
+    await waitFor(() => expect(video.getAttribute("aria-checked")).toBe("true"));
+    expect(document.querySelector(".strip")).toBeTruthy();
+    expect((await field()).value).toBe("Half a no");
+    await userEvent.click(video);
+    expect(api.switchNote).toHaveBeenCalledOnce();
   });
 
   it("throws the note away with Escape", async () => {

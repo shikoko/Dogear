@@ -5,7 +5,9 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use crate::capture::Still;
+use fast_image_resize::Resizer;
+
+use crate::capture::{Still, small_jpeg};
 use crate::clip;
 use crate::error::Result;
 use crate::ring::ClipFrame;
@@ -26,6 +28,10 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
         match picture(&made.folder, still) {
             Ok(name) => drop(store.change(&made.project, &made.id, |note| note.picture = name)?),
             Err(problem) => problems.push(problem.to_string()),
+        }
+        // Without it, the list shows the full-size picture.
+        if let Ok(name) = thumbnail(&made.folder, still) {
+            store.change(&made.project, &made.id, |note| note.thumbnail = name)?;
         }
     }
     if !kept.frames.is_empty() {
@@ -58,6 +64,12 @@ fn picture(folder: &Path, still: &Still) -> Result<String> {
     Ok(name.into())
 }
 
+fn thumbnail(folder: &Path, still: &Still) -> Result<String> {
+    let name = "thumbnail.jpg";
+    fs::write(folder.join(name), small_jpeg(&mut Resizer::new(), &still.rgba, still.width, still.height)?)?;
+    Ok(name.into())
+}
+
 /// Pictures from the clip, named by how long before the shortcut they were showing.
 fn pictures(folder: &Path, kept: &Kept) -> Result<Vec<String>> {
     fs::create_dir_all(folder.join("frames"))?;
@@ -73,10 +85,8 @@ fn pictures(folder: &Path, kept: &Kept) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capture::small_jpeg;
     use crate::note::Note;
     use chrono::Local;
-    use fast_image_resize::Resizer;
 
     fn made(folder: &Path, problem: &str) -> (Store, Listed) {
         let store = Store::new(folder.to_path_buf());
@@ -102,6 +112,7 @@ mod tests {
         let note = store.list().remove(0).note;
         assert_eq!(note.text, "The door is stuck");
         assert_eq!(image::open(made.folder.join(&note.picture)).unwrap().width(), 320);
+        assert!(made.folder.join(&note.thumbnail).is_file() && !note.thumbnail.is_empty());
         assert_eq!((note.frames.len(), note.frames[0].as_str()), (8, "frames/01-2.0s-before.jpg"));
         assert!(note.frames.iter().all(|name| made.folder.join(name).is_file()));
         // A computer without Windows' video encoder still gets all the rest, and is told why.

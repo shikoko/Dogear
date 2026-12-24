@@ -25,7 +25,8 @@ All in `src-tauri/src`, with tests:
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
 editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
 The notebook opens there without errors, and changing the shortcut to `Alt+Q` in the settings works.
-Bogdan noticed no slowdown in the game while it was recorded; no frame rates were written down. "Not checked yet" lists what's left to try.
+The clips play there. Feast of the Forgotten records in full screen, run from the editor, and Bogdan noticed no slowdown;
+no frame rates were written down. "Not checked yet" lists what's left to try.
 
 `examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
@@ -42,6 +43,8 @@ Choices made on the way:
 - An app's card in the settings shows it as it is now if it's being recorded, or else the picture from its newest note, or
   its first letter. No picture is kept just for the card.
 - Quit waits for a note's clip to be saved.
+- The shortcut once is an image, and pressed again it's a video, with the seconds before the first press. A third press goes
+  back. A video note keeps its picture. The note box shows which it is, and a click there switches too.
 - **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
   you said to `note.json` (`stillWrong`) and `note.md`.
 - The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.
@@ -81,8 +84,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
-- Feast of the Forgotten in full screen, with DLSS and frame generation: whether it records at all, and the frame rate
-  with recording paused and on.
+- The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
+- Pressing the shortcut twice in the real app, slowly and quickly.
 - The notebook in the real app: the pictures and the clip show, copying works, Claude's changes appear by themselves, and
   Fixed, Still wrong, opening the folder and deleting do what they say.
 - How much processor and graphics card time following a window takes.

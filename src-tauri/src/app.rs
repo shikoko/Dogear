@@ -30,6 +30,7 @@ pub fn run() {
             notes::open_note_folder,
             note_box::note_box,
             note_box::add_and_note,
+            note_box::switch_note,
             note_box::save_note,
             note_box::discard_note,
         ])

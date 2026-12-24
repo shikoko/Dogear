@@ -139,3 +139,28 @@ body.window-note {
 .note footer .end {
   margin-left: auto;
 }
+
+.kind {
+  display: inline-flex;
+  height: auto;
+  padding: 2px;
+  margin: -4px 0 -4px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  vertical-align: baseline;
+  background: var(--bg-raised);
+  border-radius: 8px;
+}
+
+.kind span {
+  padding: 2px 9px;
+  color: var(--text-secondary);
+  border-radius: 6px;
+}
+
+.kind[aria-checked="false"] span:first-child,
+.kind[aria-checked="true"] span:last-child {
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--text);
+}

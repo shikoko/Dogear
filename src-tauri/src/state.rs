@@ -30,6 +30,8 @@ pub struct Dogear {
     pub pending: Mutex<Option<Pending>>,
     /// The shortcut was pressed, and the note box isn't open yet.
     pub pressing: AtomicBool,
+    /// It was pressed again before the note box opened.
+    pub pressed_again: AtomicBool,
     /// Held while a note's picture and clip are saved, so that Quit can wait for them.
     pub saving: Mutex<()>,
     /// Why the settings are the defaults, if they couldn't be read.
@@ -48,6 +50,7 @@ impl Dogear {
             recorder: Recorder::default(),
             pending: Mutex::new(None),
             pressing: AtomicBool::new(false),
+            pressed_again: AtomicBool::new(false),
             saving: Mutex::new(()),
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),

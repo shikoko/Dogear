@@ -78,7 +78,7 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
           />
         </label>
       </div>
-      {note.strip.length > 0 && (
+      {note.video && note.strip.length > 0 && (
         <div className="strip" aria-hidden="true">
           {note.strip.map((picture, index) => (
             <img key={index} src={picture} alt="" />
@@ -86,13 +86,34 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
         </div>
       )}
       <Foot problem={problem || note.problem} enter="Save">
-        {note.seconds >= 0.5 && `With the last ${count(Math.round(note.seconds) || 1)}`}
+        <Kind note={note} />
       </Foot>
     </>
   );
 }
 
-const count = (seconds: number) => (seconds === 1 ? "second" : `${seconds} seconds`);
+/** Whether it's an image or a video. The shortcut switches, and so does a click. */
+function Kind({ note }: { note: api.NoteView }) {
+  const seconds = Math.round(note.seconds);
+  return (
+    <>
+      <kbd>{note.shortcut}</kbd>
+      <button
+        type="button"
+        className="kind"
+        role="switch"
+        aria-checked={note.video}
+        aria-label="Video"
+        // Keeps the caret where you're typing.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => void api.switchNote()}
+      >
+        <span>Image</span>
+        <span>Video{seconds > 0 && `, ${seconds} s`}</span>
+      </button>
+    </>
+  );
+}
 
 function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.NoteView | null) => void }) {
   const [project, setProject] = useState(() => suggestedProject(note.exe));

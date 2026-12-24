@@ -35,9 +35,9 @@ export function NoteList({ groups, open, onOpen }: Props) {
   );
 }
 
-/** The last picture of the clip if there is one: the full-size picture can be very big. */
+/** The full-size picture comes last: it can be very big. */
 function Thumbnail({ listed }: { listed: Listed }) {
-  const file = listed.note.frames.at(-1) || listed.note.picture;
+  const file = listed.note.thumbnail || listed.note.frames.at(-1) || listed.note.picture;
   if (!file) return <span className="no-picture" />;
   return <img src={convertFileSrc(inFolder(listed, file))} alt="" loading="lazy" decoding="async" />;
 }
