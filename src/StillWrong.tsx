@@ -19,6 +19,7 @@ export function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Pro
     setSending(false);
   }
 
+  // Enter, as in the note box. Ctrl+Enter does the same, and Shift+Enter starts a new line.
   function onKey(event: KeyboardEvent) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") onCancel();
@@ -39,10 +40,10 @@ export function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Pro
       />
       <div className="actions">
         <button type="button" className="main" disabled={sending || !text.trim()} onClick={() => void send()}>
-          <CopyIcon /> Copy for Claude again
+          <CopyIcon /> Copy for Claude again <kbd aria-hidden="true">Enter</kbd>
         </button>
         <button type="button" className="quiet" onClick={onCancel}>
-          Cancel
+          Cancel <kbd aria-hidden="true">Esc</kbd>
         </button>
       </div>
     </div>

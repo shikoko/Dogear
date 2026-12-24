@@ -3,12 +3,12 @@ import { CheckIcon, CopyIcon } from "./icons";
 import type { Branch } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 
-/** The branch you're checking, how far you are, and what to do before its fixes show. */
-export function BranchBar({ branch, at }: { branch: Branch; at: number }) {
+/** The branch you're checking, and what to do before its fixes show. */
+export function BranchBar({ branch }: { branch: Branch }) {
   const [copied, setCopied] = useState(false);
   return (
     <header className="branch">
-      <b className={branch.name ? undefined : "none"}>{branch.name || "No branch given"}</b>
+      <b className={branch.name ? undefined : "none"} title={branch.name}>{branch.name || "No branch given"}</b>
       {branch.name && (
         <button
           type="button"
@@ -20,15 +20,13 @@ export function BranchBar({ branch, at }: { branch: Branch; at: number }) {
           {copied ? <CheckIcon /> : <CopyIcon />}
         </button>
       )}
-      <small>
-        {branch.project}, {at} of {branch.notes.length}
-      </small>
+      <small>{branch.project}</small>
       {branch.steps.length > 0 && (
         <ol aria-label="Do this first">
           <li>First</li>
           {branch.steps.map((step) => (
-            <li key={step} className="step">
-              {step}
+            <li key={step} className={step.length < 12 ? "step short" : "step"} title={step}>
+              <span>{step}</span>
             </li>
           ))}
         </ol>

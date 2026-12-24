@@ -133,6 +133,14 @@ kbd {
   border-radius: 4px;
 }
 
+/* The key that does the same as the button. */
+.actions kbd {
+  padding: 3px 6px;
+  font-size: 12px;
+  line-height: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
 .icon {
   display: block;
   flex: none;

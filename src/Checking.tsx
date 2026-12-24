@@ -4,11 +4,13 @@ import { BeforeAfter } from "./BeforeAfter";
 import { BranchBar } from "./BranchBar";
 import { CheckQueue } from "./CheckQueue";
 import { BinIcon, FolderIcon } from "./icons";
+import { JustDone } from "./JustDone";
 import { byBranch, nextAfter } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude, keyOf } from "./lib/notes";
 import { StillWrong } from "./StillWrong";
 import { Tries } from "./Tries";
+import { useKeys } from "./useKeys";
 import { Verdict } from "./Verdict";
 import "./styles/open-note.css";
 import "./styles/checking.css";
@@ -61,93 +63,79 @@ export function Checking({ notes, change }: Props) {
     if (await change(api.checkAgain(listed))) show(listed);
   }
 
-  return (
-    <main className="checking">
-      {open && branch && (
-        <>
-          <BranchBar key={`${branch.project}/${branch.name}`} branch={branch} at={branch.notes.indexOf(open) + 1} />
-          <BeforeAfter key={keyOf(open)} listed={open} />
-          <div className="body">
-            <h1 className={open.note.text.length > 90 ? "long" : undefined}>{open.note.text}</h1>
-            {open.note.problem && <p className="missing">{open.note.problem}</p>}
-            <Tries listed={open} />
-            <section>
-              <h2>What Claude changed</h2>
-              <p>{open.note.fix || "Claude didn't say."}</p>
-            </section>
-            {wrong ? (
-              <StillWrong
-                onSend={(text) => finish(open, copyText(forClaude([open])).then(() => api.sendBack(open, text)))}
-                onCancel={() => setWrong(false)}
-              />
-            ) : (
-              <div className="actions">
-                <Verdict onFixed={() => void finish(open, api.closeNote(open))} onWrong={() => setWrong(true)} />
-                <button
-                  type="button"
-                  className="end"
-                  title="Open its folder"
-                  aria-label="Open its folder"
-                  onClick={() => void change(api.openNoteFolder(open))}
-                >
-                  <FolderIcon />
-                </button>
-                <button
-                  type="button"
-                  title="Move to the Recycle Bin"
-                  aria-label="Move to the Recycle Bin"
-                  onClick={() => void change(api.deleteNote(open))}
-                >
-                  <BinIcon />
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-      {!open && (
+  const at = open ? waiting.indexOf(open) : -1;
+  const to = (listed: api.Listed | undefined) => listed && show(listed);
+  const fixed = () => open && void finish(open, api.closeNote(open));
+  useKeys(
+    wrong
+      ? null
+      : {
+          arrowleft: () => to(waiting[at - 1]),
+          arrowright: () => to(waiting[at + 1]),
+          f: fixed,
+          w: () => open && setWrong(true),
+          "ctrl+z": () => last && void undo(last),
+        },
+  );
+  const justDone = last && (
+    <JustDone key={keyOf(last)} listed={last} all={all} change={change} onUndo={() => void undo(last)} />
+  );
+
+  if (!open || !branch) {
+    return (
+      <main className="checking">
         <div className="nothing">
           <h2>{all.length > 0 ? "That was the last one" : "Nothing to check"}</h2>
+          {justDone}
         </div>
-      )}
-      {all.length > 1 && <CheckQueue branches={branches} open={open} onOpen={show} />}
-      {last && <Done listed={last} all={all} change={change} onUndo={() => void undo(last)} />}
-    </main>
-  );
-}
-
-interface DoneProps {
-  listed: api.Listed;
-  all: api.Listed[];
-  change: Props["change"];
-  onUndo: () => void;
-}
-
-/** What you just did, and a way back. */
-function Done({ listed, all, change, onUndo }: DoneProps) {
-  const [copied, setCopied] = useState(0);
-  // As the note is now. It was still there to check when you pressed the button.
-  const sentBack = all.find((it) => keyOf(it) === keyOf(listed))?.note.status === "claude";
-  // Each one you send back replaces the one before it on the clipboard.
-  const together = all.filter((it) => it.note.status === "claude" && it.project === listed.project);
+      </main>
+    );
+  }
   return (
-    <div className="done" role="status">
-      <span>
-        {copied > 0 && `Copied ${copied} notes. Paste them to Claude.`}
-        {!copied && (sentBack ? "Copied for Claude: " : "Fixed: ")}
-        {!copied && <b>{listed.note.text}</b>}
-      </span>
-      {sentBack && together.length > 1 && !copied && (
-        <button
-          type="button"
-          onClick={() => void change(copyText(forClaude(together))).then((it) => setCopied(it ? together.length : 0))}
-        >
-          Copy all {together.length}
-        </button>
-      )}
-      <button type="button" onClick={onUndo}>
-        Undo
-      </button>
-    </div>
+    <main className="checking">
+      <BranchBar key={`${branch.project}/${branch.name}`} branch={branch} />
+      <BeforeAfter key={keyOf(open)} listed={open} keys={!wrong} />
+      {/* Only this scrolls, so that everything else stays where it is from note to note. */}
+      <div className="body" key={`${keyOf(open)} words`}>
+        <h1 className={open.note.text.length > 90 ? "long" : undefined}>{open.note.text}</h1>
+        {open.note.problem && <p className="missing">{open.note.problem}</p>}
+        <Tries listed={open} />
+        <section>
+          <h2>What Claude changed</h2>
+          <p>{open.note.fix || "Claude didn't say."}</p>
+        </section>
+      </div>
+      <div className="answer">
+        {wrong ? (
+          <StillWrong
+            onSend={(text) => finish(open, copyText(forClaude([open])).then(() => api.sendBack(open, text)))}
+            onCancel={() => setWrong(false)}
+          />
+        ) : (
+          <div className="actions">
+            <Verdict keys onFixed={fixed} onWrong={() => setWrong(true)} />
+            {justDone}
+            <button
+              type="button"
+              className="end"
+              title="Open its folder"
+              aria-label="Open its folder"
+              onClick={() => void change(api.openNoteFolder(open))}
+            >
+              <FolderIcon />
+            </button>
+            <button
+              type="button"
+              title="Move to the Recycle Bin"
+              aria-label="Move to the Recycle Bin"
+              onClick={() => void change(api.deleteNote(open))}
+            >
+              <BinIcon />
+            </button>
+          </div>
+        )}
+      </div>
+      <CheckQueue branches={branches} waiting={waiting} open={open} still={wrong} onOpen={show} />
+    </main>
   );
 }

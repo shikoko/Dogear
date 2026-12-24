@@ -56,6 +56,17 @@ export const RestoreIcon = () => (
   </Icon>
 );
 
+export const LeftIcon = () => (
+  <Icon>
+    <path d="M13 8H3M7 4L3 8l4 4" />
+  </Icon>
+);
+export const RightIcon = () => (
+  <Icon>
+    <path d="M3 8h10M9 4l4 4-4 4" />
+  </Icon>
+);
+
 export const CheckIcon = () => (
   <Icon>
     <path d="M3 8.5l3.2 3.2L13 5" />

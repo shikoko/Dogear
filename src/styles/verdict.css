@@ -2,7 +2,7 @@
 .actions .verdict,
 .actions .verdict:hover:enabled {
   isolation: isolate;
-  padding: 1.5px 18px 0 34px;
+  padding: 0 18px 0 34px;
   font-weight: 600;
   color: var(--ink);
   background: transparent;
@@ -25,8 +25,10 @@
   content: none;
 }
 
-.verdict .dots {
-  margin-top: -1.5px;
+/* `.caps` puts the words in the middle by their capitals, and the button's own space above would lower them. */
+.actions .verdict .caps {
+  line-height: 1;
+  color: inherit;
 }
 
 .verdict.fixed {

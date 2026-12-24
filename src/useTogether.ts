@@ -3,7 +3,7 @@ import { type SyntheticEvent, useCallback, useEffect, useRef } from "react";
 /** The browser's HAVE_FUTURE_DATA. */
 const CAN_PLAY = 3;
 
-/** Keeps the videos that get these props together: they start once all can play, and pause and begin again as one. */
+/** Keeps the videos that get its props together: they start once all can play, and pause and begin again as one. */
 export function useTogether(playing: boolean, failed: number) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const started = useRef(false);
@@ -31,7 +31,14 @@ export function useTogether(playing: boolean, failed: number) {
   const others = (event: SyntheticEvent<HTMLVideoElement>) =>
     [...videos.current].filter((video) => video !== event.currentTarget && !video.ended);
 
-  return {
+  /** Pauses them all, or plays on. */
+  function toggle() {
+    const all = [...videos.current];
+    if (all.some((video) => !video.paused)) all.forEach((video) => video.pause());
+    else all.filter((video) => !video.ended).forEach(play);
+  }
+
+  const props = {
     ref,
     onCanPlay: start,
     onPlay: (event: SyntheticEvent<HTMLVideoElement>) => others(event).filter((video) => video.paused).forEach(play),
@@ -45,6 +52,7 @@ export function useTogether(playing: boolean, failed: number) {
       if (all.every((video) => video.ended)) all.forEach(play);
     },
   };
+  return { props, toggle };
 }
 
 function play(video: HTMLVideoElement) {

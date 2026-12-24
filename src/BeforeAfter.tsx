@@ -4,13 +4,20 @@ import { ImageDots, VideoDots } from "./dots";
 import { PlayIcon } from "./icons";
 import { address } from "./lib/address";
 import { whyNoAfter } from "./lib/checking";
+import { useKeys } from "./useKeys";
 import { useTogether } from "./useTogether";
 import "./styles/before-after.css";
 
 type Which = "before" | "after";
 
+interface Props {
+  listed: Listed;
+  /** Space plays and pauses. */
+  keys?: boolean;
+}
+
 /** What you saw, and Claude's video or picture of it fixed, side by side. Both videos play together. */
-export function BeforeAfter({ listed }: { listed: Listed }) {
+export function BeforeAfter({ listed, keys = false }: Props) {
   const { picture, clip, fixPicture = "", fixVideo = "", whyNoAfter: reason, clipSeconds } = listed.note;
   const [alone, setAlone] = useState<Which | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -32,7 +39,8 @@ export function BeforeAfter({ listed }: { listed: Listed }) {
     setAlone(alone ? null : which);
   }
 
-  if (!picture && !clip && !fixPicture && !fixVideo) return null;
+  useKeys(keys && playable.length > 0 ? { " ": () => (playing ? together.toggle() : setPlaying(true)) } : null);
+
   return (
     <>
       <div className={alone ? "pair alone" : "pair"}>
@@ -48,7 +56,7 @@ export function BeforeAfter({ listed }: { listed: Listed }) {
                   controls
                   preload="auto"
                   onError={fail(video)}
-                  {...together}
+                  {...together.props}
                 />
               )}
               {!(playing && video) && (still || video) && (
@@ -76,7 +84,7 @@ export function BeforeAfter({ listed }: { listed: Listed }) {
               )}
               {(still || video) && <em>{which === "before" ? "Before" : "After"}</em>}
               {!playing && which === playable[0] && (
-                <button type="button" className="play" onClick={() => setPlaying(true)}>
+                <button type="button" className="play" title={keys ? "Space" : undefined} onClick={() => setPlaying(true)}>
                   <PlayIcon /> {playable.length > 1 ? "Play both videos" : "Play the video"}
                 </button>
               )}

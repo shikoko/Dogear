@@ -65,7 +65,7 @@ describe("checking notes", () => {
     await check(...three());
     expect(title()).toBe("Bench");
     expect(screen.getByText("Fixed 1")).toBeTruthy();
-    expect(screen.getByText("Lantern, 1 of 2")).toBeTruthy();
+    expect(screen.getByText("1 of 3")).toBeTruthy();
     expect(screen.getAllByRole("listitem").map((it) => it.textContent)).toEqual(["First", "Pull", "Restart"]);
     expect(screen.getByAltText("Claude's picture of it fixed").getAttribute("src")).toContain("fix.png");
   });
@@ -112,7 +112,7 @@ describe("checking notes", () => {
     await check(note("1", "Bench"));
     disk = [note("9", "Newer"), ...disk];
     (api.onChanged.mock.calls[0]?.[0] as () => void)();
-    await screen.findByText("Lantern, 2 of 2");
+    await screen.findByText("2 of 2");
     expect(title()).toBe("Bench");
   });
 
@@ -166,6 +166,48 @@ describe("checking notes", () => {
     expect(screen.queryByAltText("The window when you made this note")).toBeNull();
     await user.click(screen.getByAltText("Claude's picture of it fixed"));
     expect(screen.getByAltText("The window when you made this note")).toBeTruthy();
+  });
+
+  it("goes through the notes with arrows, and answers with F, W and Ctrl+Z", async () => {
+    const user = await check(...three());
+    expect((button("Previous note") as HTMLButtonElement).disabled).toBe(true);
+    await user.click(button("Next note"));
+    expect(title()).toBe("Light");
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(title()).toBe("Rain");
+    await user.keyboard("{ArrowLeft}");
+    expect(title()).toBe("Light");
+    await user.keyboard("f");
+    await vi.waitFor(() => expect(title()).toBe("Rain"));
+    expect(screen.getByText("2 of 2")).toBeTruthy();
+    await user.keyboard("{Control>}z{/Control}");
+    await vi.waitFor(() => expect(title()).toBe("Light"));
+  });
+
+  it("leaves the keys alone while you type what's still wrong", async () => {
+    const user = await check(...three());
+    await user.keyboard("w");
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+    await user.keyboard("f w {ArrowLeft}{Control>}z{/Control}");
+    expect([title(), api.closeNote.mock.calls.length]).toEqual(["Bench", 0]);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.keyboard("wNo{Control>}{Enter}{/Control}");
+    await vi.waitFor(() => expect(title()).toBe("Light"));
+    expect(api.sendBack.mock.calls[0]?.[1]).toBe("No");
+  });
+
+  it("plays with Space, whatever you clicked last, and answers once for a key held down", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10 }), note("2", "Run"));
+    button("Fixed").focus();
+    await user.keyboard(" ");
+    expect(screen.getByLabelText("Your video")).toBeTruthy();
+    expect(api.closeNote).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "f", repeat: true });
+    expect(api.closeNote).not.toHaveBeenCalled();
+    play.mockRestore();
   });
 
   it("says when there's nothing to check", async () => {
