@@ -186,9 +186,15 @@ impl Pending {
         [no_clip, &self.problem, &self.told.problem].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
     }
 
+    /// What there is to save at once: the log and the picture.
+    pub fn so_far(&mut self) -> &Kept {
+        self.kept.log = std::mem::take(&mut self.told.log);
+        &self.kept
+    }
+
     /// What there is to save, once the seconds after the shortcut have gone by.
     pub fn finished(self) -> Kept {
-        let mut kept = Kept { log: self.told.log, ..self.kept };
+        let mut kept = self.kept;
         if !self.video {
             kept.frames.clear();
             return kept;

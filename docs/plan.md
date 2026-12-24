@@ -21,6 +21,7 @@ All in `src-tauri/src`, with tests:
 | `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
 | `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
 | `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
+| `saving.rs` | Lets Quit and an update wait until every note has its picture and clip |
 | `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
@@ -239,7 +240,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
   and how long a 4K picture takes to save twice.
 - The seconds after the shortcut, in the real app.
 - A game that tells Dogear where you are. It was only tried with made-up live files.
-- Why a clip takes longer to save when the window changed its size in it: about 20 seconds instead of 5, on Bogdan's PC.
+- How long a clip takes to save when the window changed its size in it, now that it resizes faster. It was about 20 seconds
+  instead of 5, on Bogdan's PC.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two

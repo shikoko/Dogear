@@ -5,7 +5,6 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
-use crate::capture::lock;
 use crate::state::Dogear;
 use crate::{updates, windows};
 
@@ -68,7 +67,7 @@ fn save_and_quit(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let dogear = app.state::<Dogear>();
-        let _saved = lock(&dogear.saving);
+        let _saved = dogear.saving.all_saved();
         updates::install_on_quit(&app);
         app.exit(0);
     });

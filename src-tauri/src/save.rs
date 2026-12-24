@@ -11,7 +11,7 @@ use crate::capture::{Still, small_jpeg};
 use crate::clip::{self, Moment};
 use crate::error::Result;
 use crate::marks::{self, Mark};
-use crate::note::Note;
+use crate::note::{Again, Note};
 use crate::ring::ClipFrame;
 use crate::store::{Listed, Store};
 
@@ -30,8 +30,8 @@ pub struct Kept {
 /// The file with the end of the app's log.
 pub const LOG: &str = "log.txt";
 
-/// Saves everything there is, and writes what went wrong into the note.
-pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
+/// Saves what's there as soon as you've written the note: the log and the picture.
+pub fn at_once(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
     let mut problems = Vec::new();
     if !kept.log.is_empty()
         && let Err(problem) = fs::write(made.folder.join(LOG), &kept.log)
@@ -55,23 +55,34 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
             store.change(&made.project, &made.id, |note| note.thumbnail = name)?;
         }
     }
-    if !kept.frames.is_empty() {
-        match clip::write(&kept.frames, kept.length, &made.folder.join("clip.mp4")) {
-            Ok(()) => drop(store.change(&made.project, &made.id, |note| {
-                note.clip = "clip.mp4".into();
-                note.clip_seconds_after = kept.after.as_secs_f64();
-            })?),
-            Err(problem) => {
-                // Half a video doesn't play.
-                let _ = fs::remove_file(made.folder.join("clip.mp4"));
-                problems.push(problem.to_string());
-            }
-        }
-        match pictures(&made.folder, kept) {
-            Ok(names) => drop(store.change(&made.project, &made.id, |note| note.frames = names)?),
-            Err(problem) => problems.push(problem.to_string()),
+    write_down(store, made, problems)
+}
+
+/// Saves the clip, and the pictures from it. This can take a while.
+pub fn clip(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
+    if kept.frames.is_empty() {
+        return Ok(());
+    }
+    let mut problems = Vec::new();
+    match clip::write(&kept.frames, kept.length, &made.folder.join("clip.mp4")) {
+        Ok(()) => drop(store.change(&made.project, &made.id, |note| {
+            note.clip = "clip.mp4".into();
+            note.clip_seconds_after = kept.after.as_secs_f64();
+        })?),
+        Err(problem) => {
+            // Half a video doesn't play.
+            let _ = fs::remove_file(made.folder.join("clip.mp4"));
+            problems.push(problem.to_string());
         }
     }
+    match pictures(&made.folder, kept) {
+        Ok(names) => drop(store.change(&made.project, &made.id, |note| note.frames = names)?),
+        Err(problem) => problems.push(problem.to_string()),
+    }
+    write_down(store, made, problems)
+}
+
+fn write_down(store: &Store, made: &Listed, problems: Vec<String>) -> Result<()> {
     if !problems.is_empty() {
         store.change(&made.project, &made.id, |note| add_problems(note, problems))?;
     }
@@ -81,36 +92,44 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
 /// How the names of the pictures and videos of a fix that didn't do it start.
 pub const STILL_WRONG: &str = "still-wrong-";
 
-/// Adds the picture, and the clip if there's one, to what you just said about a fix that didn't do it.
-pub fn again(store: &Store, project: &str, id: &str, kept: &Kept, drawn: &[Mark]) -> Result<()> {
+/// Adds the picture to what you just said about a fix that didn't do it. Gives the number of that,
+/// which `again_clip` needs.
+pub fn again_at_once(store: &Store, project: &str, id: &str, kept: &Kept, drawn: &[Mark]) -> Result<usize> {
     let folder = store.folder(project, id)?;
     let number = store.change(project, id, |_| {})?.still_wrong.len();
-    let mut problems = Vec::new();
-    let (mut shown, mut played) = (String::new(), String::new());
     if let Some(still) = &kept.still {
         let marked = (!drawn.is_empty()).then(|| marks::drawn_on(still, drawn));
-        match picture(&folder, &format!("{STILL_WRONG}{number}.png"), marked.as_ref().unwrap_or(still)) {
-            Ok(name) => shown = name,
-            Err(problem) => problems.push(problem.to_string()),
-        }
+        let saved = picture(&folder, &format!("{STILL_WRONG}{number}.png"), marked.as_ref().unwrap_or(still));
+        store.change_page(project, id, |note| match saved {
+            // It isn't there if you took it back meanwhile.
+            Ok(name) => said(note, number, |again| again.picture = name),
+            Err(problem) => add_problems(note, vec![problem.to_string()]),
+        })?;
     }
-    if !kept.frames.is_empty() {
-        let name = format!("{STILL_WRONG}{number}.mp4");
-        match clip::write(&kept.frames, kept.length, &folder.join(&name)) {
-            Ok(()) => played = name,
-            Err(problem) => {
-                let _ = fs::remove_file(folder.join(&name));
-                problems.push(problem.to_string());
-            }
-        }
+    Ok(number)
+}
+
+/// Adds the clip to it.
+pub fn again_clip(store: &Store, project: &str, id: &str, kept: &Kept, number: usize) -> Result<()> {
+    if kept.frames.is_empty() {
+        return Ok(());
     }
-    store.change_page(project, id, |note| {
-        // It isn't there if you took it back meanwhile.
-        if let Some(again) = number.checked_sub(1).and_then(|at| note.still_wrong.get_mut(at)) {
-            (again.picture, again.clip) = (shown, played);
-        }
-        add_problems(note, problems);
+    let name = format!("{STILL_WRONG}{number}.mp4");
+    let path = store.folder(project, id)?.join(&name);
+    let written = clip::write(&kept.frames, kept.length, &path);
+    if written.is_err() {
+        let _ = fs::remove_file(&path);
+    }
+    store.change_page(project, id, |note| match written {
+        Ok(()) => said(note, number, |again| again.clip = name),
+        Err(problem) => add_problems(note, vec![problem.to_string()]),
     })
+}
+
+fn said(note: &mut Note, number: usize, change: impl FnOnce(&mut Again)) {
+    if let Some(again) = number.checked_sub(1).and_then(|at| note.still_wrong.get_mut(at)) {
+        change(again);
+    }
 }
 
 /// Writes down what couldn't be saved, after what was missing already.
@@ -175,7 +194,10 @@ mod tests {
             after: Duration::from_secs(1),
             ..Kept::default()
         };
-        finish(&store, &made, &kept).unwrap();
+        at_once(&store, &made, &kept).unwrap();
+        let note = store.list().remove(0).note;
+        assert!(note.picture == "picture.png" && note.clip.is_empty(), "the picture doesn't wait for the clip");
+        clip(&store, &made, &kept).unwrap();
 
         let note = store.list().remove(0).note;
         assert_eq!(note.text, "The door is stuck");
@@ -197,7 +219,7 @@ mod tests {
         let note = Note { text: "Here".into(), marks: marks.clone(), ..Note::default() };
         let made = store.create("Feast", &note, Local::now()).unwrap();
         let still = Still { width: 320, height: 200, rgba: [0u8, 0, 0, 255].repeat(320 * 200) };
-        finish(&store, &made, &Kept { still: Some(still), ..Kept::default() }).unwrap();
+        at_once(&store, &made, &Kept { still: Some(still), ..Kept::default() }).unwrap();
 
         let note = store.list().remove(0).note;
         assert_eq!((note.marked_picture.as_str(), note.marks), ("marked.png", marks));
@@ -212,7 +234,7 @@ mod tests {
         store.change("Feast", &made.id, |note| (note.status, note.fix) = (Status::Check, "Oiled it".into())).unwrap();
         store.send_back("Feast", &made.id, "It squeaks").unwrap();
         let still = Still { width: 4, height: 4, rgba: [9u8, 9, 9, 255].repeat(16) };
-        again(&store, "Feast", &made.id, &Kept { still: Some(still), ..Kept::default() }, &[]).unwrap();
+        again_at_once(&store, "Feast", &made.id, &Kept { still: Some(still), ..Kept::default() }, &[]).unwrap();
         let note = store.list().remove(0).note;
         assert_eq!((note.still_wrong[0].picture.as_str(), note.picture.as_str()), ("still-wrong-1.png", ""));
         assert!(made.folder.join("still-wrong-1.png").is_file() && note.problem.is_empty());
@@ -225,7 +247,7 @@ mod tests {
         let (store, made) = made(folder.path(), "Recording was paused.");
         fs::create_dir(made.folder.join("picture.png")).unwrap();
         let still = Still { width: 1, height: 1, rgba: vec![0, 0, 0, 255] };
-        finish(&store, &made, &Kept { still: Some(still), ..Kept::default() }).unwrap();
+        at_once(&store, &made, &Kept { still: Some(still), ..Kept::default() }).unwrap();
         let note = store.list().remove(0).note;
         assert_eq!((note.text.as_str(), note.picture.as_str()), ("The door is stuck", ""));
         assert!(note.problem.starts_with("Recording was paused. A picture"), "{}", note.problem);

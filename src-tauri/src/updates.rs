@@ -240,7 +240,7 @@ pub fn restart_to_update(app: AppHandle) -> Result<()> {
         return Err(Error::said("You're writing a note. Save it or throw it away first."));
     }
     // A note that's being saved gets its picture and clip.
-    let _saved = lock(&dogear.saving);
+    let _saved = dogear.saving.all_saved();
     let ready = lock(&dogear.updates.0).take();
     let Some((update, setup)) = ready else {
         return Err(Error::said("The new version isn't downloaded yet."));

@@ -238,16 +238,28 @@ pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String, marks:
     let project = project.to_string();
     let saved = writing.take();
     drop(writing);
-    let Some(saved) = saved else { return Ok(()) };
+    let Some(mut saved) = saved else { return Ok(()) };
     close(&app, saved.target.hwnd);
     let _ = app.emit(CHANGED, ());
     thread::spawn(move || {
         let dogear = app.state::<Dogear>();
-        let _one = lock(&dogear.saving);
+        let _saving = dogear.saving.start();
+        // The picture first, as the clip takes longer, and may have to wait for the clip of another note.
         // The words are safe. If the rest can't even be written down, the note was deleted.
+        let store = &dogear.store;
         let _ = match made {
-            Wrong::New(made) => save::finish(&dogear.store, &made, &saved.finished()),
-            Wrong::SentBack(id) => save::again(&dogear.store, &project, &id, &saved.finished(), &note.marks),
+            Wrong::New(made) => save::at_once(store, &made, saved.so_far()).and_then(|()| {
+                let _ = app.emit(CHANGED, ());
+                let _one = dogear.saving.one_clip();
+                save::clip(store, &made, &saved.finished())
+            }),
+            Wrong::SentBack(id) => {
+                save::again_at_once(store, &project, &id, saved.so_far(), &note.marks).and_then(|number| {
+                    let _ = app.emit(CHANGED, ());
+                    let _one = dogear.saving.one_clip();
+                    save::again_clip(store, &project, &id, &saved.finished(), number)
+                })
+            }
         };
         let _ = app.emit(CHANGED, ());
     });
