@@ -13,13 +13,35 @@ All in `src-tauri/src`, with tests:
 | `note.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
 | `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
-| `app.rs`, `state.rs` | Starts the app, one copy at a time, and holds its settings |
-| `tray.rs`, `windows.rs` | The icon by the clock and its menu, and the notebook window, which hides instead of closing |
+| `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
+| `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop |
+| `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
+| `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
+| `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
+| `commands.rs`, `src/Settings.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
+| `preview.rs` | The pictures shown in the note box and the settings |
+
+The steps are the ones below. Step 1 was run on Windows. **Steps 2 to 5 and 7 haven't been tried in the real app yet:**
+they were written in the cloud, where only the tests and the windows' pages can be run. "Not checked yet" lists what to try.
 
 `examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
 
-The front end is in `src`, with only a placeholder for the notebook so far. `npm run tauri dev` runs the app, and
+**The look** is the one Bogdan chose from five drawings: `docs/look.jpg`, with a made-up game. A sidebar, the list of
+notes and the open note beside it, on black, with a big picture and the clip's frames. The note box and the settings have
+it already. The sidebar comes with the notebook in step 6. The font is Instrument Sans, which comes with the app.
+
+Choices made on the way:
+
+- Pressed while recording is paused, the shortcut makes a note with only the words. `problem` says why.
+- On the desktop, the taskbar and File Explorer it does nothing: they're all `explorer.exe`.
+- Pressed while a note is half written, it brings that note back instead of starting another.
+- An app added from the note box gets a picture, taken after you say yes, but no clip.
+- An app's card in the settings shows it as it is now if it's being recorded, or else the picture from its newest note, or
+  its first letter. No picture is kept just for the card.
+- Quit waits for a note's clip to be saved.
+
+The front end is in `src`. `npm run tauri dev` runs the app, and
 `npm run tauri build -- --debug --no-bundle` builds one that runs by itself.
 
 ## Next: the first version
@@ -40,7 +62,7 @@ Bogdan sees the shortcut and the note box running before step 6 is built.
 5. **Saving,** in this order, off the main thread: `Store::create` with the words, then `picture.png`, then `clip.mp4` and
    `frames/`, adding each to the note with `Store::change`. Name the frames by seconds before the shortcut
    (`01-9.6s-before.jpg`). If something fails, put why in `problem`.
-6. **The notebook window.** Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
+6. **The notebook window,** as in `docs/look.jpg`. Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
    its picture, the clip, what you said, and Claude's `fix`. Buttons by status:
    - New: **Copy for Claude** (copies a message with the path of `note.md`, and moves it to With Claude)
    - Check this: **Fixed** (also bins the clip) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
@@ -67,6 +89,7 @@ Bogdan sees the shortcut and the note box running before step 6 is built.
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
 - A whole note saved from the app, with its `clip.mp4`. The cloud's tests ran without Windows' video encoder.
+- The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 
 ## Checking from Linux
