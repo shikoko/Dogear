@@ -86,7 +86,7 @@ const steps = {
     await app.goTo(".notebook");
   },
   "adds an app that's open": async () => {
-    await app.click('.top-bar button[aria-label="Settings"]');
+    // Without an app or a note, it opens with the settings.
     await app.click("button", "Add an open app");
     await app.waitFor("form option", { text: TITLE });
     await app.execute(
@@ -97,7 +97,7 @@ const steps = {
     );
     await app.type("form input", "Lantern");
     await app.click("form button", "Add");
-    await app.waitFor(".app .name", { text: "Lantern" });
+    await until("Adding it", async () => (await ask("overview")).settings.apps.some((rule) => rule.project === "Lantern"));
   },
   "records it while it's in front": async () => {
     press("{F15}", TITLE);
