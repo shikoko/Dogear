@@ -19,6 +19,7 @@ use windows_capture::settings::{
 use windows_capture::window::Window;
 
 use crate::error::{Error, Result};
+use crate::gpu::{Coming, Fetcher};
 use crate::pace::Pace;
 use crate::ring::{ClipFrame, Ring};
 
@@ -33,7 +34,7 @@ pub const AFTER: Duration = Duration::from_secs(3);
 const WIDEST: u32 = 1280;
 const TALLEST: u32 = 960;
 
-/// How many small pictures can wait to be compressed. Each is about 4 MB.
+/// How many pictures can wait to be compressed. `Fetcher` never has more than this on their way.
 const WAITING: usize = 4;
 
 /// A full-size picture of the window.
@@ -76,16 +77,18 @@ pub fn small_jpeg(resizer: &mut Resizer, rgba: &[u8], width: u32, height: u32) -
     jpeg(&small(resizer, rgba, width, height)?)
 }
 
-type Taken = (Instant, Image<'static>);
+type Taken = (Instant, Coming);
 
-/// Compresses the pictures on a thread of its own: Windows only gives the next picture once
-/// the last one is let go.
+/// Waits for the pictures and compresses them on a thread of its own: Windows only gives the next
+/// picture once the last one is let go.
 fn compress(ring: Arc<Mutex<Ring>>) -> Result<SyncSender<Taken>> {
     let (send, receive): (_, Receiver<Taken>) = sync_channel(WAITING);
     thread::Builder::new().name("compress".into()).spawn(move || {
         // It ends when the recording does. A picture that can't be compressed is left out.
-        for (at, picture) in receive {
-            if let Ok(jpeg) = jpeg(&picture) {
+        let mut resizer = Resizer::new();
+        for (at, coming) in receive {
+            let jpeg = coming.read().and_then(|(rgba, width, height)| small_jpeg(&mut resizer, &rgba, width, height));
+            if let Ok(jpeg) = jpeg {
                 lock(&ring).push(at, jpeg);
             }
         }
@@ -95,15 +98,13 @@ fn compress(ring: Arc<Mutex<Ring>>) -> Result<SyncSender<Taken>> {
 
 enum Job {
     /// Keep the last few seconds.
-    Follow { taken: SyncSender<Taken>, resizer: Box<Resizer>, pace: Pace },
+    Follow { taken: SyncSender<Taken>, fetcher: Option<Fetcher>, pace: Pace },
     /// Send one full-size picture, then stop.
     Once(SyncSender<Still>),
 }
 
 struct Grabber {
     job: Job,
-    /// Reused for every picture, instead of asking for megabytes each time.
-    pixels: Vec<u8>,
 }
 
 impl GraphicsCaptureApiHandler for Grabber {
@@ -111,30 +112,35 @@ impl GraphicsCaptureApiHandler for Grabber {
     type Error = Error;
 
     fn new(context: Context<Job>) -> Result<Self> {
-        Ok(Self { job: context.flags, pixels: Vec::new() })
+        Ok(Self { job: context.flags })
     }
 
     fn on_frame_arrived(&mut self, frame: &mut Frame, control: InternalCaptureControl) -> Result<()> {
         let now = Instant::now();
-        if let Job::Follow { pace, .. } = &mut self.job
-            && !pace.take(now)
-        {
-            return Ok(());
-        }
-        let (width, height) = (frame.width(), frame.height());
-        let buffer = frame.buffer().map_err(|e| Error::Capture(e.to_string()))?;
-        let rgba = buffer.as_nopadding_buffer(&mut self.pixels);
+        let size = (frame.width(), frame.height());
         match &mut self.job {
-            Job::Follow { taken, resizer, .. } => {
-                // With too many waiting, this one is left out.
-                if let Err(TrySendError::Disconnected(_)) = taken.try_send((now, small(resizer, rgba, width, height)?))
+            Job::Follow { taken, fetcher, pace } => {
+                if !pace.take(now) {
+                    return Ok(());
+                }
+                // The window can change its size.
+                if fetcher.as_ref().is_none_or(|it| it.size != size) {
+                    let least = clip_size(size.0, size.1);
+                    *fetcher = Some(Fetcher::new(frame.device(), frame.device_context(), size, least)?);
+                }
+                // With too many on their way, this one is left out.
+                if let Some(coming) = fetcher.as_ref().and_then(|it| it.ask(frame.as_raw_texture()))
+                    && let Err(TrySendError::Disconnected(_)) = taken.try_send((now, coming))
                 {
                     return Err(failed("the pictures couldn't be kept"));
                 }
             }
             Job::Once(send) => {
+                let buffer = frame.buffer().map_err(failed)?;
+                let mut pixels = Vec::new();
+                let rgba = buffer.as_nopadding_buffer(&mut pixels).to_vec();
                 // Nobody waiting any more is fine: it took too long.
-                let _ = send.try_send(Still { width, height, rgba: rgba.to_vec() });
+                let _ = send.try_send(Still { width: size.0, height: size.1, rgba });
                 control.stop();
             }
         }
@@ -201,8 +207,7 @@ impl Recorder {
         }
         end(session.take());
         let ring = Arc::new(Mutex::new(Ring::new(span + AFTER)));
-        let job =
-            Job::Follow { taken: compress(ring.clone())?, resizer: Box::new(Resizer::new()), pace: Pace::new(RATE) };
+        let job = Job::Follow { taken: compress(ring.clone())?, fetcher: None, pace: Pace::new(RATE) };
         let control = watch(hwnd, job)?;
         *session = Some(Session { hwnd, control, ring });
         Ok(())
