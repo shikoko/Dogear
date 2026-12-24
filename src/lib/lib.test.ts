@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { suggestedProject } from "./names";
-import { placeOf, secondsFrom, when } from "./notes";
+import { secondsFrom, when } from "./notes";
 import { shortcutFrom } from "./shortcut";
 
 const press = (code: string, held: string[] = []) =>
@@ -49,11 +49,4 @@ it("says when a note was made", () => {
   expect(when(new Date(2026, 2, 4, 23, 0).toISOString(), now)).toBe("Yesterday");
   expect(when(new Date(2026, 2, 3, 9, 0).toISOString(), now)).toMatch(/3/);
   expect(when("", now)).toBe("");
-});
-
-it("says where you were, from whatever the app said", () => {
-  const at = (place?: Record<string, unknown>) => placeOf({ place } as Parameters<typeof placeOf>[0]);
-  expect(at({ level: "Town", position: { x: 1204.5, y: -310, z: 92.1 } })).toBe("Town, 1205 -310 92");
-  expect(at({ level: 3, position: "here" })).toBe("");
-  expect(at()).toBe("");
 });

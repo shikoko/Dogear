@@ -123,6 +123,8 @@ export interface Listed {
     clip: string;
     frames: string[];
     clipSeconds: number;
+    /** The git branch the app's project was on. */
+    branch?: string;
     /** What the app said about where you were: anything can be in it. */
     place?: Record<string, unknown>;
     problem: string;
