@@ -106,8 +106,8 @@ const steps = {
       if (recordingProblem) throw new Error(recordingProblem);
       return recording?.title === TITLE;
     });
-    // Long enough for a video.
-    await new Promise((resolve) => setTimeout(resolve, 4000));
+    // Long enough for a video of the usual ten seconds: a shorter one says so in the note.
+    await new Promise((resolve) => setTimeout(resolve, 11_000));
   },
   "opens the note box, ready to type in, and keeps a video when pressed again": async () => {
     press("%q");
