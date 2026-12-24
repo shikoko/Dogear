@@ -4,6 +4,7 @@ import { BinIcon, CheckIcon, CopyIcon, FolderIcon } from "./icons";
 import { copyText } from "./lib/clipboard";
 import { forClaude, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
+import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
 import "./styles/open-note.css";
 
@@ -30,11 +31,12 @@ export function OpenNote({ listed, change }: Props) {
     <main className="open">
       <Pictures listed={listed} />
       <div className="body">
-        <h1 className={note.text.length > 90 ? "long" : undefined}>{unreadable ? "This note can't be read" : note.text}</h1>
         <div className="where">
+          <StatusLabel status={note.status} />
           <Tags image={!!note.picture} video={!!note.clip} seconds={note.clipSeconds} />
           <small>{where.filter(Boolean).join(", ")}</small>
         </div>
+        <h1 className={note.text.length > 90 ? "long" : undefined}>{unreadable ? "This note can't be read" : note.text}</h1>
         {unreadable && <p role="alert">{unreadable}</p>}
         {note.problem && <p className="missing">{note.problem}</p>}
         {note.stillWrong?.map((again, index) => (
@@ -113,7 +115,10 @@ function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Promise<vo
   const [sending, setSending] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   // Its buttons can be below the edge of the window.
-  useEffect(() => form.current?.scrollIntoView({ block: "nearest" }), []);
+  useEffect(() => {
+    // Newer browsers return a promise from this, which an effect must not return.
+    void form.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   async function send() {
     if (sending || !text.trim()) return;

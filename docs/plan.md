@@ -33,8 +33,12 @@ no frame rates were written down. "Not checked yet" lists what's left to try.
 `examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
 
-**The look** is the one Bogdan chose from five drawings: `docs/look.jpg`, with a made-up game. A sidebar, the list of
-notes and the open note beside it, on black, with a big picture and the clip's frames. The font is Instrument Sans, which comes with the app.
+**The look** is the one Bogdan chose on 2026-12-24, after using the app: `docs/look.jpg`, with a made-up game. It takes
+after Mathom: blue-black, told apart by shade and not by borders, with Google Sans, and JetBrains Mono for small capitals
+and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
+status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
+Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+open note beside it, with a big picture and the clip's frames.
 
 Choices made on the way:
 
@@ -111,6 +115,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
+- The new look on Windows: its fonts, the lights at different screen scales, and dragging the window by Dogear's name.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 
 ## Checking from Linux

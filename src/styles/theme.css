@@ -1,20 +1,39 @@
-/* Black, so the pictures stand out, with white for what matters and the yellow of the folded
-   corner. */
+/* Mathom's blue-black, its fonts and its lights, with the yellow of Dogear's folded corner for what's chosen. Things
+   are told apart by shade, not by borders. */
 :root {
-  --bg: #0b0b0c;
-  --bg-panel: #19191b;
-  --bg-raised: #2b2b2e;
-  --bg-hover: #38383c;
-  --border: #2b2b2e;
-  --border-strong: #4b4b50;
-  --text: #ffffff;
-  --text-secondary: #c5c5c8;
-  --text-muted: #98989e;
-  --fold: #ffc93c;
-  --danger: #ff4d5a;
-  --danger-text: #ffb3b8;
+  --bg: #0a0c11;
+  --bg-sunk: #0e1016;
+  --bg-panel: #12151c;
+  --bg-hover: #191d26;
+  --bg-raised: #212631;
+  --bg-raised-hover: #2f343f;
+  --text: #f7f9ff;
+  --text-secondary: #c4cad7;
+  --text-muted: #9ba2b3;
+  --text-faint: #8a91a3;
+  --accent: #ffc93c;
+  --accent-hover: #ffd66b;
+  --accent-ink: #211700;
+  --danger: #ff6b7a;
+  --danger-ink: #2b0d0d;
+  --danger-text: #ffb3bb;
+
+  /* Where a note stands, and what it has. */
+  --new: #38d9ff;
+  --claude: #b396f8;
+  --check: var(--accent);
+  --fixed: #3ee58a;
+  --image: #31c5ae;
+  --video: #f2708d;
+  --dot-off: #1f242f;
+
+  --font: "Google Sans Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", Consolas, monospace;
+  /* How far apart small capitals sit. */
+  --caps: 0.06em;
+
   color-scheme: dark;
-  font: 14.5px/1.45 "Instrument Sans Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: 15px/1.45 var(--font);
 }
 
 * {
@@ -27,10 +46,13 @@ body {
   color: var(--text);
 }
 
+/* Small capitals over a group of things. */
 h2 {
-  margin: 0 0 10px;
-  font-size: 18px;
-  font-weight: 650;
+  margin: 0 0 12px;
+  font: 500 12.5px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 strong {
@@ -45,31 +67,32 @@ textarea {
   color: inherit;
   background: var(--bg-raised);
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 button,
 input,
 select {
-  height: 34px;
+  height: 36px;
   padding: 0 13px;
 }
 
 button {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 button:hover:enabled {
-  background: var(--bg-hover);
+  background: var(--bg-raised-hover);
 }
 
 button.main {
-  color: var(--bg);
-  background: var(--text);
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 button.main:hover:enabled {
-  background: #dcdcdf;
+  background: var(--accent-hover);
 }
 
 button.quiet {
@@ -89,10 +112,9 @@ input:disabled {
 
 kbd {
   padding: 2px 7px;
-  font: inherit;
-  font-weight: 600;
+  font: 500 0.92em var(--mono);
   background: var(--bg-raised);
-  border-radius: 5px;
+  border-radius: 4px;
 }
 
 .icon {
@@ -100,7 +122,11 @@ kbd {
   flex: none;
 }
 
+::selection {
+  background: #ffc93c52;
+}
+
 :focus-visible {
-  outline: 2px solid var(--fold);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }

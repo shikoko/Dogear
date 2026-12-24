@@ -1,6 +1,8 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { Listed } from "./api";
+import { Corners } from "./dots";
 import { type grouped, inFolder, keyOf, when } from "./lib/notes";
+import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
 
 interface Props {
@@ -15,7 +17,9 @@ export function NoteList({ groups, open, onOpen }: Props) {
     <div className="list">
       {groups.map((group) => (
         <section key={group.status} aria-label={group.name}>
-          <h2>{group.name}</h2>
+          <h2>
+            <StatusLabel status={group.status} />
+          </h2>
           {group.notes.map((listed) => (
             <button
               type="button"
@@ -29,6 +33,7 @@ export function NoteList({ groups, open, onOpen }: Props) {
                 <Tags image={!!listed.note.picture} video={!!listed.note.clip} />
                 <small>{[listed.project, when(listed.note.at)].filter(Boolean).join(", ")}</small>
               </span>
+              {keyOf(listed) === open && <Corners />}
             </button>
           ))}
         </section>

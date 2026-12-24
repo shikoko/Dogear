@@ -4,6 +4,13 @@ import type { Listed } from "./api";
 import { PlayIcon } from "./icons";
 import { inFolder, secondsBefore } from "./lib/notes";
 
+/** When a frame was showing, counted back from the shortcut. */
+function timeOf(frame: string): string {
+  const seconds = secondsBefore(frame);
+  if (seconds === null) return "";
+  return seconds === 0 ? "0s" : `-${seconds}s`;
+}
+
 /** The big picture, the clip, and the clip's frames to step through. */
 export function Pictures({ listed }: { listed: Listed }) {
   const { picture, clip, frames, clipSeconds } = listed.note;
@@ -24,7 +31,7 @@ export function Pictures({ listed }: { listed: Listed }) {
           still && <img src={address(still)} alt="The window when you made this note" decoding="async" />
         )}
         {clip && !playing && (
-          <button type="button" className="main play" onClick={() => setPlaying(true)}>
+          <button type="button" className="play" onClick={() => setPlaying(true)}>
             <PlayIcon /> Play {seconds > 1 ? `the last ${seconds} seconds` : "the video"}
           </button>
         )}
@@ -47,6 +54,7 @@ export function Pictures({ listed }: { listed: Listed }) {
               }}
             >
               <img src={address(file)} alt="" decoding="async" />
+              <small>{timeOf(file)}</small>
             </button>
           ))}
         </div>

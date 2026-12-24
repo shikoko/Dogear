@@ -1,24 +1,20 @@
 .tags {
   display: inline-flex;
   flex: none;
-  gap: 4px;
+  gap: 5px;
 }
 
 .tags > span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 8px 1px 5px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
+  gap: 6px;
+  height: 23px;
+  padding: 0 7px 0 6px;
+  font: 500 12px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
-  color: var(--text);
-  background: var(--border-strong);
-  border-radius: 6px;
-}
-
-.tags .icon {
-  width: 13px;
-  height: 13px;
+  color: var(--text-secondary);
+  background: var(--bg-raised);
+  border-radius: 4px;
 }

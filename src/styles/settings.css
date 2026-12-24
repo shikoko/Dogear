@@ -1,9 +1,8 @@
 .settings {
   flex: 1;
   min-width: 0;
-  padding: 6px 26px 26px 20px;
+  padding: 4px 26px 26px 16px;
   overflow: auto;
-  border-left: 1px solid var(--bg-panel);
 }
 
 .settings p {
@@ -24,7 +23,7 @@
   height: 172px;
   overflow: hidden;
   background: var(--bg-panel);
-  border-radius: 11px;
+  border-radius: 6px;
 }
 
 .app .picture {
@@ -34,7 +33,7 @@
   height: 122px;
   overflow: hidden;
   font-size: 40px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-muted);
   background: var(--bg-raised);
 }
@@ -49,13 +48,13 @@
   position: absolute;
   top: 11px;
   left: 12px;
-  padding: 2px 9px;
-  font-size: 12.5px;
-  font-style: normal;
-  font-weight: 600;
-  color: #2a0004;
+  padding: 3px 8px;
+  font: 600 12px/18px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--danger-ink);
   background: var(--danger);
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .app .name {
@@ -71,8 +70,8 @@
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: 13.5px;
+  color: var(--text-faint);
 }
 
 .app .name button {
@@ -81,9 +80,8 @@
 
 .app.add {
   width: 100%;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1.5px dashed var(--border-strong);
+  color: var(--text-muted);
+  background: var(--bg-sunk);
 }
 
 button.app.add {
@@ -130,19 +128,21 @@ form.app.add input {
   gap: 11px;
   align-items: flex-start;
   min-height: 98px;
-  padding: 13px 16px 15px;
+  padding: 14px 16px 16px;
   background: var(--bg-panel);
-  border-radius: 11px;
+  border-radius: 6px;
 }
 
 .choice > span {
-  font-size: 13.5px;
+  font: 500 12px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .choice select {
   width: 100%;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .choice .folder {
@@ -160,11 +160,11 @@ form.app.add input {
 }
 
 .shortcut kbd {
-  background: var(--border-strong);
+  background: var(--bg-raised-hover);
 }
 
 .shortcut.listening {
-  color: var(--fold);
+  color: var(--accent);
 }
 
 .settings .choice p {

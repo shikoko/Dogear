@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Listed } from "./api";
-import { GearIcon } from "./icons";
+import { Corners, StatusDots } from "./dots";
+import { AllIcon, GearIcon } from "./icons";
 import { type Filter, GROUPS, projects, shown } from "./lib/notes";
 
 interface Props {
@@ -19,7 +20,7 @@ export function Sidebar({ notes, filter, onFilter, onSettings }: Props) {
     <nav className="sidebar" aria-label="Notebook">
       <h2>Notes</h2>
       <Item on={filter !== null && !status && !project} onClick={() => onFilter({ status: null, project: null })}>
-        All <span>{notes.length}</span>
+        <AllIcon /> All <span>{notes.length}</span>
       </Item>
       {GROUPS.map((group) => (
         <Item
@@ -27,7 +28,7 @@ export function Sidebar({ notes, filter, onFilter, onSettings }: Props) {
           on={status === group.status}
           onClick={() => onFilter({ status: group.status, project })}
         >
-          {group.name} <span>{count({ status: group.status, project })}</span>
+          <StatusDots status={group.status} /> {group.name} <span>{count({ status: group.status, project })}</span>
         </Item>
       ))}
       {notes.length > 0 && <h2>Projects</h2>}
@@ -53,6 +54,7 @@ function Item({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return (
     <button type="button" aria-pressed={on} onClick={onClick}>
       {children}
+      {on && <Corners />}
     </button>
   );
 }
