@@ -23,7 +23,9 @@ export function Tags({ image, video, seconds = 0 }: Props) {
       {video && (
         <span>
           <VideoDots />
-          <span className="caps">Video{length > 0 && `, ${length} s`}</span>
+          <span className="caps">
+            Video{length > 0 && <>, <span className="length">{length}s</span></>}
+          </span>
         </span>
       )}
     </span>

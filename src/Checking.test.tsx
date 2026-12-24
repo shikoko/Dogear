@@ -219,14 +219,14 @@ describe("checking notes", () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10 }), note("2", "Bench"));
     const tags = () => [...document.querySelectorAll(".side")].map((side) => side.querySelector(".tags")?.textContent);
-    expect(tags()).toEqual(["ImageVideo, 10 s", "Image"]);
+    expect(tags()).toEqual(["ImageVideo, 10s", "Image"]);
     expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(1);
     await user.click(button("Videos"));
     expect(screen.getByLabelText("Your video")).toBeTruthy();
     expect(tags()).toEqual([undefined, "Image"]);
     await user.click(button("Images"));
     expect(screen.queryByLabelText("Your video")).toBeNull();
-    expect(tags()).toEqual(["ImageVideo, 10 s", "Image"]);
+    expect(tags()).toEqual(["ImageVideo, 10s", "Image"]);
     // There's nothing to switch to without a video.
     await user.click(button("Next note"));
     expect(screen.queryByRole("button", { name: "Videos" })).toBeNull();
