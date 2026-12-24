@@ -4,7 +4,8 @@ use std::fmt::Write;
 
 use super::inputs::Show;
 use super::pictures;
-use crate::note::{Note, Status, version_of, what_happened};
+use crate::note::{Note, Status, version_of};
+use crate::page::what_happened;
 use crate::store::Listed;
 
 /// How many notes a list has, and how much of each.

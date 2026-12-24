@@ -12,7 +12,8 @@ use serde::Serialize;
 
 use crate::error::{Error, Result};
 use crate::fix_files::{set_aside, stamp_of};
-use crate::note::{Again, Note, Status, for_claude};
+use crate::note::{Again, Note, Status};
+use crate::page::for_claude;
 use crate::plans::write_guide_beside;
 use crate::turns::{self, Turn};
 

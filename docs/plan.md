@@ -12,7 +12,7 @@ All in `src-tauri/src`, with tests:
 | `pace.rs` | Picks which of a window's pictures to record, for a steady 30 a second |
 | `ring.rs` | The last seconds, in memory. Windows only sends a picture when something changes, so the ring keeps the one that was showing when the clip begins |
 | `clip.rs` | Makes `clip.mp4` (H.264, Windows' own encoder), and picks up to 8 pictures from the clip for Claude |
-| `note.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
+| `note.rs`, `page.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
 | `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
 | `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
