@@ -42,7 +42,8 @@ and numbers. Both fonts come with the app. The yellow of the folded corner is fo
 status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
 grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one of red, and both crumble into
-pixels on the left (`Verdict.tsx`). The buttons that copy for Claude have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+pixels on the left (`Verdict.tsx`). The buttons that copy for Claude, and the ones in the
+settings, have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
 An open note has your sentence under the pictures, then what Claude changed, then the details in a group (`Details.tsx`):

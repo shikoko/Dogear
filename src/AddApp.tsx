@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import * as api from "./api";
 import { PlusIcon } from "./icons";
 import { suggestedProject } from "./lib/names";
+import "./styles/pixel-button.css";
 
 interface Props {
   /** The apps on the list already. */
@@ -81,11 +82,11 @@ export function AddApp({ listed, onAdd }: Props) {
         onChange={(event) => setProject(event.target.value)}
       />
       <div>
-        <button className="main" disabled={!chosen || !project.trim()}>
-          Add
+        <button className="pixel accent" disabled={!chosen || !project.trim()}>
+          <span className="caps">Add</span>
         </button>
         <button type="button" className="quiet" onClick={() => setChoosing(false)}>
-          Cancel
+          <span className="caps">Cancel</span>
         </button>
       </div>
     </form>

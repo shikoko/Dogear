@@ -120,6 +120,7 @@ form.app.add small {
 
 form.app.add > div {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 

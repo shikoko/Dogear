@@ -1,5 +1,5 @@
-/* A button with stepped corners: the ones that copy for Claude, and Fixed and Still wrong, which also crumble on the left
-   (verdict.css). The colour is behind the button, so that cutting its corners leaves the outline whole. The three parts of
+/* A button with stepped corners: the ones that copy for Claude, the ones in the settings, and Fixed and Still wrong, which
+   also crumble on the left (verdict.css). The colour is behind the button, so that cutting its corners leaves the outline whole. The three parts of
    its shape overlap by a pixel of theirs, or a thin line shows between them at some screen scales. */
 .pixel {
   --left: url("./steps-left.svg") left / 12px 40px no-repeat;
