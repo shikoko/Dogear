@@ -24,7 +24,8 @@ All in `src-tauri/src`, with tests:
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
 editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
-**The notebook hasn't been tried in the real app yet.** "Not checked yet" lists what to try.
+The notebook opens there without errors, and changing the shortcut to `Alt+Q` in the settings works.
+Bogdan noticed no slowdown in the game while it was recorded; no frame rates were written down. "Not checked yet" lists what's left to try.
 
 `examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
@@ -80,8 +81,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
-- Feast of the Forgotten in full screen, with DLSS and frame generation: whether it records at all, and whether it slows the
-  game. This matters most, so try it with the probe before building much on top.
+- Feast of the Forgotten in full screen, with DLSS and frame generation: whether it records at all, and the frame rate
+  with recording paused and on.
 - The notebook in the real app: the pictures and the clip show, copying works, Claude's changes appear by themselves, and
   Fixed, Still wrong, opening the folder and deleting do what they say.
 - How much processor and graphics card time following a window takes.
@@ -90,7 +91,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
   seconds elsewhere.
-- The shortcut in a real app, changing it, and one that another app has.
+- A shortcut that another app already has.
 - The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
