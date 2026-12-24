@@ -138,7 +138,8 @@ const steps = {
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
     await app.click("button", "Fixed");
     await until("Closing it", () => note().status === "fixed");
-    await until("Throwing the video away", () => !existsSync(join(folder(), "clip.mp4")));
+    // A minute later, so that it can be undone.
+    await until("Throwing the video away", () => !existsSync(join(folder(), "clip.mp4")), 90);
   },
 };
 
