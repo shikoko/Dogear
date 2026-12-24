@@ -35,7 +35,7 @@ beforeEach(() => {
   for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
   const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }] };
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
-  api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], update: { stage: "idle" }, ...problems });
+  api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], running: [{ project: "Lantern", version: "1.4" }], update: { stage: "idle" }, ...problems });
   api.notes.mockImplementation(async () => disk);
   api.onChanged.mockResolvedValue(() => {});
   api.closeNote.mockImplementation(async ({ id }: Listed) => put(id, { status: "fixed" }));
@@ -298,4 +298,15 @@ describe("checking notes", () => {
     await check(note("1", "Bench", { status: "new" }));
     expect(screen.getByText("Nothing to check")).toBeTruthy();
   });
+});
+
+it("says to update first, only if you're running an older version", async () => {
+  await check(note("1", "Bench", { fixVersion: "1.5" }), note("2", "Lamp", { fixVersion: "1.4" }), note("3", "Well"));
+  expect(screen.getByText("Update first: the fix is in 1.5, and you're running 1.4.")).toBeTruthy();
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+  expect(title()).toBe("Lamp");
+  expect(screen.queryByText(/^Update first/)).toBeNull();
+  expect(screen.getByText(/^In version/).textContent).toBe("In version 1.4");
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+  expect(screen.queryByText(/version/)).toBeNull();
 });

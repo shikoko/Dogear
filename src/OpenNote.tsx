@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as api from "./api";
 import { Details } from "./Details";
 import { CopyDots, StatusDots } from "./dots";
+import { UpdateFirst, WhereFixed } from "./FixVersion";
 import { BinIcon, FolderIcon } from "./icons";
 import { answered } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
@@ -18,13 +19,17 @@ import "./styles/pixel-button.css";
 interface Props {
   listed: api.Listed;
   change: (asked: Promise<void>) => Promise<boolean>;
+  /** The versions of the apps that are running. */
+  running: api.Running[];
 }
 
 /** The note that's open: what you saw, what you said, and what to do next. */
-export function OpenNote({ listed, change }: Props) {
+export function OpenNote({ listed, change, running }: Props) {
   const { note, unreadable } = listed;
   const [wrong, setWrong] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Once it's closed, it doesn't matter what you run.
+  const toCheck = note.status === "check" ? running : [];
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
   async function copy(then: () => Promise<void>) {
@@ -43,17 +48,14 @@ export function OpenNote({ listed, change }: Props) {
         </div>
         <h1 className={note.text.length > 90 ? "long" : undefined}>{unreadable ? "This note can't be read" : note.text}</h1>
         {unreadable && <p role="alert">{unreadable}</p>}
+        <UpdateFirst listed={listed} apps={toCheck} />
         {note.problem && <p className="missing">{note.problem}</p>}
         <Tries listed={listed} />
         {note.fix && (
           <section>
             <h2>What Claude changed</h2>
             <p>{note.fix}</p>
-            {note.fixBranch && (
-              <small>
-                On the branch <b>{note.fixBranch}</b>
-              </small>
-            )}
+            <WhereFixed listed={listed} apps={toCheck} branch={note.fixBranch} />
           </section>
         )}
         <Details listed={listed} />

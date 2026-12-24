@@ -15,6 +15,7 @@ mod old_videos;
 mod pending;
 mod preview;
 pub mod ring;
+mod running;
 mod save;
 pub mod settings;
 mod shortcut;

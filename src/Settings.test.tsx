@@ -33,6 +33,7 @@ const NOW: Overview = {
   settingsProblem: "",
   shortcutProblem: "",
   secondsRange: [3, 30],
+  running: [],
   update: { version: "0.1.0", supported: true, betas: false, stage: "idle", found: "", checked: null, problem: "" },
 };
 

@@ -78,6 +78,7 @@ export function Notebook() {
             done={done}
             onDone={setDone}
             change={change}
+            running={now.running}
             onBack={() => show({ ...filter, status: null })}
           />
         )}
@@ -93,7 +94,7 @@ export function Notebook() {
             >
               {copyNew}
             </NoteList>
-            <OpenNote key={keyOf(open)} listed={open} change={change} />
+            <OpenNote key={keyOf(open)} listed={open} change={change} running={now.running} />
           </>
         )}
         {showing === "notes" && !checking && !open && (

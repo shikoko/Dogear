@@ -168,6 +168,7 @@ impl Store {
                 fix_steps,
                 fix_picture: set_aside(&folder, &picture, number),
                 fix_video: set_aside(&folder, &video, number),
+                fix_version: std::mem::take(&mut note.fix_version),
                 fix_is_preview: std::mem::take(&mut note.fix_is_preview),
                 why_no_after: std::mem::take(&mut note.why_no_after),
                 text: text.to_string(),
@@ -195,6 +196,7 @@ impl Store {
                     note.fix_steps = again.fix_steps;
                     note.fix_picture = again.fix_picture;
                     note.fix_video = again.fix_video;
+                    note.fix_version = again.fix_version;
                     note.fix_is_preview = again.fix_is_preview;
                     note.why_no_after = again.why_no_after;
                     note.status = Status::Check;
@@ -329,6 +331,7 @@ mod tests {
                 note.fix_picture = "fix.png".into();
                 note.fix_video = "fix.mp4".into();
                 note.fix_is_preview = true;
+                note.fix_version = "1.5".into();
                 note.fix_branch = "fix/bench".into();
                 note.fix_steps = vec!["Pull".into()];
             })
@@ -348,6 +351,7 @@ mod tests {
                 fix_picture: "fix-1.png".into(),
                 fix_video: "fix-1.mp4".into(),
                 fix_is_preview: true,
+                fix_version: "1.5".into(),
                 why_no_after: String::new(),
                 text: "It's in the wall".into()
             }]
@@ -355,7 +359,12 @@ mod tests {
         assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("> It's in the wall"));
         assert_eq!((note.fix_picture.as_str(), note.fix_branch.as_str(), note.fix_steps.len()), ("", "", 0));
         assert_eq!(fs::read_to_string(made.folder.join("fix-1.png")).unwrap(), "first try");
-        assert!(note.fix_video.is_empty() && !note.fix_is_preview && made.folder.join("fix-1.mp4").is_file());
+        assert!(
+            note.fix_video.is_empty()
+                && note.fix_version.is_empty()
+                && !note.fix_is_preview
+                && made.folder.join("fix-1.mp4").is_file()
+        );
         // And back again.
         store.check_again("A", &made.id).unwrap();
         assert_eq!(

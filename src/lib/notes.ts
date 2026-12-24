@@ -1,4 +1,5 @@
 import type { Listed, Status } from "../api";
+import { versionOf } from "./version";
 
 /** The groups, in the order they're listed: what needs you comes first. */
 export const GROUPS: { status: Status; name: string }[] = [
@@ -44,13 +45,18 @@ export function projects(notes: Listed[]): [string, number][] {
   return [...open].sort(([a], [b]) => a.localeCompare(b));
 }
 
-/** What you paste to Claude: your words, and where the rest is. */
+/** What you paste to Claude: your words, the version you saw it in, and where the rest is. */
 export function forClaude(notes: Listed[]): string {
   const about = "note.md says where the pictures are and what to do when it's fixed.";
-  const [first, ...others] = notes.map((it) => `"${it.note.text}"\n${inFolder(it, "note.md")}`);
+  const [first, ...others] = notes.map((it) => `"${it.note.text}"${seenIn(it)}\n${inFolder(it, "note.md")}`);
   if (others.length === 0) return `Please fix this, which I noted with Dogear:\n\n${first ?? ""}\n\nStart with that file: ${about}`;
   const list = [first, ...others].map((words, index) => `${index + 1}. ${words}`).join("\n\n");
   return `Please fix these ${notes.length} things, which I noted with Dogear:\n\n${list}\n\nStart each one with its file: ${about}`;
+}
+
+function seenIn({ note }: Listed): string {
+  const version = versionOf(note);
+  return version && ` (seen in version ${version})`;
 }
 
 /** Windows' kind of path if the folder has one. */

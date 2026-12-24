@@ -156,6 +156,11 @@
   margin-top: 8px;
 }
 
+.body .update-first {
+  margin-top: 10px;
+  color: var(--accent);
+}
+
 .body .missing,
 .body p[role="alert"] {
   margin-top: 10px;

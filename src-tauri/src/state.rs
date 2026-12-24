@@ -10,6 +10,7 @@ use crate::capture::{Recorder, lock};
 use crate::error::Result;
 use crate::note_box::Wanted;
 use crate::pending::Pending;
+use crate::running::Running;
 use crate::settings::{self, Settings};
 use crate::store::Store;
 use crate::target::Target;
@@ -42,6 +43,8 @@ pub struct Dogear {
     pub shortcut_problem: Mutex<String>,
     /// The new version of Dogear, if there is one.
     pub updates: Updates,
+    /// The versions of the apps that are running, for the ones that say it.
+    pub running: Mutex<Vec<Running>>,
     recording: Mutex<Recording>,
     settings: Mutex<Settings>,
 }
@@ -59,6 +62,7 @@ impl Dogear {
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),
             updates: Updates::default(),
+            running: Mutex::new(Vec::new()),
             recording: Mutex::new(Recording::default()),
             settings: Mutex::new(settings),
         }

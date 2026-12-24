@@ -7,7 +7,9 @@ use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::capture::lock;
 use crate::error::{Error, Result};
+use crate::running;
 use crate::state::{CHANGED, Dogear};
 use crate::store::Listed;
 use crate::windows;
@@ -17,7 +19,8 @@ const LOOK_EVERY: Duration = Duration::from_millis(1500);
 /// How often it looks for videos that aren't needed any more.
 const TIDY_EVERY: Duration = Duration::from_secs(60 * 60);
 
-/// While the notebook is showing, tells it when a note changed: Claude edits the files. Tidies up now and then, too.
+/// While the notebook is showing, tells it when a note changed, as Claude edits the files, or when an
+/// app says it's another version. Tidies up now and then, too.
 pub fn watch(app: AppHandle) {
     thread::spawn(move || {
         let mut seen = None;
@@ -29,9 +32,12 @@ pub fn watch(app: AppHandle) {
             }
             thread::sleep(LOOK_EVERY);
             if windows::notebook_showing(&app) {
-                let stamp = Some(app.state::<Dogear>().store.stamp());
-                if seen != stamp {
-                    seen = stamp;
+                let dogear = app.state::<Dogear>();
+                let running = running::now(&dogear.settings());
+                let now = Some((dogear.store.stamp(), running.clone()));
+                if seen != now {
+                    seen = now;
+                    *lock(&dogear.running) = running;
                     let _ = app.emit(CHANGED, ());
                 }
             }

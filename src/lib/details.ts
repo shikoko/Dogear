@@ -1,6 +1,7 @@
 import type { Listed } from "../api";
 import { suggestedProject } from "./names";
 import { when } from "./notes";
+import { versionOf } from "./version";
 
 const words = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -29,6 +30,10 @@ export function positionOf({ place }: Listed["note"]): string {
 
 export const levelOf = ({ place }: Listed["note"]) => words(place?.level);
 
-/** The commit the app was made from, or when it was made. */
-export const buildOf = ({ place }: Listed["note"], now?: Date) =>
-  words(place?.commit).slice(0, 7) || (words(place?.builtAt) && dayAndTime(words(place?.builtAt), now));
+/** The version, and the commit it was made from, or when it was made. */
+export function buildOf(note: Listed["note"], now?: Date): string {
+  const { commit, builtAt } = note.place ?? {};
+  const version = versionOf(note);
+  const made = words(commit).slice(0, 7) || (words(builtAt) && dayAndTime(words(builtAt), now));
+  return version && made ? `${version} (${made})` : version || made;
+}

@@ -12,6 +12,8 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Map, Value};
 
+use crate::note::version_of;
+
 /// An older file was left behind by an app that stopped, or has stopped answering.
 const FRESH: Duration = Duration::from_secs(10);
 /// The most there can be, so that a mistake in an app can't fill the notes.
@@ -39,17 +41,7 @@ pub fn live_folder() -> Option<PathBuf> {
 
 /// What the app with this process id says now.
 pub fn by(live: &Path, pid: u32) -> Told {
-    let path = live.join(format!("{pid}.json"));
-    // It may be in the middle of being written, or of being put in place.
-    let mut read = said(&path);
-    for _ in 0..2 {
-        if read.is_ok() {
-            break;
-        }
-        thread::sleep(Duration::from_millis(30));
-        read = said(&path);
-    }
-    match read {
+    match said_again(&live.join(format!("{pid}.json"))) {
         Ok(Some(place)) => understood(place),
         Ok(None) => Told::default(),
         Err(why) => {
@@ -57,6 +49,32 @@ pub fn by(live: &Path, pid: u32) -> Told {
             Told { problem, ..Told::default() }
         }
     }
+}
+
+/// The version each app says it is, by its process id, for the ones that are running and say it.
+pub fn versions(live: &Path) -> Vec<(u32, String)> {
+    let files = fs::read_dir(live).into_iter().flatten().flatten().map(|file| file.path());
+    files
+        .filter(|path| path.extension().is_some_and(|ending| ending == "json"))
+        .filter_map(|path| {
+            let pid = path.file_stem()?.to_str()?.parse().ok()?;
+            let version = version_of(&said_again(&path).ok()??);
+            (!version.is_empty()).then_some((pid, version))
+        })
+        .collect()
+}
+
+/// It may be in the middle of being written, or of being put in place, so it's tried a few times.
+fn said_again(path: &Path) -> Result<Option<Map<String, Value>>, String> {
+    let mut read = said(path);
+    for _ in 0..2 {
+        if read.is_ok() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(30));
+        read = said(path);
+    }
+    read
 }
 
 fn understood(mut place: Map<String, Value>) -> Told {
@@ -197,6 +215,19 @@ mod tests {
         file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();
         let told = by(live.path(), PID);
         assert!(told.place.is_empty() && told.problem.contains("60 seconds before"), "{}", told.problem);
+    }
+
+    #[test]
+    fn every_running_apps_version_is_known() {
+        let live = telling(br#"{ "version": " 1.4 " }"#);
+        fs::write(live.path().join("43.json"), r#"{ "level": "Town" }"#).unwrap();
+        fs::write(live.path().join("44.json"), r#"{ "vers"#).unwrap();
+        fs::write(live.path().join("45.tmp"), r#"{ "version": "2" }"#).unwrap();
+        assert_eq!(versions(live.path()), [(PID, "1.4".to_string())]);
+        // Left behind by an app that stopped.
+        let file = File::options().write(true).open(live.path().join("42.json")).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();
+        assert!(versions(live.path()).is_empty() && versions(Path::new("nowhere at all")).is_empty());
     }
 
     #[test]
