@@ -1,7 +1,8 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 import type { Overview } from "./api";
-import { CrossIcon, Mark, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RestoreIcon } from "./icons";
+import { Wordmark } from "./dots";
+import { CrossIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RestoreIcon } from "./icons";
 import "./styles/top-bar.css";
 
 /** The notebook's title bar: what's being recorded now, and the window's own buttons. */
@@ -9,8 +10,7 @@ export function TopBar({ now, onPause }: { now: Overview; onPause: (paused: bool
   const { paused } = now.settings;
   return (
     <header className="top-bar" data-tauri-drag-region>
-      <Mark />
-      <strong data-tauri-drag-region>Dogear</strong>
+      <Wordmark />
       <span className={now.recording && !paused ? "recording on" : "recording"} role="status">
         {recordingWords(now)}
       </span>

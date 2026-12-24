@@ -15,16 +15,16 @@ body.window-notebook,
   margin: 0 18px 8px;
   padding: 9px 14px;
   color: var(--danger-text);
-  background: #ff4d5a1f;
-  border-radius: 8px;
+  background: #ff6b7a1f;
+  border-radius: 6px;
 }
 
-.sidebar h2,
+.sidebar h2 {
+  margin: 20px 10px 6px;
+}
+
 .list h2 {
-  margin: 16px 10px 5px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
+  margin: 18px 2px 10px;
 }
 
 .sidebar h2:first-child,
@@ -34,18 +34,20 @@ body.window-notebook,
 
 .sidebar {
   flex: none;
-  width: 186px;
-  padding: 2px 10px 14px;
+  width: 200px;
+  padding: 4px 10px 14px;
   overflow: auto;
 }
 
 .sidebar button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 0 10px;
-  font-weight: 500;
+  padding: 0 11px;
+  margin-bottom: 1px;
+  font-weight: 400;
   color: var(--text-secondary);
   background: transparent;
 }
@@ -56,9 +58,9 @@ body.window-notebook,
 
 .sidebar button[aria-pressed="true"],
 .sidebar button[aria-pressed="true"]:hover {
-  font-weight: 600;
-  color: var(--bg);
-  background: var(--text);
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg-hover);
 }
 
 .sidebar b {
@@ -68,51 +70,58 @@ body.window-notebook,
   font-weight: inherit;
 }
 
-.sidebar span {
+.sidebar span:not(.corners) {
   margin-left: auto;
-  color: var(--text-muted);
+  font: 500 13px var(--mono);
+  color: var(--text-faint);
 }
 
-.sidebar button[aria-pressed="true"] span {
-  color: inherit;
+.sidebar button[aria-pressed="true"] span:not(.corners) {
+  color: var(--accent);
 }
 
 .list {
   flex: none;
-  width: 300px;
-  padding: 2px 10px 14px;
+  width: 318px;
+  padding: 4px 10px 14px;
   overflow: auto;
-  border-left: 1px solid var(--bg-panel);
 }
 
 .list button {
+  position: relative;
   display: flex;
   gap: 11px;
   width: 100%;
   height: auto;
-  padding: 8px;
+  margin-bottom: 6px;
+  padding: 10px;
   text-align: left;
-  background: transparent;
-  border-radius: 10px;
+  background: var(--bg-panel);
+  border-radius: 6px;
 }
 
 .list button:hover {
-  background: var(--bg-panel);
+  background: var(--bg-hover);
 }
 
 .list button[aria-current="true"],
 .list button[aria-current="true"]:hover {
-  background: #242428;
+  background: var(--bg-raised);
 }
 
 .thumbnail {
   position: relative;
   flex: none;
-  width: 92px;
-  height: 56px;
+  width: 96px;
+  height: 66px;
   overflow: hidden;
   background: var(--bg-raised);
-  border-radius: 6px;
+  border-radius: 4px;
+}
+
+.list button[aria-current="true"] .thumbnail,
+.list button[aria-current="true"] .tags > span {
+  background: var(--bg-raised-hover);
 }
 
 .thumbnail img {
@@ -131,19 +140,24 @@ body.window-notebook,
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  font-size: 14px;
-  line-height: 1.28;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.27;
   overflow-wrap: anywhere;
 }
 
 .words .tags {
   display: flex;
-  margin: 3px 0 2px;
+  margin: 7px 0 4px;
 }
 
 .words small {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
+  color: var(--text-faint);
+}
+
+.list button[aria-current="true"] small {
   color: var(--text-muted);
 }
 
@@ -157,11 +171,11 @@ body.window-notebook,
 
 @media (max-width: 900px) {
   .sidebar {
-    width: 160px;
+    width: 172px;
   }
 
   .list {
-    width: 240px;
+    width: 256px;
   }
 
   .thumbnail {

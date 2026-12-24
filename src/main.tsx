@@ -1,10 +1,12 @@
-import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/google-sans";
+import "@fontsource-variable/jetbrains-mono";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { NoteBox } from "./NoteBox";
 import { Notebook } from "./Notebook";
 import "./styles/theme.css";
+import "./styles/dots.css";
 
 // Both of Dogear's windows open this page.
 const name = getCurrentWindow().label;

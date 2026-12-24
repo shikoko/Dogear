@@ -1,4 +1,4 @@
-import { ImageIcon, PlayIcon } from "./icons";
+import { ImageDots, VideoDots } from "./dots";
 import "./styles/tags.css";
 
 interface Props {
@@ -16,13 +16,13 @@ export function Tags({ image, video, seconds = 0 }: Props) {
     <span className="tags">
       {image && (
         <span>
-          <ImageIcon />
+          <ImageDots />
           Image
         </span>
       )}
       {video && (
         <span>
-          <PlayIcon />
+          <VideoDots />
           Video{length > 0 && `, ${length} s`}
         </span>
       )}

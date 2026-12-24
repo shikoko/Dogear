@@ -2,9 +2,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 48px;
+  height: 52px;
   padding-left: 18px;
   user-select: none;
+}
+
+/* So the window can be dragged by it. */
+.wordmark {
+  pointer-events: none;
 }
 
 .recording {
@@ -12,20 +17,21 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-  font-size: 13.5px;
-  color: var(--text-secondary);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 
 .recording::before {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   content: "";
-  background: var(--border-strong);
-  border-radius: 50%;
+  background: var(--bg-raised-hover);
+  border-radius: 1px;
 }
 
 .recording.on::before {
   background: var(--danger);
+  box-shadow: 0 0 9px 1px #ff6b7a80;
 }
 
 .top-bar .quiet {

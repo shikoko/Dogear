@@ -6,14 +6,14 @@ body.window-note {
 }
 
 .note {
-  --corner: 38px;
+  --corner: 34px;
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  background: var(--bg);
-  border-radius: 14px 0 14px 14px;
+  background: var(--bg-panel);
+  border-radius: 8px 0 8px 8px;
   clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%);
 }
 
@@ -23,8 +23,8 @@ body.window-note {
   right: 0;
   width: var(--corner);
   height: var(--corner);
-  background: linear-gradient(to top right, var(--fold) 50%, transparent 50%);
-  border-bottom-left-radius: 8px;
+  background: linear-gradient(to top right, var(--accent) 50%, transparent 50%);
+  border-bottom-left-radius: 4px;
 }
 
 .note .middle {
@@ -41,17 +41,22 @@ body.window-note {
 
 .note .window .tags {
   position: absolute;
-  bottom: 8px;
-  left: 8px;
+  bottom: 7px;
+  left: 7px;
+  gap: 4px;
 }
 
 .note .window .tags > span {
-  background: #0b0b0ce6;
+  gap: 5px;
+  padding: 0 6px 0 5px;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  background: #0a0c11e6;
 }
 
 .note .middle img {
   display: block;
-  width: 178px;
+  width: 204px;
   height: 100%;
   object-fit: cover;
 }
@@ -62,7 +67,7 @@ body.window-note {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 13px 0 0 15px;
+  padding: 12px 0 0 15px;
 }
 
 .note label strong {
@@ -70,7 +75,10 @@ body.window-note {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font: 500 12px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .note textarea {
@@ -80,7 +88,7 @@ body.window-note {
   padding: 0 14px 4px 0;
   resize: none;
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   background: transparent;
   border-radius: 0;
@@ -138,7 +146,7 @@ body.window-note {
   flex-wrap: wrap;
   gap: 5px 16px;
   padding: 10px 16px 12px;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--text-muted);
 }
 
@@ -160,7 +168,7 @@ body.window-note {
 .note .switch {
   height: auto;
   padding: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 400;
   color: var(--text-secondary);
   background: transparent;
