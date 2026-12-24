@@ -21,11 +21,11 @@ use crate::windows;
 
 /// Tells the note box that it's about something new.
 const OPENED: &str = "note-box";
-const PAUSED: &str = "Recording was paused, so there's no picture or clip.";
+const PAUSED: &str = "Recording was paused, so there's no image or video.";
 /// Pressed again this soon, it's a video, even if the note box wasn't ready yet.
 const TWICE: TimeDelta = TimeDelta::milliseconds(1500);
-const TOO_SOON: &str = "The app had only just come to the front, so there's no clip.";
-const JUST_ADDED: &str = "The app was only just added, so there's no clip.";
+const TOO_SOON: &str = "The app had only just come to the front, so there's no video.";
+const JUST_ADDED: &str = "The app was only just added, so there's no video.";
 
 /// A note that's being written.
 pub struct Pending {

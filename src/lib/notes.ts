@@ -52,6 +52,12 @@ export function secondsBefore(frame: string): number | null {
   return found ? Number(found[1]) : null;
 }
 
+/** A video keeps its picture too, so the clip decides. Null for a note with only words. */
+export function kindOf({ note }: Listed): "video" | "image" | null {
+  if (note.clip || note.clipSeconds > 0) return "video";
+  return note.picture ? "image" : null;
+}
+
 /** When a note was made, short enough for the list: the time today, the day before that. */
 export function when(at: string, now = new Date()): string {
   const made = new Date(at);

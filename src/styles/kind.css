@@ -1,0 +1,19 @@
+.kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--border-strong);
+  border-radius: 6px;
+}
+
+.kind .icon {
+  width: 13px;
+  height: 13px;
+}

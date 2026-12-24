@@ -105,6 +105,13 @@ describe("the notebook", () => {
     expect(screen.getByAltText("The window when you made this note").getAttribute("src")).toContain("01-9.6s-before.jpg");
   });
 
+  it("says which notes are images and which are videos", async () => {
+    await open(NEW, note("4", { text: "Too dark", clip: "", frames: [], clipSeconds: 0 }));
+    expect(button(/The bench blocks the door/).textContent).toContain("Video");
+    expect(button(/Too dark/).textContent).toContain("Image");
+    expect(screen.getByText("Video, 10 s")).toBeTruthy();
+  });
+
   it("says why a note can't be read, and doesn't offer to copy it", async () => {
     await open(note("3", { picture: "", clip: "", frames: [] }, { unreadable: "note.json is broken" }));
     expect(screen.getByRole("alert").textContent).toBe("note.json is broken");

@@ -127,9 +127,9 @@ form.app.add input {
 .choice {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 11px;
   align-items: flex-start;
-  height: 98px;
+  min-height: 98px;
   padding: 13px 16px 15px;
   background: var(--bg-panel);
   border-radius: 11px;
@@ -165,4 +165,14 @@ form.app.add input {
 
 .shortcut.listening {
   color: var(--fold);
+}
+
+.settings .choice p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.choice b {
+  font-weight: 600;
+  color: var(--text);
 }

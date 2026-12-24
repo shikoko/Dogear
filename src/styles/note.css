@@ -48,8 +48,14 @@ body.window-note {
   padding: 13px 0 0 15px;
 }
 
-.note label strong {
+.note .about {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding-right: calc(var(--corner) + 6px);
+}
+
+.note label strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -140,27 +146,15 @@ body.window-note {
   margin-left: auto;
 }
 
-.kind {
-  display: inline-flex;
+.note .switch {
   height: auto;
-  padding: 2px;
-  margin: -4px 0 -4px 4px;
+  padding: 0;
   font-size: 13px;
-  font-weight: 500;
-  vertical-align: baseline;
-  background: var(--bg-raised);
-  border-radius: 8px;
-}
-
-.kind span {
-  padding: 2px 9px;
+  font-weight: 400;
   color: var(--text-secondary);
-  border-radius: 6px;
+  background: transparent;
 }
 
-.kind[aria-checked="false"] span:first-child,
-.kind[aria-checked="true"] span:last-child {
-  font-weight: 600;
-  color: var(--bg);
-  background: var(--text);
+.note .switch:hover {
+  color: var(--text);
 }

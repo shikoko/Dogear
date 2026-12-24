@@ -24,6 +24,12 @@ export const PauseIcon = () => (
     <path d="M5.5 3.5v9M10.5 3.5v9" />
   </Icon>
 );
+export const ImageIcon = () => (
+  <Icon>
+    <rect x="2" y="3" width="12" height="10" rx="1.5" />
+    <path d="M2.5 11.5L6 8l2.5 2.5L10.5 9l3 2.5" />
+  </Icon>
+);
 export const PlayIcon = () => (
   <Icon>
     <path d="M5 3.2v9.6L12.6 8z" fill="currentColor" />

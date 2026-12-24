@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import { Kind } from "./Kind";
 import { suggestedProject } from "./lib/names";
 import "./styles/note.css";
 
@@ -42,6 +43,8 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
   const [text, setText] = useState("");
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
+  // While recording is paused there's neither an image nor a video.
+  const something = note.picture !== "" || note.strip.length > 0;
 
   async function save() {
     if (saving) return;
@@ -67,7 +70,10 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
       <div className="middle">
         {note.picture && <img src={note.picture} alt="The window when you pressed the shortcut" />}
         <label>
-          <strong title={note.window}>{project}</strong>
+          <span className="about">
+            <strong title={note.window}>{project}</strong>
+            {something && <Kind video={note.video} seconds={note.seconds} />}
+          </span>
           <textarea
             autoFocus
             aria-label="What's wrong?"
@@ -86,32 +92,24 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
         </div>
       )}
       <Foot problem={problem || note.problem} enter="Save">
-        <Kind note={note} />
+        {something && <Switch note={note} />}
       </Foot>
     </>
   );
 }
 
-/** Whether it's an image or a video. The shortcut switches, and so does a click. */
-function Kind({ note }: { note: api.NoteView }) {
-  const seconds = Math.round(note.seconds);
+/** What pressing the shortcut again does. A click does the same. */
+function Switch({ note }: { note: api.NoteView }) {
   return (
-    <>
-      <kbd>{note.shortcut}</kbd>
-      <button
-        type="button"
-        className="kind"
-        role="switch"
-        aria-checked={note.video}
-        aria-label="Video"
-        // Keeps the caret where you're typing.
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => void api.switchNote()}
-      >
-        <span>Image</span>
-        <span>Video{seconds > 0 && `, ${seconds} s`}</span>
-      </button>
-    </>
+    <button
+      type="button"
+      className="switch"
+      // Keeps the caret where you're typing.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => void api.switchNote()}
+    >
+      <kbd>{note.shortcut}</kbd> {note.video ? "again for an image" : "again for a video"}
+    </button>
   );
 }
 

@@ -25,11 +25,11 @@ export function Pictures({ listed }: { listed: Listed }) {
         )}
         {clip && !playing && (
           <button type="button" className="main play" onClick={() => setPlaying(true)}>
-            <PlayIcon /> Play {seconds > 1 ? `the last ${seconds} seconds` : "the clip"}
+            <PlayIcon /> Play {seconds > 1 ? `the last ${seconds} seconds` : "the video"}
           </button>
         )}
         {broken && playing && (
-          <p role="alert">The clip can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>
+          <p role="alert">The video can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>
         )}
       </div>
       {frames.length > 1 && (

@@ -75,15 +75,14 @@ describe("the note box", () => {
   it("starts as an image, and becomes a video when the shortcut is pressed again", async () => {
     render(<NoteBox />);
     await userEvent.type(await field(), "Half a no");
-    const video = screen.getByRole("switch", { name: "Video" });
-    expect(video.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("Image")).toBeTruthy();
     expect(document.querySelector(".strip")).toBeNull();
     api.noteBox.mockResolvedValue({ ...NOTE, video: true });
     pressed();
-    await waitFor(() => expect(video.getAttribute("aria-checked")).toBe("true"));
+    await screen.findByText("Video, 10 s");
     expect(document.querySelector(".strip")).toBeTruthy();
     expect((await field()).value).toBe("Half a no");
-    await userEvent.click(video);
+    await userEvent.click(screen.getByRole("button", { name: /again for an image/ }));
     expect(api.switchNote).toHaveBeenCalledOnce();
   });
 

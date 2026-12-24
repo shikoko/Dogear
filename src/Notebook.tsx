@@ -55,7 +55,10 @@ export function Notebook() {
           <main className="nothing">
             <h2>{notes.length === 0 ? "No notes yet" : "Nothing here"}</h2>
             {notes.length === 0 && (
-              <p>Press {now.settings.shortcut} in an app when you see something wrong, and say what it is.</p>
+              <p>
+                Press {now.settings.shortcut} in an app when you see something wrong, and say what it is.
+                Press it again to keep a video too.
+              </p>
             )}
           </main>
         )}
