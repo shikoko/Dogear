@@ -3,7 +3,10 @@ import * as api from "./api";
 import { Canvas, type Shape, SmallPicture, Tools } from "./DrawOn";
 import type { Mark, Size } from "./lib/marks";
 import { suggestedProject } from "./lib/names";
+import { keyOf as planKey } from "./lib/plans";
 import { resizeHidden } from "./lib/resize";
+import { backToStep } from "./planApi";
+import { StepBox } from "./StepBox";
 import { Tags } from "./Tags";
 import "./styles/note.css";
 
@@ -21,13 +24,15 @@ export function NoteBox() {
   /** Hidden while the window changes size, or the old layout would show in the new window for a moment. */
   const [resizing, setResizing] = useState(false);
   const smallSince = useRef(-TWICE);
+  /** Answers to a plan's questions that were typed and not saved, by the steps' keys. The box may close meanwhile. */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const drawing = note !== null && note.number === large;
 
-  const load = useCallback(() => void api.noteBox().then(setNote), []);
+  const load = useCallback(() => api.noteBox().then(setNote), []);
 
   useEffect(() => {
-    load();
-    const listening = api.onNoteBox(load);
+    void load();
+    const listening = api.onNoteBox(() => void load());
     return () => void listening.then((stop) => stop());
   }, [load]);
 
@@ -45,6 +50,11 @@ export function NoteBox() {
     }
   }, []);
 
+  const close = useCallback(() => {
+    setNote(null);
+    void api.discardNote();
+  }, []);
+
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
@@ -54,20 +64,34 @@ export function NoteBox() {
         void resize(null);
         return;
       }
-      setNote(null);
-      void api.discardNote();
+      if (note?.back && !note.plan) {
+        void backToStep();
+        return;
+      }
+      close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drawing, resizing, resize]);
+  }, [drawing, resizing, resize, note, close]);
 
   if (!note) return null;
   return (
     <main className={`note${drawing ? " large" : ""}${resizing ? " resizing" : ""}`} key={note.number}>
       <div className="fold" aria-hidden="true" />
-      {note.project === null ? (
-        <AddFirst note={note} onAdded={setNote} />
-      ) : (
+      {note.plan && (
+        <StepBox
+          key={`${planKey(note.plan)}/${note.plan.on}`}
+          plan={note.plan}
+          checks={note.checks}
+          otherVersion={note.otherVersion}
+          draft={drafts[note.plan.on]}
+          onDraft={(text) => setDrafts({ ...drafts, [note.plan?.on ?? ""]: text })}
+          onChanged={load}
+          onClose={close}
+        />
+      )}
+      {!note.plan && note.project === null && <AddFirst note={note} onAdded={setNote} />}
+      {!note.plan && note.project !== null && (
         <Write
           note={note}
           project={note.project}
@@ -151,7 +175,7 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
           />
         )}
         <label>
-          <strong title={note.window}>{project}</strong>
+          <strong title={note.window}>{note.step || project}</strong>
           <textarea
             autoFocus
             aria-label="What's wrong?"
@@ -170,7 +194,7 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
           ))}
         </div>
       )}
-      <Foot problem={problem || note.problem} enter="Save" escape={drawing ? "Back to the small box" : "Close"}>
+      <Foot problem={problem || note.problem} enter="Save" escape={drawing ? "Back to the small box" : note.back ? "Back" : "Close"}>
         {drawing && (
           <button
             type="button"

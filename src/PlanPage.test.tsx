@@ -1,0 +1,209 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Listed, Running } from "./api";
+import { stepsOf } from "./lib/plans";
+import type { Answer, Plan } from "./planApi";
+import { PlanPage } from "./PlanPage";
+import { plan } from "./testPlan";
+
+const api = vi.hoisted(() => ({
+  answerStep: vi.fn(),
+  wrongAtStep: vi.fn(),
+  goToStep: vi.fn(),
+  planResults: vi.fn(),
+  toldResults: vi.fn(),
+  deletePlan: vi.fn(),
+}));
+vi.mock("./planApi", () => api);
+vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => `asset:${path}` }));
+
+const BENCH: Listed = {
+  project: "Lantern",
+  id: "bench",
+  folder: "C:\\Dogear\\Lantern\\bench",
+  unreadable: "",
+  note: {
+    text: "The bench blocks the door",
+    status: "check",
+    fix: "Moved the bench",
+    app: "a.exe",
+    window: "",
+    at: "",
+    picture: "picture.png",
+    clip: "",
+    frames: [],
+    clipSeconds: 0,
+    problem: "",
+  },
+};
+
+let now: Plan;
+let show: () => void;
+const onPlan = vi.fn();
+const onNote = vi.fn();
+const change = async (asked: Promise<void>) => {
+  await asked;
+  show();
+  return true;
+};
+const writeText = vi.fn<(text: string) => Promise<void>>();
+
+/** Answers as the app does: the next step is the next one without an answer. */
+function answer(key: string, given: Answer | null, goOn: boolean) {
+  const answers = { ...now.answers };
+  if (given) answers[key] = given;
+  else delete answers[key];
+  const steps = stepsOf(now);
+  const open = steps.filter((it) => !answers[it.key]);
+  const after = open.find((it) => steps.indexOf(it) > steps.findIndex((other) => other.key === key)) ?? open[0];
+  now = { ...now, answers, on: goOn ? (after?.key ?? "") : now.on };
+}
+
+beforeEach(() => {
+  for (const command of [...Object.values(api), onPlan, onNote]) command.mockReset().mockResolvedValue(undefined);
+  api.answerStep.mockImplementation(async (_: Plan, key: string, given: Answer | null, goOn: boolean) => answer(key, given, goOn));
+  api.wrongAtStep.mockImplementation(async (_: Plan, key: string, text: string) => answer(key, { verdict: "wrong", text }, true));
+  api.goToStep.mockImplementation(async (_: Plan, key: string) => void (now = { ...now, on: key }));
+  api.planResults.mockResolvedValue({ text: "How it went", notes: [] });
+  Element.prototype.scrollIntoView = vi.fn(async () => {});
+  writeText.mockReset().mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+function open(rest: Partial<Plan> = {}, others: Plan[] = [], running: Running[] = []) {
+  now = plan(rest);
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  const page = () => <PlanPage plan={now} others={others} notes={[BENCH]} running={running} change={change} onPlan={onPlan} onNote={onNote} />;
+  const { rerender } = render(page());
+  show = () => rerender(page());
+  return user;
+}
+const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const reaches = (words: string) => waitFor(() => expect(title()).toBe(words));
+
+describe("a test plan", () => {
+  it("goes from step to step with Enter, and stops where Claude has to answer first", async () => {
+    const user = open();
+    expect(title()).toBe("Build it");
+    await user.keyboard("{Enter}");
+    await reaches("Tell Claude");
+    // Here Enter copies, so that holding it down can't go past the stop.
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("How it went"));
+    expect(title()).toBe("Tell Claude");
+    await user.keyboard("g");
+    await reaches("Walk in the rain");
+  });
+
+  it("asks what's wrong, and saves it for that step", async () => {
+    const user = open({ on: "Walk in the rain" });
+    await user.keyboard("w");
+    await user.type(screen.getByLabelText("What's wrong?"), "It snows{Enter}");
+    expect(api.wrongAtStep).toHaveBeenCalledWith(expect.anything(), "Walk in the rain", "It snows");
+    await reaches("The bench");
+    expect(screen.queryByLabelText("What's wrong?")).toBeNull();
+  });
+
+  it("shows the fix that a step checks, and asks if it's fixed", async () => {
+    const user = open({ on: "The bench" });
+    expect(screen.getByText("Moved the bench")).toBeTruthy();
+    await user.click(button("Fixed"));
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "The bench", { verdict: "done" }, true);
+  });
+
+  it("takes an answer back, and stays on the step", async () => {
+    const user = open({ answers: { "Build it": { verdict: "done" } } });
+    await user.click(button("Undo"));
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "Build it", null, false);
+    expect(title()).toBe("Build it");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("ticks another step in the list without leaving this one", async () => {
+    const user = open();
+    await user.click(button("Tick: Walk in the rain"));
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "Walk in the rain", { verdict: "done" }, false);
+    expect(title()).toBe("Build it");
+  });
+
+  it("keeps an answer you're typing while you look at another step", async () => {
+    const user = open({ on: "Is it too dark?" });
+    await user.type(screen.getByLabelText("Your answer"), "A bit");
+    await user.click(button("The bench"));
+    await reaches("The bench");
+    await user.click(button("Question: Is it too dark?"));
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Your answer").value).toBe("A bit");
+    await user.keyboard("{Enter}");
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "Is it too dark?", { verdict: "done", text: "A bit" }, true);
+  });
+
+  it("shows what you said last time, and in which version", () => {
+    open({ before: { "Build it": { verdict: "wrong", text: "It stopped", version: "0.4.11" } } });
+    expect(screen.getByText("Test again")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What you said last time, in 0.4.11" })).toBeTruthy();
+    expect(screen.getByText("It stopped")).toBeTruthy();
+  });
+
+  it("says when you're running an older version than the plan is for", () => {
+    open({}, [], [{ project: "Lantern", version: "0.4.9" }]);
+    expect(screen.getByText("This plan is for 0.4.12, and you're running 0.4.9.")).toBeTruthy();
+    cleanup();
+    open({}, [], [{ project: "Lantern", version: "0.4.12" }]);
+    expect(screen.queryByText(/This plan is for/)).toBeNull();
+  });
+
+  it("ends on how it went, and can go back to the last step", async () => {
+    const answers = Object.fromEntries(stepsOf(plan()).map((it) => [it.key, { verdict: "done" as const }]));
+    const user = open({ on: "", answers: { ...answers, "Is it too dark?": { verdict: "skipped" } } });
+    expect(title()).toBe("That's the whole plan");
+    expect(screen.getByText("4 done")).toBeTruthy();
+    expect(screen.getByText("1 skipped")).toBeTruthy();
+    await user.keyboard("{Enter}");
+    await screen.findByText("The results are copied. Paste them to Claude.");
+    await user.keyboard("{ArrowLeft}");
+    await reaches("Is it too dark?");
+  });
+
+  it("follows the small box over the app", async () => {
+    open();
+    now = { ...now, on: "The bench" };
+    show();
+    await reaches("The bench");
+  });
+
+  it("copies a command", async () => {
+    const user = open();
+    await user.click(button("Copy npm run game"));
+    expect(writeText).toHaveBeenCalledWith("npm run game");
+  });
+
+  it("presses the button you reached with Tab, instead of ticking the step", async () => {
+    const user = open();
+    button("Done").focus();
+    await user.tab();
+    expect(document.activeElement).toBe(button("Wrong"));
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("What's wrong?")).toBeTruthy();
+    expect(api.answerStep).not.toHaveBeenCalled();
+  });
+
+  it("opens an earlier plan, and asks before it throws one away", async () => {
+    const older = plan({ name: "older", branch: "feature/bag", at: "2026-12-20T10:00:00+00:00" });
+    const user = open({}, [older]);
+    await user.click(button(/^feature\/bag/));
+    expect(onPlan).toHaveBeenCalledWith(older);
+    await user.click(button("Move this plan to the Recycle Bin"));
+    expect(api.deletePlan).not.toHaveBeenCalled();
+    await user.click(button("Move it to the Recycle Bin"));
+    expect(api.deletePlan).toHaveBeenCalled();
+  });
+
+  it("says why a plan can't be read, and offers nothing to answer", () => {
+    open({ unreadable: "It isn't text.", sections: [], on: "" });
+    expect(screen.getByRole("alert").textContent).toBe("It isn't text.");
+    expect(screen.queryByRole("button", { name: /^Copy the results/ })).toBeNull();
+  });
+});

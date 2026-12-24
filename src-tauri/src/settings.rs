@@ -26,6 +26,8 @@ pub struct Settings {
     pub shortcut: String,
     /// What opens it for a video, if you want a shortcut for that too. Then the other one is for an image. Empty if not.
     pub video_shortcut: String,
+    /// What shows the step of the test plan you're on. Empty if you don't want one.
+    pub plan_shortcut: String,
     pub seconds: u64,
     pub paused: bool,
     pub apps: Vec<AppRule>,
@@ -40,6 +42,7 @@ impl Default for Settings {
         Self {
             shortcut: "Alt+Q".into(),
             video_shortcut: String::new(),
+            plan_shortcut: "Alt+A".into(),
             seconds: 10,
             paused: false,
             apps: Vec::new(),
@@ -75,6 +78,10 @@ impl Settings {
 
     fn sensible(mut self) -> Self {
         self.seconds = self.seconds.clamp(SHORTEST, LONGEST);
+        // From before there were test plans, when you could have chosen the same keys for something else.
+        if [&self.shortcut, &self.video_shortcut].iter().any(|keys| keys.eq_ignore_ascii_case(&self.plan_shortcut)) {
+            self.plan_shortcut.clear();
+        }
         self
     }
 }
@@ -133,7 +140,9 @@ mod tests {
         fs::write(folder.path().join("settings.json"), r#"{"seconds": 5}"#).unwrap();
         let (older, problem) = load(folder.path());
         assert_eq!((older.seconds, older.auto_update, older.betas, problem), (5, true, None, None));
-        assert!(!older.two_shortcuts());
+        assert!(!older.two_shortcuts() && older.plan_shortcut == "Alt+A");
+        fs::write(folder.path().join("settings.json"), r#"{"shortcut": "Alt+A"}"#).unwrap();
+        assert_eq!(load(folder.path()).0.plan_shortcut, "");
         fs::write(folder.path().join("settings.json"), "{").unwrap();
         assert!(load(folder.path()).1.is_some());
         assert!(folder.path().join("settings-unreadable.json").is_file());

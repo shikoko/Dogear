@@ -1,5 +1,5 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
-// note with the shortcut, and takes the note from New to Fixed.
+// note with the shortcut, takes the note from New to Fixed, and goes through a test plan.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
@@ -73,11 +73,9 @@ await until("tauri-driver starting", () => fetch(`${server}/status`).then((answe
 const app = await startSession(server, binary);
 const ask = (command) =>
   app.executeAsync("const [command, done] = arguments; window.__TAURI_INTERNALS__.invoke(command).then(done, (error) => done({ error }));", [command]);
-const folder = () => {
-  const project = join(notes, "Lantern");
-  const [first] = existsSync(project) ? readdirSync(project) : [];
-  return first && join(project, first);
-};
+const project = join(notes, "Lantern");
+const folders = () => (existsSync(project) ? readdirSync(project) : []).filter((name) => name !== "plans").map((name) => join(project, name));
+const folder = () => folders()[0];
 const note = () => JSON.parse(readFileSync(join(folder(), "note.json"), "utf8"));
 
 /** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
@@ -140,6 +138,36 @@ const steps = {
     await until("Closing it", () => note().status === "fixed");
     // The video stays for a week, in case it's checked again.
     if (!note().fixedAt || !existsSync(join(folder(), "clip.mp4"))) throw new Error("The video wasn't kept");
+  },
+  "notices a test plan by itself, and shows its step over the app": async () => {
+    mkdirSync(join(project, "plans"), { recursive: true });
+    writeFileSync(join(project, "plans", "doors.md"), "# Doors\n\n- Open the door\n- Walk through it\n");
+    await app.waitFor(".sidebar [title='Steps left']", { text: "2" });
+    press("%a", TITLE);
+    await app.goTo(".window-note .now");
+    await app.waitFor(".now", { text: "Open the door" });
+    await until("The small box having the keys", () => app.execute("return document.hasFocus();"));
+    press("{ENTER}");
+    await app.waitFor(".now", { text: "Walk through it" });
+    const [plan] = await ask("plans");
+    if (plan.answers[plan.sections[0].steps[0].key]?.verdict !== "done") throw new Error(JSON.stringify(plan, null, 2));
+  },
+  "ties what's wrong at a step to it": async () => {
+    press("w");
+    await app.waitFor(".window-note textarea");
+    press("It is locked{ENTER}");
+    const made = await until("Saving the note", () =>
+      folders()
+        .map((path) => join(path, "note.json"))
+        .filter((path) => existsSync(path))
+        .map((path) => JSON.parse(readFileSync(path, "utf8")))
+        .find((it) => it.text === "It is locked" && it.picture),
+    );
+    const [plan] = await ask("plans");
+    const { key } = plan.sections[0].steps[1];
+    if (made.plan !== plan.name || made.step !== key || plan.answers[key]?.verdict !== "wrong") {
+      throw new Error(JSON.stringify({ made, plan }, null, 2));
+    }
   },
 };
 

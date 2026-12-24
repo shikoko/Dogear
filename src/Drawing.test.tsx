@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   onNoteBox: vi.fn(),
 }));
 vi.mock("./api", () => api);
+vi.mock("./planApi", () => ({ plans: async () => [], backToStep: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => `asset:${path}` }));
 
 const NOTE: NoteView = {
@@ -30,6 +31,11 @@ const NOTE: NoteView = {
   strip: [],
   seconds: 0,
   problem: "",
+  step: "",
+  back: false,
+  otherVersion: "",
+  plan: null,
+  checks: null,
 };
 
 beforeEach(() => {

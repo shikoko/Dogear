@@ -44,6 +44,27 @@
   margin-bottom: 9px;
 }
 
-.settings .shortcuts .wrong {
+.settings .choice .wrong {
   color: var(--danger-text);
+}
+
+/* Beside the other choices, and with a name like theirs. */
+.plan-shortcut > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* In line with the words of the cards beside it, whose font sits a little high. */
+  height: 17px;
+  margin-bottom: 1px;
+}
+
+.plan-shortcut > div {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.plan-shortcut > div button.quiet {
+  flex: none;
+  padding-top: 1.5px;
 }

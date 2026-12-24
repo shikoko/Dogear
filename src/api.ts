@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Mark, Size } from "./lib/marks";
+import type { Plan } from "./planApi";
 
 export interface AppRule {
   exe: string;
@@ -13,6 +14,8 @@ export interface Settings {
   shortcut: string;
   /** Opens it for a video. Then the other one is for an image. Empty if there's only one shortcut. */
   videoShortcut: string;
+  /** Shows the step of the test plan you're on. Empty if you don't want one. */
+  planShortcut: string;
   seconds: number;
   paused: boolean;
   apps: AppRule[];
@@ -74,6 +77,16 @@ export interface NoteView {
   strip: string[];
   seconds: number;
   problem: string;
+  /** Which step of the test plan you say is wrong: "Step 9 of 13". Empty for any other note. */
+  step: string;
+  /** Escape goes back to the step. */
+  back: boolean;
+  /** The version of the app in front, if it's another one than the plan is for. */
+  otherVersion: string;
+  /** The test plan, while its step is showing. Then nothing is typed yet. */
+  plan: Plan | null;
+  /** The note that the step checks. */
+  checks: Listed | null;
 }
 
 export type Status = "new" | "claude" | "check" | "fixed";
@@ -89,6 +102,9 @@ export interface Again {
   fixIsPreview?: boolean;
   whyNoAfter?: string;
   text: string;
+  /** How it looked when you said that, and the seconds around it. */
+  picture?: string;
+  clip?: string;
 }
 
 /** A note, and where it is. `unreadable` says why, if its file can't be read. */
@@ -137,6 +153,9 @@ export interface Listed {
     branch?: string;
     /** What the app said about where you were: anything can be in it. */
     place?: Record<string, unknown>;
+    /** The test plan you were on, and the key of its step. */
+    plan?: string;
+    step?: string;
     problem: string;
   };
 }
@@ -165,6 +184,8 @@ export const setPaused = (paused: boolean) => invoke<void>("set_paused", { pause
 export const setShortcut = (shortcut: string) => invoke<void>("set_shortcut", { shortcut });
 /** Empty for only one shortcut. */
 export const setVideoShortcut = (shortcut: string) => invoke<void>("set_video_shortcut", { shortcut });
+/** Empty for none. */
+export const setPlanShortcut = (shortcut: string) => invoke<void>("set_plan_shortcut", { shortcut });
 
 export const checkForUpdate = () => invoke<void>("check_for_update");
 /** Only comes back if it didn't work: Dogear closes and opens again. */
@@ -185,5 +206,5 @@ export const discardNote = () => invoke<void>("discard_note");
 export const onChanged = (then: () => void) => listen("changed", then);
 /** One of Dogear's shortcuts was pressed in the notebook, which doesn't get those keys itself. */
 export const onShortcut = (then: (shortcut: string) => void) => listen<string>("shortcut", (event) => then(event.payload));
-/** The note box is about to show, or its note became a video or an image. */
+/** The note box is about to show, or shows something else now: a video, an image, or the step of a plan. */
 export const onNoteBox = (then: () => void) => listen("note-box", then);

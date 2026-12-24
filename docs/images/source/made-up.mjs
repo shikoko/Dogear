@@ -103,6 +103,7 @@ export const overview = {
   settings: {
     shortcut: "Alt+Q",
     videoShortcut: "",
+    planShortcut: "Alt+A",
     seconds: 10,
     paused: false,
     autoUpdate: true,
@@ -113,6 +114,7 @@ export const overview = {
   recordingProblem: "",
   settingsProblem: "",
   shortcutProblem: "",
+  running: [],
   secondsRange: [3, 30],
   update: { version: "0.1.0", supported: true, betas: true, stage: "idle", found: "", checked: at(12), problem: "" },
 };

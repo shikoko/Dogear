@@ -5,12 +5,15 @@ import "./styles/pixel-button.css";
 interface Props {
   /** What you said before, to change it. */
   said?: string;
+  asks?: string;
+  /** For a step of a test plan, whose results are copied together later. */
+  saves?: boolean;
   onSend: (text: string) => Promise<void>;
   onCancel: () => void;
 }
 
 /** Asks what's still wrong. */
-export function StillWrong({ said = "", onSend, onCancel }: Props) {
+export function StillWrong({ said = "", asks = "What's still wrong?", saves = false, onSend, onCancel }: Props) {
   const [text, setText] = useState(said);
   const [sending, setSending] = useState(false);
   const form = useRef<HTMLDivElement>(null);
@@ -40,15 +43,15 @@ export function StillWrong({ said = "", onSend, onCancel }: Props) {
     <div className="still-wrong" ref={form}>
       <textarea
         autoFocus
-        aria-label="What's still wrong?"
-        placeholder="What's still wrong?"
+        aria-label={asks}
+        placeholder={asks}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKey}
       />
       <div className="actions">
         <button type="button" className="pixel accent" disabled={sending || !text.trim()} onClick={() => void send()}>
-          <CopyDots /> <span className="caps">Copy for Claude again</span> <kbd aria-hidden="true">Enter</kbd>
+          {!saves && <CopyDots />} <span className="caps">{saves ? "Save" : "Copy for Claude again"}</span> <kbd aria-hidden="true">Enter</kbd>
         </button>
         <button type="button" className="quiet" onClick={onCancel}>
           Cancel <kbd aria-hidden="true">Esc</kbd>

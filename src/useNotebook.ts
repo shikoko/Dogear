@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import { type Plan, plans as readPlans } from "./planApi";
 
 /** Everything the notebook shows, read again whenever the app says something changed. */
 export function useNotebook() {
   const [now, setNow] = useState<api.Overview | null>(null);
   const [notes, setNotes] = useState<api.Listed[] | null>(null);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
   const [problem, setProblem] = useState("");
 
   const load = useCallback(async () => {
-    await Promise.all([api.overview().then(setNow), api.notes().then(setNotes)]);
+    // All at once, or a note would be fixed a moment before its step is done.
+    const [now, notes, plans] = await Promise.all([api.overview(), api.notes(), readPlans()]);
+    setNow(now);
+    setNotes(notes);
+    setPlans(plans);
   }, []);
   useEffect(() => {
     void load();
@@ -32,5 +38,5 @@ export function useNotebook() {
     [load],
   );
 
-  return { now, notes, problem, change };
+  return { now, notes, plans, problem, change };
 }

@@ -11,16 +11,18 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::capture::{AFTER, lock};
 use crate::error::{Error, Result};
 use crate::marks::Mark;
-use crate::pending::{JUST_ADDED, PAUSED, Pending, View, cut_short};
+use crate::pending::{JUST_ADDED, NOT_LISTED, PAUSED, Pending, View, cut_short};
+use crate::plans::Wrong;
 use crate::ring::ClipFrame;
 use crate::save::{self, Kept};
 use crate::state::{CHANGED, Dogear};
+use crate::step_box;
 use crate::target::{self, Target};
 use crate::told::{self, Told};
 use crate::windows;
 
 /// Tells the note box that it's about something new.
-const OPENED: &str = "note-box";
+pub const OPENED: &str = "note-box";
 /// Pressed again this soon, it's a video, even if the note box wasn't ready yet.
 const TWICE: TimeDelta = TimeDelta::milliseconds(1500);
 
@@ -31,6 +33,8 @@ pub enum Wanted {
     Either,
     Image,
     Video,
+    /// The step of the test plan you're on.
+    Plan,
 }
 
 /// A shortcut was pressed. This is the main thread, so only what can't wait happens here:
@@ -64,8 +68,16 @@ fn pressed_in(
     (now, pressed): (Instant, DateTime<Local>),
 ) -> Result<()> {
     let ours = front.as_ref().is_some_and(|front| front.pid == std::process::id());
-    let writing =
-        lock(&dogear.pending).as_ref().map(|pending| (pending.target.hwnd, pending.pressed, pending.drawn_on()));
+    let step_showing = lock(&dogear.pending).as_ref().is_some_and(|pending| pending.reading);
+    if step_showing && ours && wanted == Wanted::Plan {
+        discard(app);
+        return Ok(());
+    }
+    let writing = lock(&dogear.pending)
+        .as_ref()
+        // From somewhere else it's about what's there now, and a step has nothing typed in it to lose.
+        .filter(|_| !step_showing || ours)
+        .map(|pending| (pending.target.hwnd, pending.pressed, pending.drawn_on()));
     if let Some((hwnd, first, drawn_on)) = writing {
         // Pressed again in the note box, or before it was ready to type in.
         if ours || pressed - first < TWICE {
@@ -74,18 +86,26 @@ fn pressed_in(
         // A note that's half written is brought back, never replaced.
         return windows::show_note(app, target::place(hwnd), drawn_on);
     }
-    // On Dogear's own windows it does nothing. Nor on the desktop and the taskbar, which
-    // aren't an app.
-    match front.filter(|front| !ours && front.exe != "explorer.exe") {
+    if ours {
+        return Ok(());
+    }
+    // The desktop and the taskbar aren't an app, so there's no note about them. You can read a step there.
+    let target = front.filter(|front| wanted == Wanted::Plan || front.exe != "explorer.exe");
+    match target.or_else(|| (wanted == Wanted::Plan).then(Target::none)) {
         Some(target) => open(app, dogear, target, wanted, (now, pressed)),
         None => Ok(()),
     }
 }
 
-/// From an image to a video, or back.
+/// From an image to a video, or back. From a step, to a note about it.
 fn switch(app: &AppHandle, dogear: &Dogear, wanted: Wanted) {
     if let Some(pending) = lock(&dogear.pending).as_mut() {
-        pending.want(wanted);
+        if pending.reading && wanted != Wanted::Plan {
+            step_box::write(&dogear.store, pending, false);
+            pending.video = wanted == Wanted::Video && pending.project.is_some();
+        } else {
+            pending.want(wanted);
+        }
     }
     let _ = app.emit_to(windows::NOTE, OPENED, ());
 }
@@ -117,6 +137,10 @@ fn open(
     let hwnd = target.hwnd;
     let settings = dogear.settings();
     let project = settings.project(&target.exe).map(str::to_string);
+    let step = step_box::step_for(&dogear.store, project.as_deref(), wanted);
+    if wanted == Wanted::Plan && step.is_none() {
+        return Ok(());
+    }
     let mut pending = Pending {
         number: pressed.timestamp_millis(),
         target,
@@ -129,7 +153,12 @@ fn open(
         no_clip: String::new(),
         problem: String::new(),
         drawing: false,
+        step,
+        reading: wanted == Wanted::Plan,
     };
+    if pending.project.is_none() && pending.reading {
+        pending.problem = NOT_LISTED.into();
+    }
     if pending.project.is_some() {
         if settings.paused {
             pending.problem = PAUSED.into();
@@ -163,7 +192,7 @@ fn whole(app: AppHandle, hwnd: isize, pressed: Instant, before: Duration) -> Joi
 #[tauri::command(async)]
 pub fn note_box(dogear: State<'_, Dogear>) -> Option<View> {
     let settings = dogear.settings();
-    lock(&dogear.pending).as_ref().map(|pending| pending.view(&settings))
+    lock(&dogear.pending).as_ref().map(|pending| step_box::view(&dogear.store, pending, &settings))
 }
 
 /// You said yes to recording this app: adds it to the list, and only then takes a picture.
@@ -196,13 +225,17 @@ pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String, marks:
     }
     let mut writing = lock(&dogear.pending);
     let Some(pending) = writing.as_ref() else { return Err(Error::said("That note was already closed.")) };
-    let Some(project) = &pending.project else { return Err(Error::said("Add the app first.")) };
+    let Some(project) = pending.goes_to() else { return Err(Error::said("Add the app first.")) };
     // If this fails, the note box stays open with what you typed.
     let mut note = pending.note(text);
     if pending.kept.still.is_some() {
         note.marks = marks.into_iter().map(Mark::tidy).collect();
     }
-    let made = dogear.store.create(project, &note, pending.pressed)?;
+    let made = match &pending.step {
+        Some(step) if step.wrong => dogear.store.wrong_at(project, &step.plan, &step.key, &note, pending.pressed)?,
+        _ => Wrong::New(Box::new(dogear.store.create(project, &note, pending.pressed)?)),
+    };
+    let project = project.to_string();
     let saved = writing.take();
     drop(writing);
     let Some(saved) = saved else { return Ok(()) };
@@ -212,7 +245,10 @@ pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String, marks:
         let dogear = app.state::<Dogear>();
         let _one = lock(&dogear.saving);
         // The words are safe. If the rest can't even be written down, the note was deleted.
-        let _ = save::finish(&dogear.store, &made, &saved.finished());
+        let _ = match made {
+            Wrong::New(made) => save::finish(&dogear.store, &made, &saved.finished()),
+            Wrong::SentBack(id) => save::again(&dogear.store, &project, &id, &saved.finished(), &note.marks),
+        };
         let _ = app.emit(CHANGED, ());
     });
     Ok(())

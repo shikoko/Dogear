@@ -26,6 +26,10 @@ All in `src-tauri/src`, with tests:
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
 | `preview.rs` | The pictures shown in the note box and the settings |
+| `plan.rs`, `plan_check.rs` | Reads a test plan written in Markdown, and tells an agent what's wrong with one |
+| `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
+| `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
+| `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
 editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
@@ -86,6 +90,29 @@ drawing on it. `note.json` has the marks as parts of the picture's width and hei
 The notebook shows the marked picture, and **Hide drawing** shows the clean one. Bogdan chose a smooth yellow line on
 2026-12-24, over one of little squares. There are only two shapes and no colours or text: the sentence is for the rest. The
 video isn't marked.
+
+**Test plans.** The agent that builds something also says what to test. Bogdan asked on 2026-12-24 for Dogear to keep hold
+of that, and chose a page in the notebook and a small box over the app. `docs/test-plans.md` tells an agent how to write a
+plan as a file, and Dogear shows it by itself. A plan can also be pasted, in whatever way it's written: `plan.rs` finds the
+steps, the commands, the points to stop at and the questions.
+
+- The plan is the agent's file and the answers are Dogear's, `<name>.json` beside it, so neither writes over the other. A
+  step is known by its words, without its commands. Change the words and it's a new step.
+- There's one plan for each branch, because an agent would otherwise write a new one for every build. Pasting a plan for a
+  branch that has one updates it. The notebook shows the project's newest plan, and the others under it. Dogear never
+  deletes one by itself.
+- After a new build only some steps open again: the ones with a new `[again: …]`, and a wrong one whose note Claude has set
+  to `check`. They show what you said the last time, and in which version.
+- `Alt+A` shows the step you're on over the app, and closes it. The shortcut is only on while there's a plan with something
+  left to do, so its keys are yours the rest of the time. It shows a step over any app, but it only takes a picture of an
+  app on the list.
+- In the small box, **Enter** is Done, **W** is Wrong, and **1** to **9** copy a command and put the app back in front. What's
+  wrong is an ordinary note, with `plan` and `step` in its `note.json`. An ordinary note made while testing says which step
+  you were on too.
+- A step that checks a note answers that note: Done closes it and Wrong sends it back, with a new picture beside the first.
+- At a stop, Enter copies the results. Only **G** goes on, so holding Enter down can't run past it.
+- `Version:` in the plan is the version to test. The small box says so if the app in front tells Dogear another one, and
+  the page does if an older one is running.
 
 Choices made on the way:
 
@@ -180,6 +207,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Where the note box goes with two screens, and with screens scaled differently.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
 - Dragging the window by Dogear's name.
+- Test plans in the real app, beyond what GitHub's Windows machine does: Alt+A over a full-screen game, the game back in
+  front after a command is copied, and a plan that an agent writes while Dogear is open.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 
 ## Checking from Linux
@@ -199,5 +228,7 @@ The app itself doesn't start there: it needs WebView2.
 - Speaking a note instead of typing it, turned into text on this computer.
 - **Take me there**, from a note to the place in the game. The game tells Dogear the position.
   The game already has the commands `go`, `weather`, `night` and `townday`.
+- A line that stays on the screen with the step you're on, while you play.
+- The game running a step's commands by itself.
 - Add-ons for Tributary and MATHOM: the version, which screen is open, recent errors.
 - macOS and Linux.

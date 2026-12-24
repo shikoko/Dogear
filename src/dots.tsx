@@ -48,6 +48,26 @@ export const StatusDots = ({ status }: { status: Status }) => (
   <Dots rows={STATUS[status]} size={18 / 7} className={`status-${status}`} />
 );
 
+/** Where a step of a test plan stands: not yet, done, wrong, a point to stop at, or a question. */
+const STEP = {
+  open: [".......", ".......", ".......", ".......", ".......", ".......", "......."],
+  done: STATUS.fixed,
+  wrong: ["#.....#", "##...##", ".##.##.", "..###..", ".##.##.", "##...##", "#.....#"],
+  skipped: [".......", ".......", ".......", ".#####.", ".......", ".......", "......."],
+  stop: ["..###..", ".#####.", "##...##", "##...##", "##...##", ".#####.", "..###.."],
+  ask: [".#####.", "##...##", ".....##", "...###.", "...#...", ".......", "...#..."],
+  again: ["..####.", ".#....#", "#......", "#...###", "#....##", ".#..#.#", "..##..."],
+};
+
+export const StepDots = ({ kind }: { kind: keyof typeof STEP }) => <Dots rows={STEP[kind]} size={18 / 7} />;
+
+export const PlanDots = ({ small = false }: { small?: boolean }) => (
+  <Dots
+    rows={["#.#####", ".......", "#.#####", ".......", "#.###..", ".......", "#.#####"]}
+    size={small ? 13 / 7 : 18 / 7}
+  />
+);
+
 /** The tick without its unlit lights, which would be a dark square on a coloured button. */
 export const TickDots = () => <Dots rows={STATUS.fixed.map((row) => row.replaceAll(".", " "))} size={18 / 7} />;
 
@@ -55,8 +75,11 @@ export const CrossDots = () => (
   <Dots rows={["#     #", "##   ##", " ## ## ", "  ###  ", " ## ## ", "##   ##", "#     #"]} size={18 / 7} />
 );
 
-export const CopyDots = () => (
-  <Dots rows={["#####  ", "#      ", "# #####", "# #   #", "# #   #", "  #   #", "  #####"]} size={18 / 7} />
+export const CopyDots = ({ small = false }: { small?: boolean }) => (
+  <Dots
+    rows={["#####  ", "#      ", "# #####", "# #   #", "# #   #", "  #   #", "  #####"]}
+    size={small ? 13 / 7 : 18 / 7}
+  />
 );
 
 export const ImageDots = () => (

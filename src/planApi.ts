@@ -1,0 +1,78 @@
+// What the windows ask the app about test plans. The shapes match plan.rs, plans.rs and plan_page.rs.
+import { invoke } from "@tauri-apps/api/core";
+
+export interface Step {
+  key: string;
+  kind: "step" | "stop" | "ask";
+  /** Commands in the middle of a sentence are between backticks. */
+  text: string;
+  /** What there is to copy, in order. */
+  commands: string[];
+  /** The id of the note it checks. */
+  note: string;
+  /** Why it has to be tested again. */
+  again: string;
+}
+
+export interface Section {
+  name: string;
+  /** Sentences that aren't steps. */
+  about: string;
+  steps: Step[];
+}
+
+export interface Answer {
+  verdict: "done" | "wrong" | "skipped";
+  text?: string;
+  /** It was in results you copied. */
+  told?: boolean;
+  /** The version the plan was for then. */
+  version?: string;
+}
+
+export interface Plan {
+  project: string;
+  name: string;
+  file: string;
+  /** When it was written. */
+  at: string;
+  title: string;
+  branch: string;
+  version: string;
+  sections: Section[];
+  /** The key of the step you're on. Empty after the last one. */
+  on: string;
+  /** By the steps' keys. */
+  answers: Record<string, Answer>;
+  /** What you said last time about steps that have to be tested again. */
+  before: Record<string, Answer>;
+  unreadable: string;
+}
+
+export interface Results {
+  text: string;
+  /** The new notes in it, which are Claude's once it has this. */
+  notes: string[];
+}
+
+type Which = Pick<Plan, "project" | "name">;
+const which = ({ project, name }: Which) => ({ project, name });
+
+/** Every plan, the one that changed last first. */
+export const plans = () => invoke<Plan[]>("plans");
+export const addPlan = (project: string, text: string) => invoke<Plan>("add_plan", { project, text });
+/** Null takes the answer back. `goOn` goes to the next step. */
+export const answerStep = (plan: Which, key: string, answer: Answer | null, goOn: boolean) =>
+  invoke<void>("answer_step", { ...which(plan), key, answer, goOn });
+/** What's wrong at a step, typed in the notebook: a new note, or more about the note it checks. */
+export const wrongAtStep = (plan: Which, key: string, text: string) => invoke<void>("wrong_at_step", { ...which(plan), key, text });
+export const goToStep = (plan: Which, key: string) => invoke<void>("go_to_step", { ...which(plan), key });
+export const planResults = (plan: Which) => invoke<Results>("plan_results", which(plan));
+export const toldResults = (plan: Which, notes: string[]) => invoke<void>("told_results", { ...which(plan), notes });
+export const deletePlan = (plan: Which) => invoke<void>("delete_plan", which(plan));
+/** The file that tells an agent how to write a plan for this project. */
+export const planGuide = (project: string) => invoke<string>("plan_guide", { project });
+
+/** From the step in the small box to a note about what's wrong there, and back. */
+export const writeOnStep = () => invoke<void>("write_on_step");
+export const backToStep = () => invoke<void>("back_to_step");

@@ -3,7 +3,7 @@
 use tauri::Manager;
 
 use crate::state::Dogear;
-use crate::{commands, follow, note_box, notes, settings, shortcut, told, tray, updates, windows};
+use crate::{commands, follow, note_box, notes, plan_page, settings, shortcut, step_box, told, tray, updates, windows};
 
 pub fn run() {
     let app = tauri::Builder::default()
@@ -24,6 +24,7 @@ pub fn run() {
             commands::set_paused,
             commands::set_shortcut,
             commands::set_video_shortcut,
+            commands::set_plan_shortcut,
             notes::notes,
             notes::given_to_claude,
             notes::close_note,
@@ -37,6 +38,17 @@ pub fn run() {
             note_box::draw_on_note,
             note_box::save_note,
             note_box::discard_note,
+            step_box::write_on_step,
+            step_box::back_to_step,
+            plan_page::plans,
+            plan_page::add_plan,
+            plan_page::answer_step,
+            plan_page::wrong_at_step,
+            plan_page::go_to_step,
+            plan_page::plan_results,
+            plan_page::told_results,
+            plan_page::delete_plan,
+            plan_page::plan_guide,
             updates::check_for_update,
             updates::restart_to_update,
             updates::set_auto_update,
@@ -44,7 +56,7 @@ pub fn run() {
         ])
         .setup(|app| {
             tray::add(app.handle())?;
-            shortcut::start(app.handle());
+            shortcut::settle(app.handle());
             show_pictures(app)?;
             // Apps only say where you are if this is there. Dogear works without it.
             if let Some(live) = told::live_folder() {

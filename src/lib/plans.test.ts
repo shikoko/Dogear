@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { plan, step } from "../testPlan";
+import { copyResults, current, inParts, left, nameOf, placeOf, tally } from "./plans";
+
+const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
+vi.mock("../planApi", () => api);
+const copyText = vi.hoisted(() => vi.fn());
+vi.mock("./clipboard", () => ({ copyText }));
+
+const done = { verdict: "done" } as const;
+
+describe("a plan", () => {
+  it("counts what's done, wrong and left", () => {
+    const some = plan({ answers: { "Build it": done, "Tell Claude": done, "The bench": { verdict: "wrong" } } });
+    expect(tally(some)).toEqual({ done: 2, wrong: 1, skipped: 0, open: 2 });
+    expect(left(some)).toBe(2);
+    // An answer to a step that's no longer in the plan doesn't count.
+    expect(left(plan({ answers: { "An old step": done } }))).toBe(5);
+  });
+
+  it("numbers its steps, and its questions apart", () => {
+    const it = plan();
+    expect(placeOf(it, step("Walk in the rain"))).toBe("Step 3 of 5");
+    expect(placeOf(it, step("Is it too dark?", { kind: "ask" }))).toBe("Question 1 of 1");
+  });
+
+  it("is called after its branch, its title or its file", () => {
+    expect(nameOf(plan())).toBe("feature/rain");
+    expect(nameOf(plan({ branch: "" }))).toBe("Rainy evenings");
+    expect(nameOf(plan({ branch: "", title: "" }))).toBe("rainy-evenings");
+  });
+
+  it("is the one to test if it's its project's newest", () => {
+    const older = plan({ name: "older" });
+    const garden = plan({ project: "Garden" });
+    expect(current([plan(), garden, older])).toEqual([garden, plan()]);
+  });
+
+  it("has commands in the middle of its words", () => {
+    expect(inParts("Type `weather rain` twice")).toEqual([
+      { words: "Type ", code: false },
+      { words: "weather rain", code: true },
+      { words: " twice", code: false },
+    ]);
+    expect(inParts("It's 5` long")).toEqual([{ words: "It's 5` long", code: false }]);
+  });
+});
+
+describe("copying the results", () => {
+  beforeEach(() => {
+    api.planResults.mockReset().mockResolvedValue({ text: "How it went", notes: ["7"] });
+    api.toldResults.mockReset().mockResolvedValue(undefined);
+    copyText.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("writes down that Claude has them", async () => {
+    await copyResults(plan());
+    expect(copyText).toHaveBeenCalledWith("How it went");
+    expect(api.toldResults).toHaveBeenCalledWith(plan(), ["7"]);
+  });
+
+  it("doesn't write it down if they couldn't be copied", async () => {
+    copyText.mockRejectedValue("No clipboard");
+    await expect(copyResults(plan())).rejects.toBe("No clipboard");
+    expect(api.toldResults).not.toHaveBeenCalled();
+  });
+});

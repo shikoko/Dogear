@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   onNoteBox: vi.fn(),
 }));
 vi.mock("./api", () => api);
+vi.mock("./planApi", () => ({ plans: async () => [], backToStep: vi.fn() }));
 
 const NOTE: NoteView = {
   number: 1,
@@ -28,6 +29,11 @@ const NOTE: NoteView = {
   strip: ["data:image/jpeg;base64,"],
   seconds: 10,
   problem: "",
+  step: "",
+  back: false,
+  otherVersion: "",
+  plan: null,
+  checks: null,
 };
 
 /** Opens the box again, as pressing the shortcut does. */

@@ -11,16 +11,35 @@ use crate::capture;
 use crate::clip;
 use crate::note::Note;
 use crate::note_box::Wanted;
+use crate::plans::ListedPlan;
 use crate::preview;
 use crate::ring::ClipFrame;
 use crate::save::{Kept, LOG};
 use crate::settings::Settings;
+use crate::store::Listed;
 use crate::target::Target;
 use crate::told::Told;
 
 pub const PAUSED: &str = "Recording was paused, so there's no image or video.";
 pub const TOO_SOON: &str = "The app had only just come to the front, so there's no video.";
 pub const JUST_ADDED: &str = "The app was only just added, so there's no video.";
+
+pub const NOT_LISTED: &str = "This app isn't on Dogear's list, so there's no image or video.";
+
+/// The step of a test plan that a note is about.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OnStep {
+    pub project: String,
+    pub plan: String,
+    /// Empty after the last step.
+    pub key: String,
+    /// "Step 9 of 13"
+    pub place: String,
+    /// What you're typing is what's wrong at the step.
+    pub wrong: bool,
+    /// The step was showing before, so Escape goes back to it.
+    pub shown: bool,
+}
 
 /// A note that's being written.
 pub struct Pending {
@@ -41,6 +60,10 @@ pub struct Pending {
     pub problem: String,
     /// The note box is large, to draw on the picture.
     pub drawing: bool,
+    /// The step you're on, if you're testing a plan.
+    pub step: Option<OnStep>,
+    /// The step is what's showing. You aren't typing a note, or not yet.
+    pub reading: bool,
 }
 
 /// What the note box shows.
@@ -65,6 +88,16 @@ pub struct View {
     /// How long the clip is, in seconds.
     seconds: f64,
     problem: String,
+    /// Which step you say is wrong: "Step 9 of 13". Empty for any other note.
+    step: String,
+    /// Escape goes back to the step.
+    back: bool,
+    /// The version of the app in front, if it's another one than the plan is for.
+    pub other_version: String,
+    /// The plan, while its step is what's showing.
+    pub plan: Option<ListedPlan>,
+    /// The note that the step checks.
+    pub checks: Option<Listed>,
 }
 
 impl Pending {
@@ -74,27 +107,50 @@ impl Pending {
             // Until the app is added there's nothing to choose from.
             Wanted::Either => self.video != self.project.is_some(),
             Wanted::Image => false,
-            Wanted::Video => true,
+            // At a step nobody asks to add the app.
+            Wanted::Video => self.project.is_some() || self.step.is_none(),
+            Wanted::Plan => self.video,
         };
+    }
+
+    /// From the step to a note about it, on the step you're on now.
+    pub fn write(&mut self, key: String, place: String, wrong: bool) {
+        self.reading = false;
+        self.video = false;
+        if let Some(step) = self.step.as_mut() {
+            (step.key, step.place, step.wrong, step.shown) = (key, place, wrong, true);
+        }
+    }
+
+    /// The project the note goes to: the plan's, at a step.
+    pub fn goes_to(&self) -> Option<&str> {
+        self.step.as_ref().map(|step| step.project.as_str()).or(self.project.as_deref())
     }
 
     pub fn view(&self, settings: &Settings) -> View {
         let two = settings.two_shortcuts();
         let shortcut = if two && !self.video { &settings.video_shortcut } else { &settings.shortcut };
-        let strip = clip::strip(&self.kept.frames, self.kept.length);
+        // They take a moment, and a step doesn't show them.
+        let still = self.kept.still.as_ref().filter(|_| !self.reading);
+        let strip = if self.reading { Vec::new() } else { clip::strip(&self.kept.frames, self.kept.length) };
         View {
             number: self.number,
             exe: self.target.exe.clone(),
             window: self.target.title.clone(),
-            project: self.project.clone(),
+            project: self.goes_to().map(str::to_string),
             video: self.video,
             shortcut: shortcut.clone(),
             again: !two,
-            picture: self.kept.still.as_ref().and_then(preview::small).unwrap_or_default(),
+            picture: still.and_then(preview::small).unwrap_or_default(),
             picture_size: self.picture_size(),
             strip: strip.iter().filter_map(|jpeg| preview::tiny(jpeg)).collect(),
             seconds: self.kept.length.as_secs_f64(),
             problem: self.problem(),
+            step: self.step.as_ref().filter(|step| step.wrong).map(|step| step.place.clone()).unwrap_or_default(),
+            back: self.step.as_ref().is_some_and(|step| step.shown),
+            other_version: String::new(),
+            plan: None,
+            checks: None,
         }
     }
 
@@ -118,6 +174,8 @@ impl Pending {
             branch: self.told.branch.clone(),
             log: if self.told.log.is_empty() { String::new() } else { LOG.into() },
             place: self.told.place.clone(),
+            plan: self.step.as_ref().map(|step| step.plan.clone()).unwrap_or_default(),
+            step: self.step.as_ref().map(|step| step.key.clone()).unwrap_or_default(),
             ..Note::default()
         }
     }
@@ -185,6 +243,8 @@ mod tests {
             no_clip: no_clip.into(),
             problem: "The picture failed.".into(),
             drawing: false,
+            step: None,
+            reading: false,
         }
     }
 
@@ -207,6 +267,19 @@ mod tests {
         let mut unknown = Pending { project: None, ..pending(false, "") };
         unknown.want(Wanted::Either);
         assert!(!unknown.video);
+    }
+
+    #[test]
+    fn a_note_at_a_step_goes_to_the_plans_project() {
+        let on = OnStep { project: "Town".into(), plan: "rain".into(), ..OnStep::default() };
+        let mut pending = Pending { project: None, step: Some(on), reading: true, ..pending(false, "") };
+        pending.write("look".into(), "Step 2 of 5".into(), true);
+        pending.want(Wanted::Video);
+        let view = pending.view(&Settings::default());
+        assert!(!pending.video && !pending.reading && view.back);
+        assert_eq!((view.project.as_deref(), view.step.as_str()), (Some("Town"), "Step 2 of 5"));
+        let note = pending.note("Dry");
+        assert_eq!((note.plan.as_str(), note.step.as_str()), ("rain", "look"));
     }
 
     #[test]

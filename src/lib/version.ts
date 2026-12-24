@@ -26,10 +26,13 @@ export function isOlder(version: string, than: string): boolean | undefined {
 }
 
 /** Whether you're running the version with the fix. Undefined if that isn't known, or can't be told. */
-export function running(listed: Listed, apps: Running[]): { versions: string; older: boolean | undefined } {
-  const fix = listed.note.fixVersion?.trim();
-  const yours = apps.filter((it) => it.project === listed.project).map((it) => it.version);
-  const older = fix ? yours.map((version) => isOlder(version, fix)) : [];
+export const running = ({ project, note }: Listed, apps: Running[]) => runningFor(project, note.fixVersion, apps);
+
+/** Whether you're running this version of a project's app, or a newer one. */
+export function runningFor(project: string, wanted: string | undefined, apps: Running[]): { versions: string; older: boolean | undefined } {
+  const needed = wanted?.trim();
+  const yours = apps.filter((it) => it.project === project).map((it) => it.version);
+  const older = needed ? yours.map((version) => isOlder(version, needed)) : [];
   // One that has it is enough, if several are running.
   const one = older.includes(false) ? false : older.length > 0 && older.every(Boolean) ? true : undefined;
   return { versions: yours.join(" and "), older: one };

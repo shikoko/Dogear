@@ -1,10 +1,12 @@
 // A made-up notebook, with the kind of words that take the most room.
 import type { Listed, NoteView, Overview, Status } from "../src/api";
+import type { Plan, Step } from "../src/planApi";
 
 export const OVERVIEW: Overview = {
   settings: {
     shortcut: "Ctrl+Shift+F12",
     videoShortcut: "Ctrl+Alt+Shift+PageDown",
+    planShortcut: "Ctrl+Alt+Shift+Insert",
     seconds: 10,
     paused: false,
     autoUpdate: true,
@@ -20,7 +22,10 @@ export const OVERVIEW: Overview = {
   shortcutProblem: "",
   secondsRange: [3, 30],
   update: { version: "0.2.0-beta.12", supported: true, betas: true, stage: "idle", found: "", checked: null, problem: "" },
-  running: [{ project: "The Garden of Forgotten Things", version: "2026.12.24.1735" }],
+  running: [
+    { project: "The Garden of Forgotten Things", version: "2026.12.24.1735" },
+    { project: "Lantern", version: "0.4.11" },
+  ],
 };
 
 export function note(id: string, status: Status, text: string, project = "Lantern", rest: Partial<Listed["note"]> = {}): Listed {
@@ -77,4 +82,54 @@ export const NOTE_BOX: NoteView = {
   strip: [],
   seconds: 10,
   problem: "",
+  step: "",
+  back: false,
+  otherVersion: "",
+  plan: null,
+  checks: null,
+};
+
+const step = (text: string, rest: Partial<Step> = {}): Step => ({
+  key: text.toLowerCase(),
+  kind: "step",
+  text,
+  commands: [],
+  note: "",
+  again: "",
+  ...rest,
+});
+
+export const PLAN: Plan = {
+  project: "Lantern",
+  name: "feature-rainy-evenings-by-the-well-and-the-bakery",
+  file: "C:\\Users\\you\\Dogear\\Lantern\\plans\\feature-rainy-evenings-by-the-well-and-the-bakery.md",
+  at: "2026-12-24T10:00:00+00:00",
+  title: "Rainy evenings",
+  branch: "feature/rainy-evenings-by-the-well-and-the-bakery",
+  version: "0.4.12",
+  sections: [
+    {
+      name: "Build",
+      about: "",
+      steps: [
+        step("Pull and build. If it fails, stop and copy the error", { commands: ["npm run game"], again: "Brighter lamps" }),
+        step("Tell me it's done, so I can read the copy's report", { kind: "stop" }),
+      ],
+    },
+    {
+      name: "A long walk from the bakery to the well",
+      about: "Take the lantern with you.",
+      steps: [
+        step("The lamps come on one by one, all of them stay on while it rains, and the baker says something about the weather when you walk past the bakery with the lantern", {
+          commands: ["weather rain", "teleport -134234.5 -185501.25 11661 pitch -12 yaw 94", "weather clear"],
+        }),
+        step("Too dark by the well, before", { note: "1" }),
+      ],
+    },
+    { name: "Questions", about: "", steps: [step("Is the rain too heavy to see through?", { kind: "ask" })] },
+  ],
+  on: "pull and build. if it fails, stop and copy the error",
+  answers: {},
+  before: { "pull and build. if it fails, stop and copy the error": { verdict: "wrong", text: "It stops at the shops", version: "0.4.11" } },
+  unreadable: "",
 };

@@ -22,6 +22,11 @@ export function Tries({ listed }: { listed: Listed }) {
       )}
       <h2>What you said was still wrong</h2>
       <p>{again.text}</p>
+      {again.clip ? (
+        <video src={address(listed, again.clip)} aria-label="The app then" controls preload="metadata" />
+      ) : (
+        again.picture && <img src={address(listed, again.picture)} alt="The app then" loading="lazy" />
+      )}
     </section>
   ));
 }
