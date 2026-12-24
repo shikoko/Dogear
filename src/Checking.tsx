@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import * as api from "./api";
+import { BeforeAfter } from "./BeforeAfter";
 import { BranchBar } from "./BranchBar";
-import { CheckPictures } from "./CheckPictures";
 import { CheckQueue } from "./CheckQueue";
 import { BinIcon, CheckIcon, FolderIcon } from "./icons";
 import { byBranch, nextAfter } from "./lib/checking";
@@ -65,7 +65,7 @@ export function Checking({ notes, change }: Props) {
       {open && branch && (
         <>
           <BranchBar key={`${branch.project}/${branch.name}`} branch={branch} at={branch.notes.indexOf(open) + 1} />
-          <CheckPictures key={keyOf(open)} listed={open} />
+          <BeforeAfter key={keyOf(open)} listed={open} />
           <div className="body">
             <h1 className={open.note.text.length > 90 ? "long" : undefined}>{open.note.text}</h1>
             {open.note.problem && <p className="missing">{open.note.problem}</p>}

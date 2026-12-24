@@ -103,13 +103,13 @@ describe("the notebook", () => {
       "asset:C:\\Dogear\\Lantern\\9\\picture.png",
       "asset:C:\\Dogear\\Lantern\\9\\fix.png",
     ]);
-    await user.click(button(/After/));
+    await user.click(claudes() as HTMLElement);
     expect([yours(), claudes()?.getAttribute("src")]).toEqual([null, "asset:C:\\Dogear\\Lantern\\9\\fix.png"]);
     await user.click(button("Before and after"));
     fireEvent.error(claudes() as HTMLElement);
     expect(claudes()).toBeNull();
     expect(yours()).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("fix.png can't be shown");
+    expect(screen.getByRole("alert").textContent).toContain("fix.png in the note's folder can't be shown");
   });
 
   it("leaves a note where it is if it couldn't be copied", async () => {

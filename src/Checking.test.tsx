@@ -119,11 +119,45 @@ describe("checking notes", () => {
   it("says when there's no After picture, or it can't be shown", async () => {
     const user = await check(...three());
     fireEvent.error(screen.getByAltText("Claude's picture of it fixed"));
-    expect(screen.getByRole("alert").textContent).toContain("fix.png can't be shown");
+    expect(screen.getByRole("alert").textContent).toContain("fix.png in the note's folder can't be shown");
     await user.click(button("Rain"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("No After picture")).toBeTruthy();
     expect(screen.getAllByText("No branch given")).toHaveLength(2);
+  });
+
+  it("plays both videos together, once both can", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const user = await check(note("1", "Walk", { clip: "clip.mp4", clipSeconds: 10, fixVideo: "fix.mp4", fixPicture: "" }));
+    await user.click(button("Play both videos"));
+    const [yours, claudes] = [screen.getByLabelText("Your video"), screen.getByLabelText("Claude's video of it fixed")];
+    const ready = (video: HTMLElement) => {
+      Object.defineProperty(video, "readyState", { value: 4 });
+      fireEvent.canPlay(video);
+    };
+    ready(yours);
+    expect(play).not.toHaveBeenCalled();
+    ready(claudes);
+    expect(play.mock.contexts).toEqual([yours, claudes]);
+    // The other one plays on if a video can't be played.
+    fireEvent.error(claudes);
+    expect(screen.getByRole("alert").textContent).toContain("fix.mp4");
+    expect(screen.getByLabelText("Your video")).toBe(yours);
+    play.mockRestore();
+  });
+
+  it("says why there's no After video", async () => {
+    const video = { clip: "clip.mp4", clipSeconds: 10, fixPicture: "" };
+    const user = await check(
+      note("1", "Old", video),
+      note("2", "Silent", { ...video, askedForVideo: true }),
+      note("3", "Night", { ...video, askedForVideo: true, whyNoAfter: "It only happens at night." }),
+    );
+    expect(screen.getByText("No After video", { exact: false }).textContent).toContain("before Dogear asked for a video");
+    await user.click(button("Silent"));
+    expect(screen.getByText("Claude didn't say why.")).toBeTruthy();
+    await user.click(button("Night"));
+    expect(screen.getByText("It only happens at night.")).toBeTruthy();
   });
 
   it("shows one picture larger, and both again", async () => {

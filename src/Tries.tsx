@@ -10,8 +10,12 @@ export function Tries({ listed }: { listed: Listed }) {
         <>
           <h2>A fix that didn&apos;t do it</h2>
           <p>{again.fix}</p>
-          {again.fixPicture && (
-            <img src={convertFileSrc(inFolder(listed, again.fixPicture))} alt="That fix" loading="lazy" />
+          {again.fixVideo ? (
+            <video src={convertFileSrc(inFolder(listed, again.fixVideo))} aria-label="That fix" controls preload="metadata" />
+          ) : (
+            again.fixPicture && (
+              <img src={convertFileSrc(inFolder(listed, again.fixPicture))} alt="That fix" loading="lazy" />
+            )
           )}
         </>
       )}

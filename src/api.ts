@@ -48,6 +48,16 @@ export interface NoteView {
 
 export type Status = "new" | "claude" | "check" | "fixed";
 
+/** A fix that didn't do it, and what you said about it. */
+export interface Again {
+  fix: string;
+  fixBranch?: string;
+  fixSteps?: string[];
+  fixPicture?: string;
+  fixVideo?: string;
+  text: string;
+}
+
 /** A note, and where it is. `unreadable` says why, if its file can't be read. */
 export interface Listed {
   project: string;
@@ -64,7 +74,13 @@ export interface Listed {
     fixSteps?: string[];
     /** Claude's picture of it fixed. */
     fixPicture?: string;
-    stillWrong?: { fix: string; fixBranch?: string; fixSteps?: string[]; fixPicture?: string; text: string }[];
+    /** Claude's video of it fixed. */
+    fixVideo?: string;
+    /** Why there's no video of the fix, or no picture. */
+    whyNoAfter?: string;
+    /** Claude was asked for a video. Dogear didn't always ask. */
+    askedForVideo?: boolean;
+    stillWrong?: Again[];
     app: string;
     window: string;
     at: string;

@@ -48,3 +48,10 @@ export function nextAfter(waiting: Listed[], done: Listed): Listed | undefined {
   const at = waiting.findIndex((it) => keyOf(it) === keyOf(done));
   return waiting[at + 1] ?? (at > 0 ? waiting[0] : undefined);
 }
+
+/** Why Claude's side is empty. */
+export function whyNoAfter({ whyNoAfter: reason, clipSeconds, askedForVideo }: Listed["note"]): string {
+  if (reason) return reason;
+  if (clipSeconds > 0 && !askedForVideo) return "Claude got this note before Dogear asked for a video of the fix.";
+  return "Claude didn't say why.";
+}

@@ -47,43 +47,6 @@
   background: var(--bg-raised);
 }
 
-.compare {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  background: var(--bg-panel);
-}
-
-.compare button {
-  display: flex;
-  flex-direction: column;
-  height: auto;
-  padding: 0;
-  background: #000;
-  border-radius: 0;
-}
-
-.compare h2 {
-  width: 100%;
-  margin: 0;
-  padding: 9px 14px 8px;
-  text-align: left;
-  background: var(--bg-panel);
-}
-
-.compare button:last-child h2 {
-  color: var(--accent);
-}
-
-.compare img {
-  flex: 1;
-  min-height: 0;
-}
-
-.compare button:hover img {
-  filter: brightness(1.1);
-}
-
 .shot p {
   margin: 0;
   padding: 10px 22px;
@@ -179,7 +142,8 @@
   color: #e5e9f2;
 }
 
-.body section img {
+.body section img,
+.body section video {
   display: block;
   max-width: min(320px, 100%);
   margin-top: 8px;

@@ -1,0 +1,126 @@
+/* What you saw and Claude's fix, side by side. */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+}
+
+.pair.alone {
+  grid-template-columns: 1fr;
+}
+
+.side {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  /* Room for the words and the buttons, in a wide and low window too. */
+  max-height: 56vh;
+  background: #000;
+}
+
+.pair.alone .side {
+  max-height: 72vh;
+}
+
+.side .picture,
+.side .picture:hover:enabled {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #000;
+}
+
+.side img,
+.side video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.side em {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  height: 23px;
+  padding: 0 8px;
+  font: 500 12.33px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: #0a0c11e6;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.side.after em {
+  color: var(--accent);
+}
+
+.side .both {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding-top: 1.5px;
+  background: #0a0c11e6;
+}
+
+.side .play {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1.5px 14px 0 10px;
+  background: #0a0c11e6;
+}
+
+.side .play .icon {
+  margin-top: -1.5px;
+}
+
+.side .none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  margin: 0;
+  padding: 0 24px;
+  font-size: 16px;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--bg-sunk);
+}
+
+.side .none small {
+  display: block;
+  max-width: 44ch;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.side .none .dots {
+  width: 26px;
+  height: 26px;
+  color: var(--text-faint);
+}
+
+.cant,
+.why {
+  margin: 0;
+  padding: 10px 22px 0;
+  color: var(--danger-text);
+  background: var(--bg-panel);
+}
+
+.why {
+  color: var(--text-muted);
+}

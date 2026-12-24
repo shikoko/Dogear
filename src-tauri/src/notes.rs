@@ -46,7 +46,7 @@ pub fn notes(dogear: State<'_, Dogear>) -> Vec<Listed> {
 /// The note was copied for Claude.
 #[tauri::command(async)]
 pub fn given_to_claude(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
-    dogear.store.change(&project, &id, |note| note.status = Status::Claude)?;
+    dogear.store.give(&project, &id)?;
     changed(&app)
 }
 
