@@ -58,7 +58,8 @@ async function save(page, name, { window = true } = {}) {
 
 const takes = {
   async notebook() {
-    const page = await open("/", 1240, 800);
+    // Tall enough for all of the open note.
+    const page = await open("/", 1240, 856);
     await page.getByRole("button", { name: /The bench is blocking the door/ }).click();
     await save(page, "notebook");
   },
