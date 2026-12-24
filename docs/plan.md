@@ -78,6 +78,11 @@ while you type what's still wrong. There, Enter sends it, as in the note box, an
 **A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
 `fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
 
+**A busy game is recorded smoothly.** Copying a 4K picture out of the graphics card took 38 ms while a game kept it busy,
+and Windows gave no new picture meanwhile. Now the card makes the picture smaller, and the app collects it a little later
+(`gpu.rs`). In Bogdan's game that took a clip from about 18 new pictures a second to 29 or 30, on 2026-12-24. The game drew
+73.6 frames a second while recording, and 74.5 without. Dogear used 62% of one core.
+
 **Version numbers.** An app can say its version in its live file. The note keeps it, and the notebook, `note.md` and the
 copied message all give it. Claude can answer with `fixVersion`, the first version with the fix. An open note in **Check
 this** then says to update first, if the running app is surely older (`running.rs`, `lib/version.ts`). Only versions made
@@ -226,12 +231,9 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - An After video in the real app: both videos starting together, and an MP4 that Claude made.
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.
-- How smooth a video of the game is while you move, now that the recording doesn't wait for the graphics card. On
-  2026-12-24 a video in the game had about 18 new pictures a second. Copying each 4K picture out of the busy card took
-  38 ms, and Windows gave no new one meanwhile.
 - The seconds after the shortcut, in the real app.
 - A game that tells Dogear where you are. It was only tried with made-up live files.
-- How much processor and graphics card time following a window takes.
+- Why a clip takes longer to save when the window changed its size in it: about 20 seconds instead of 5, on Bogdan's PC.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
