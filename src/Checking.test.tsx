@@ -214,8 +214,8 @@ describe("checking notes", () => {
   it("labels a preview, also once it's still wrong", async () => {
     const fix = { fix: "Lit it", fixPicture: "fix-1.png", fixIsPreview: true, text: "Too bright" };
     await check(note("1", "Dark", { fixIsPreview: true, stillWrong: [fix] }));
-    expect(screen.getByText("After, preview")).toBeTruthy();
-    expect(screen.getByText("This is a preview, not the running app.")).toBeTruthy();
+    // Beside After, and on the fix that went back.
+    expect(screen.getAllByTitle("Claude's preview, not the running app").map((it) => it.textContent?.trim())).toEqual(["Preview", "Preview"]);
   });
 
   it("says why there's no After video", async () => {

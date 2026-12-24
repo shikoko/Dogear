@@ -150,6 +150,12 @@
   border-radius: 4px;
 }
 
+.body section .preview {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+}
+
 .body .missing,
 .body p[role="alert"] {
   margin-top: 10px;

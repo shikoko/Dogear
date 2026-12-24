@@ -40,10 +40,16 @@
   object-fit: contain;
 }
 
-.side em {
+.side .corner {
   position: absolute;
   top: 14px;
   left: 14px;
+  display: flex;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.side em {
   display: flex;
   align-items: center;
   height: 23px;
@@ -54,7 +60,6 @@
   color: var(--text-secondary);
   background: #0a0c11e6;
   border-radius: 4px;
-  pointer-events: none;
 }
 
 .side.after em {

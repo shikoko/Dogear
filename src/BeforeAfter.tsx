@@ -4,6 +4,7 @@ import { ImageDots, VideoDots } from "./dots";
 import { PlayIcon } from "./icons";
 import { address } from "./lib/address";
 import { whyNoAfter } from "./lib/checking";
+import { PreviewLabel } from "./PreviewLabel";
 import { useKeys } from "./useKeys";
 import { useTogether } from "./useTogether";
 import "./styles/before-after.css";
@@ -82,7 +83,14 @@ export function BeforeAfter({ listed, keys = false }: Props) {
                   <small>{whyNoAfter(listed.note)}</small>
                 </Nothing>
               )}
-              {(still || video) && <em>{which === "before" ? "Before" : fixIsPreview ? "After, preview" : "After"}</em>}
+              {(still || video) && (
+                <span className="corner">
+                  <em>
+                    <span className="caps">{which === "before" ? "Before" : "After"}</span>
+                  </em>
+                  {which === "after" && fixIsPreview && <PreviewLabel />}
+                </span>
+              )}
               {!playing && which === playable[0] && (
                 <button type="button" className="play" title={keys ? "Space" : undefined} onClick={() => setPlaying(true)}>
                   <PlayIcon /> {playable.length > 1 ? "Play both videos" : "Play the video"}

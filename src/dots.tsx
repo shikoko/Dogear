@@ -63,6 +63,11 @@ export const ImageDots = () => (
   <Dots rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]} size={13 / 7} className="image" />
 );
 
+/** A frame that isn't filled in yet. */
+export const PreviewDots = () => (
+  <Dots rows={["## # ##", "#     #", "       ", "#     #", "       ", "#     #", "## # ##"]} size={13 / 7} />
+);
+
 export const VideoDots = () => (
   <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} className="video" />
 );
