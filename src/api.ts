@@ -75,9 +75,11 @@ export interface Listed {
     fix: string;
     /** The git branch the fix is on. */
     fixBranch?: string;
+    /** What to do before the fix shows, in order. */
+    fixSteps?: string[];
     /** Claude's picture of it fixed. */
     fixPicture?: string;
-    stillWrong?: { fix: string; fixPicture?: string; text: string }[];
+    stillWrong?: { fix: string; fixBranch?: string; fixSteps?: string[]; fixPicture?: string; text: string }[];
     app: string;
     window: string;
     at: string;
@@ -100,6 +102,8 @@ export const notes = () => invoke<Listed[]>("notes");
 export const givenToClaude = (note: Which) => invoke<void>("given_to_claude", which(note));
 export const closeNote = (note: Which) => invoke<void>("close_note", which(note));
 export const sendBack = (note: Which, text: string) => invoke<void>("send_back", { ...which(note), text });
+/** Takes back `closeNote` or `sendBack`. */
+export const checkAgain = (note: Which) => invoke<void>("check_again", which(note));
 export const deleteNote = (note: Which) => invoke<void>("delete_note", which(note));
 export const openNoteFolder = (note: Which) => invoke<void>("open_note_folder", which(note));
 

@@ -27,6 +27,7 @@ pub fn run() {
             notes::given_to_claude,
             notes::close_note,
             notes::send_back,
+            notes::check_again,
             notes::delete_note,
             notes::open_note_folder,
             note_box::note_box,

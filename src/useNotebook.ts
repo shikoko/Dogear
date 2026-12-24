@@ -7,17 +7,16 @@ export function useNotebook() {
   const [notes, setNotes] = useState<api.Listed[] | null>(null);
   const [problem, setProblem] = useState("");
 
-  const load = useCallback(() => {
-    void api.overview().then(setNow);
-    void api.notes().then(setNotes);
+  const load = useCallback(async () => {
+    await Promise.all([api.overview().then(setNow), api.notes().then(setNotes)]);
   }, []);
   useEffect(() => {
-    load();
-    const listening = api.onChanged(load);
+    void load();
+    const listening = api.onChanged(() => void load());
     return () => void listening.then((stop) => stop());
   }, [load]);
 
-  /** Does it, and shows how things are after. True if it worked. */
+  /** Does it, and shows how things are after, before it says whether it worked. */
   const change = useCallback(
     async (asked: Promise<void>): Promise<boolean> => {
       let failed = "";
@@ -27,7 +26,7 @@ export function useNotebook() {
         failed = String(reason);
       }
       setProblem(failed);
-      load();
+      await load();
       return !failed;
     },
     [load],

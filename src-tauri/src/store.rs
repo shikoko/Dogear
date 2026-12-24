@@ -123,24 +123,43 @@ impl Store {
         Ok(note)
     }
 
-    /// It's fixed. The clip goes to the Recycle Bin once that's written down.
-    pub fn close(&self, project: &str, id: &str) -> Result<()> {
-        self.change(project, id, |note| note.status = Status::Fixed)?;
-        self.bin_clip(project, id)?;
-        Ok(())
-    }
-
     /// The fix didn't do it: adds what you said about it, and gives the note back to Claude.
     pub fn send_back(&self, project: &str, id: &str, text: &str) -> Result<()> {
         let folder = self.folder(project, id)?;
         let note = self.change(project, id, |note| {
             let fix = std::mem::take(&mut note.fix);
             let picture = std::mem::take(&mut note.fix_picture);
+            let fix_branch = std::mem::take(&mut note.fix_branch);
+            let fix_steps = std::mem::take(&mut note.fix_steps);
             let fix_picture = set_aside(&folder, &picture, note.still_wrong.len() + 1);
-            note.still_wrong.push(Again { fix, fix_picture, text: text.to_string() });
-            note.fix_branch.clear();
+            note.still_wrong.push(Again { fix, fix_branch, fix_steps, fix_picture, text: text.to_string() });
             note.status = Status::Claude;
         })?;
+        write_whole(&folder.join("note.md"), for_claude(&note).as_bytes())
+    }
+
+    /// Takes back Fixed or Still wrong, so the note is there to check again.
+    pub fn check_again(&self, project: &str, id: &str) -> Result<()> {
+        let folder = self.folder(project, id)?;
+        let mut taken_back = true;
+        let note = self.change(project, id, |note| match note.status {
+            Status::Fixed => note.status = Status::Check,
+            // Claude hasn't answered yet.
+            Status::Claude if note.fix.is_empty() => match note.still_wrong.pop() {
+                Some(again) => {
+                    note.fix = again.fix;
+                    note.fix_branch = again.fix_branch;
+                    note.fix_steps = again.fix_steps;
+                    note.fix_picture = again.fix_picture;
+                    note.status = Status::Check;
+                }
+                None => taken_back = false,
+            },
+            _ => taken_back = false,
+        })?;
+        if !taken_back {
+            return Err(Error::said("That note has changed since, so it can't be undone."));
+        }
         write_whole(&folder.join("note.md"), for_claude(&note).as_bytes())
     }
 
@@ -179,9 +198,22 @@ impl Store {
         bin(&self.folder(project, id)?)
     }
 
-    /// The clip takes the most room, and isn't needed once the note is closed.
-    pub fn bin_clip(&self, project: &str, id: &str) -> Result<Note> {
+    /// Fixed notes that still have their clip, because Dogear closed before the minute was over.
+    pub fn bin_clips_left_behind(&self) {
+        for listed in self.list() {
+            if listed.note.status == Status::Fixed && !listed.note.clip.is_empty() {
+                // If it can't be, the clip stays and the note still shows it.
+                let _ = self.bin_clip_if_fixed(&listed.project, &listed.id);
+            }
+        }
+    }
+
+    /// The clip takes the most room, and isn't needed once the note is fixed.
+    pub fn bin_clip_if_fixed(&self, project: &str, id: &str) -> Result<()> {
         let folder = self.folder(project, id)?;
+        if read(&folder)?.status != Status::Fixed {
+            return Ok(());
+        }
         for name in ["clip.mp4", "frames"] {
             if folder.join(name).exists() {
                 bin(&folder.join(name))?;
@@ -190,7 +222,8 @@ impl Store {
         self.change(project, id, |note| {
             note.clip.clear();
             note.frames.clear();
-        })
+        })?;
+        Ok(())
     }
 }
 
@@ -286,18 +319,60 @@ mod tests {
         let (_folder, store) = store();
         let made = store.create("A", &saying("Blocked"), at(1)).unwrap();
         store.change("A", &made.id, |note| (note.status, note.fix) = (Status::Check, "Moved it".into())).unwrap();
-        store.change("A", &made.id, |note| note.fix_picture = "fix.png".into()).unwrap();
+        store
+            .change("A", &made.id, |note| {
+                note.fix_picture = "fix.png".into();
+                note.fix_branch = "fix/bench".into();
+                note.fix_steps = vec!["Pull".into()];
+            })
+            .unwrap();
+        let before = store.list().remove(0).note;
         fs::write(made.folder.join("fix.png"), "first try").unwrap();
         store.send_back("A", &made.id, "It's in the wall").unwrap();
         let note = store.list().remove(0).note;
         assert_eq!((note.text.as_str(), note.status, note.fix.as_str()), ("Blocked", Status::Claude, ""));
         assert_eq!(
             note.still_wrong,
-            [Again { fix: "Moved it".into(), fix_picture: "fix-1.png".into(), text: "It's in the wall".into() }]
+            [Again {
+                fix: "Moved it".into(),
+                fix_branch: "fix/bench".into(),
+                fix_steps: vec!["Pull".into()],
+                fix_picture: "fix-1.png".into(),
+                text: "It's in the wall".into()
+            }]
         );
         assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("> It's in the wall"));
-        assert_eq!(note.fix_picture, "");
+        assert_eq!((note.fix_picture.as_str(), note.fix_branch.as_str(), note.fix_steps.len()), ("", "", 0));
         assert_eq!(fs::read_to_string(made.folder.join("fix-1.png")).unwrap(), "first try");
+        // And back again.
+        store.check_again("A", &made.id).unwrap();
+        assert_eq!(store.list().remove(0).note, Note { fix_picture: "fix-1.png".into(), ..before });
+        assert!(!fs::read_to_string(made.folder.join("note.md")).unwrap().contains("in the wall"));
+    }
+
+    #[test]
+    fn a_fixed_note_can_be_checked_again_with_its_clip() {
+        let (_folder, store) = store();
+        let made = store.create("A", &Note { clip: "clip.mp4".into(), ..saying("Hi") }, at(1)).unwrap();
+        fs::write(made.folder.join("clip.mp4"), "video").unwrap();
+        store.change("A", &made.id, |note| note.status = Status::Fixed).unwrap();
+        store.check_again("A", &made.id).unwrap();
+        store.bin_clip_if_fixed("A", &made.id).unwrap();
+        let note = store.list().remove(0).note;
+        assert_eq!((note.status, note.clip.as_str()), (Status::Check, "clip.mp4"));
+        assert!(made.folder.join("clip.mp4").is_file());
+        assert!(store.check_again("A", &made.id).is_err(), "it's already there to check");
+    }
+
+    #[test]
+    fn a_note_claude_answered_isnt_taken_back() {
+        let (_folder, store) = store();
+        let made = store.create("A", &saying("Blocked"), at(1)).unwrap();
+        store.change("A", &made.id, |note| (note.status, note.fix) = (Status::Check, "Moved it".into())).unwrap();
+        store.send_back("A", &made.id, "Still there").unwrap();
+        store.change("A", &made.id, |note| note.fix = "Moved it again".into()).unwrap();
+        assert!(store.check_again("A", &made.id).is_err());
+        assert_eq!(store.list().remove(0).note.still_wrong.len(), 1);
     }
 
     #[test]

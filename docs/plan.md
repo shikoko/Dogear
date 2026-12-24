@@ -19,7 +19,7 @@ All in `src-tauri/src`, with tests:
 | `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
 | `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
 | `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
-| `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
+| `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
@@ -42,6 +42,13 @@ status has its own colour and a picture made of little lights (`dots.tsx`), and 
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
 grey one (`pixels.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
+
+**Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
+chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
+side by side, and the video playing in place of Before. Notes on the same branch come one after another, with what to do
+first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note, and can be undone
+for 45 seconds. A fixed note keeps its clip for a minute, so that undoing brings the clip back too. If Dogear quits within
+that minute, the clip goes at the next start.
 
 Choices made on the way:
 
@@ -95,7 +102,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 6. **The notebook window,** as in `docs/look.jpg`. Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
    its picture, the clip, what you said, and Claude's `fix`. Buttons by status:
    - New: **Copy for Claude** (copies a message with the path of `note.md`, and moves it to With Claude)
-   - Check this: **Fixed** (also bins the clip) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
+   - Check this: **Fixed** (also bins the clip, a minute later) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
      it back)
    - Any: open its folder, or delete it (to the Recycle Bin)
 
@@ -111,13 +118,12 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The setup's window on a real PC, and installing for everyone, where Windows asks for an administrator.
 - The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
 - Pressing the shortcut twice in the real app, slowly and quickly.
-- The notebook in the real app: the pictures and the clip show, copying works, Claude's changes appear by themselves, and
-  Fixed, Still wrong, opening the folder and deleting do what they say.
+- The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
+  picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
 - Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
 - The seconds after the shortcut, in the real app.
-- A game that tells Dogear where you are: Feast of the Forgotten's own side isn't written yet.
+- A game that tells Dogear where you are. It was only tried with made-up live files.
 - How much processor and graphics card time following a window takes.
-- Memory while a clip is made: the encoder's queue has no limit, so a 10-second clip could briefly take about 450 MB.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
@@ -127,7 +133,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
-- The new look on Windows: its fonts, the lights at different screen scales, and dragging the window by Dogear's name.
+- Dragging the window by Dogear's name.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 
 ## Checking from Linux
@@ -138,7 +144,7 @@ The code is for Windows only, but most checks run on Linux with `gcc-mingw-w64-x
 - `cargo clippy --all-targets --target x86_64-pc-windows-gnu -- -D warnings`
 - `cargo test --target x86_64-pc-windows-gnu`, with `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine`, a display (`xvfb-run`
   will do), and `WebView2Loader.dll` copied from `target/x86_64-pc-windows-gnu/debug` into its `deps` folder. If Wine
-  stops with "free(): invalid pointer", start it with few environment variables (`env -i`).
+  stops with "free(): invalid pointer", start it with few environment variables (`env -i`), and `LANG=C.UTF-8` among them.
 
 The app itself doesn't start there: it needs WebView2.
 

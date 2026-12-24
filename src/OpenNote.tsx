@@ -1,12 +1,13 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import * as api from "./api";
 import { BinIcon, CheckIcon, CopyIcon, FolderIcon } from "./icons";
 import { copyText } from "./lib/clipboard";
-import { forClaude, inFolder, placeOf, when } from "./lib/notes";
+import { forClaude, placeOf, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
 import { StatusLabel } from "./StatusLabel";
+import { StillWrong } from "./StillWrong";
 import { Tags } from "./Tags";
+import { Tries } from "./Tries";
 import "./styles/open-note.css";
 
 interface Props {
@@ -40,21 +41,7 @@ export function OpenNote({ listed, change }: Props) {
         <h1 className={note.text.length > 90 ? "long" : undefined}>{unreadable ? "This note can't be read" : note.text}</h1>
         {unreadable && <p role="alert">{unreadable}</p>}
         {note.problem && <p className="missing">{note.problem}</p>}
-        {note.stillWrong?.map((again, index) => (
-          <section key={index}>
-            {again.fix && (
-              <>
-                <h2>A fix that didn&apos;t do it</h2>
-                <p>{again.fix}</p>
-                {again.fixPicture && (
-                  <img src={convertFileSrc(inFolder(listed, again.fixPicture))} alt="That fix" loading="lazy" />
-                )}
-              </>
-            )}
-            <h2>What you said was still wrong</h2>
-            <p>{again.text}</p>
-          </section>
-        ))}
+        <Tries listed={listed} />
         {note.fix && (
           <section>
             <h2>What Claude changed</h2>
@@ -116,52 +103,5 @@ export function OpenNote({ listed, change }: Props) {
         )}
       </div>
     </main>
-  );
-}
-
-function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Promise<void>; onCancel: () => void }) {
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const form = useRef<HTMLDivElement>(null);
-  // Its buttons can be below the edge of the window.
-  useEffect(() => {
-    // Newer browsers return a promise from this, which an effect must not return.
-    void form.current?.scrollIntoView({ block: "nearest" });
-  }, []);
-
-  async function send() {
-    if (sending || !text.trim()) return;
-    setSending(true);
-    await onSend(text);
-    setSending(false);
-  }
-
-  function onKey(event: KeyboardEvent) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape") onCancel();
-    if (event.key !== "Enter" || event.shiftKey) return;
-    event.preventDefault();
-    void send();
-  }
-
-  return (
-    <div className="still-wrong" ref={form}>
-      <textarea
-        autoFocus
-        aria-label="What's still wrong?"
-        placeholder="What's still wrong?"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={onKey}
-      />
-      <div className="actions">
-        <button type="button" className="main" disabled={sending || !text.trim()} onClick={() => void send()}>
-          <CopyIcon /> Copy for Claude again
-        </button>
-        <button type="button" className="quiet" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
   );
 }
