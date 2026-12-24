@@ -61,6 +61,8 @@ Choices made on the way:
   notes elsewhere, and its paths are read again for every note. What can't be read is said in the note, under `problem`. Only apps on the list are listened to, and never while recording is paused.
 - The copied message has your whole sentence. **Copy all** on the New group copies its notes together, when they're all of one
   project: a message goes to one Claude.
+- Claude is asked for a real picture of the fix in the running app (`fixPicture`). The open note shows it beside yours, as
+  Before and After. If the note goes back, the picture is kept with that try.
 - Claude writes which branch its fix is on (`fixBranch`), and the open note shows it.
 - **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
   you said to `note.json` (`stillWrong`) and `note.md`.

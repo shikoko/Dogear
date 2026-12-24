@@ -1,8 +1,9 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { BinIcon, CheckIcon, CopyIcon, FolderIcon } from "./icons";
 import { copyText } from "./lib/clipboard";
-import { forClaude, placeOf, when } from "./lib/notes";
+import { forClaude, inFolder, placeOf, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
 import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
@@ -45,6 +46,9 @@ export function OpenNote({ listed, change }: Props) {
               <>
                 <h2>A fix that didn&apos;t do it</h2>
                 <p>{again.fix}</p>
+                {again.fixPicture && (
+                  <img src={convertFileSrc(inFolder(listed, again.fixPicture))} alt="That fix" loading="lazy" />
+                )}
               </>
             )}
             <h2>What you said was still wrong</h2>

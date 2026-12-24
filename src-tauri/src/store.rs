@@ -132,13 +132,16 @@ impl Store {
 
     /// The fix didn't do it: adds what you said about it, and gives the note back to Claude.
     pub fn send_back(&self, project: &str, id: &str, text: &str) -> Result<()> {
+        let folder = self.folder(project, id)?;
         let note = self.change(project, id, |note| {
             let fix = std::mem::take(&mut note.fix);
-            note.still_wrong.push(Again { fix, text: text.to_string() });
+            let picture = std::mem::take(&mut note.fix_picture);
+            let fix_picture = set_aside(&folder, &picture, note.still_wrong.len() + 1);
+            note.still_wrong.push(Again { fix, fix_picture, text: text.to_string() });
             note.fix_branch.clear();
             note.status = Status::Claude;
         })?;
-        write_whole(&self.folder(project, id)?.join("note.md"), for_claude(&note).as_bytes())
+        write_whole(&folder.join("note.md"), for_claude(&note).as_bytes())
     }
 
     /// Changes when any note is made, changed or deleted, by Dogear or by anything else.
@@ -204,6 +207,22 @@ fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
+/// Gives the picture of a fix that didn't do it a name of its own, as the next one is saved
+/// under the same name. Only for a file in the note's folder: Claude wrote the name.
+fn set_aside(folder: &Path, picture: &str, number: usize) -> String {
+    let name = Path::new(picture);
+    if name.file_name() != Some(name.as_os_str()) || !folder.join(name).is_file() {
+        return String::new();
+    }
+    // Never the picture you took, say.
+    if !picture.starts_with("fix") {
+        return picture.to_string();
+    }
+    let ending = name.extension().and_then(|ending| ending.to_str()).unwrap_or("png");
+    let kept = format!("fix-{number}.{ending}");
+    fs::rename(folder.join(name), folder.join(&kept)).map_or_else(|_| picture.to_string(), |()| kept)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,11 +286,27 @@ mod tests {
         let (_folder, store) = store();
         let made = store.create("A", &saying("Blocked"), at(1)).unwrap();
         store.change("A", &made.id, |note| (note.status, note.fix) = (Status::Check, "Moved it".into())).unwrap();
+        store.change("A", &made.id, |note| note.fix_picture = "fix.png".into()).unwrap();
+        fs::write(made.folder.join("fix.png"), "first try").unwrap();
         store.send_back("A", &made.id, "It's in the wall").unwrap();
         let note = store.list().remove(0).note;
         assert_eq!((note.text.as_str(), note.status, note.fix.as_str()), ("Blocked", Status::Claude, ""));
-        assert_eq!(note.still_wrong, [Again { fix: "Moved it".into(), text: "It's in the wall".into() }]);
+        assert_eq!(
+            note.still_wrong,
+            [Again { fix: "Moved it".into(), fix_picture: "fix-1.png".into(), text: "It's in the wall".into() }]
+        );
         assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("> It's in the wall"));
+        assert_eq!(note.fix_picture, "");
+        assert_eq!(fs::read_to_string(made.folder.join("fix-1.png")).unwrap(), "first try");
+    }
+
+    #[test]
+    fn only_a_picture_of_a_fix_is_set_aside() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("picture.png"), "yours").unwrap();
+        assert_eq!(set_aside(folder.path(), "picture.png", 1), "picture.png");
+        assert_eq!(set_aside(folder.path(), "../fix.png", 1), "");
+        assert_eq!(set_aside(folder.path(), "fix.png", 1), "");
     }
 
     #[test]

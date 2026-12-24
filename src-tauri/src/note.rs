@@ -28,6 +28,9 @@ pub struct Note {
     /// The git branch the fix is on.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fix_branch: String,
+    /// Claude's picture of it fixed, from the running app: a file in the note's folder.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fix_picture: String,
     /// The fixes that didn't do it, the oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub still_wrong: Vec<Again>,
@@ -64,9 +67,11 @@ pub struct Note {
 
 /// A fix that didn't do it, and what you said about it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Again {
     pub fix: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fix_picture: String,
     pub text: String,
 }
 
@@ -77,6 +82,9 @@ pub fn for_claude(note: &Note) -> String {
     for again in &note.still_wrong {
         let fix = if again.fix.trim().is_empty() { "(it didn't say what was changed)" } else { &again.fix };
         page += &format!("## Still wrong after this fix\n\nThe fix:\n\n{}\n\n", quoted(fix));
+        if !again.fix_picture.is_empty() {
+            page += &format!("Its picture: `{}`\n\n", again.fix_picture);
+        }
         page += &format!("What the person said about it:\n\n{}\n\n", quoted(&again.text));
     }
     if !note.still_wrong.is_empty() {
@@ -113,7 +121,10 @@ pub fn for_claude(note: &Note) -> String {
              ## When it's fixed\n\n\
              In `note.json`, next to this file, set `status` to `\"check\"`, and `fix` to a sentence or two in plain \
              words: what changed, and anything to do before it shows (pull, build, restart). Set `fixBranch` to the git \
-             branch the fix is on, if there is one. Leave the rest of the \
+             branch the fix is on, if there is one. If you can, also take a picture of it fixed in the running app, from \
+             the same place as the picture above, save it in this folder as `fix.png`, and set `fixPicture` to \
+             `\"fix.png\"`. It has to be a real picture of the app, never one that's drawn or changed. If you can't \
+             take one, say why at the end of `fix`. Leave the rest of the \
              file as it is. The person who wrote the note checks it and closes it: never set `fixed` yourself.\n";
     page
 }
@@ -161,7 +172,7 @@ mod tests {
 
     #[test]
     fn claude_is_told_what_was_tried_before() {
-        let again = Again { fix: "Moved the bench".into(), text: "Now it's in the wall".into() };
+        let again = Again { fix: "Moved the bench".into(), text: "Now it's in the wall".into(), ..Again::default() };
         let page = for_claude(&Note { text: "Blocked".into(), still_wrong: vec![again], ..Note::default() });
         assert!(page.contains("> Moved the bench") && page.contains("> Now it's in the wall"));
     }

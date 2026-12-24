@@ -60,7 +60,9 @@ export interface Listed {
     fix: string;
     /** The git branch the fix is on. */
     fixBranch?: string;
-    stillWrong?: { fix: string; text: string }[];
+    /** Claude's picture of it fixed. */
+    fixPicture?: string;
+    stillWrong?: { fix: string; fixPicture?: string; text: string }[];
     app: string;
     window: string;
     at: string;

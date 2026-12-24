@@ -95,6 +95,23 @@ describe("the notebook", () => {
     expect(screen.getByText("fix/lamp")).toBeTruthy();
   });
 
+  it("shows Claude's picture of the fix beside yours, and either one large", async () => {
+    const user = await open(note("9", { text: "Dark", status: "check", fix: "Added a lamp", fixPicture: "fix.png" }));
+    const yours = () => screen.queryByAltText("The window when you made this note");
+    const claudes = () => screen.queryByAltText("Claude's picture of it fixed");
+    expect([yours()?.getAttribute("src"), claudes()?.getAttribute("src")]).toEqual([
+      "asset:C:\\Dogear\\Lantern\\9\\picture.png",
+      "asset:C:\\Dogear\\Lantern\\9\\fix.png",
+    ]);
+    await user.click(button(/After/));
+    expect([yours(), claudes()?.getAttribute("src")]).toEqual([null, "asset:C:\\Dogear\\Lantern\\9\\fix.png"]);
+    await user.click(button("Before and after"));
+    fireEvent.error(claudes() as HTMLElement);
+    expect(claudes()).toBeNull();
+    expect(yours()).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("fix.png can't be shown");
+  });
+
   it("leaves a note where it is if it couldn't be copied", async () => {
     writeText.mockRejectedValue(new Error("no"));
     document.execCommand = () => false;
