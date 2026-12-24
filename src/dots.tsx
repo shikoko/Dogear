@@ -1,7 +1,7 @@
 import type { Status } from "./api";
 
 // Pictures made of little lights, as in Mathom. In a row, # is lit, + is lit in yellow, o is half lit, . is off, and a
-// space is nothing.
+// space is nothing. What's lit has to be in the middle of its rows: it stands beside words.
 
 interface Props {
   rows: string[];
@@ -41,19 +41,19 @@ const STATUS: Record<Status, string[]> = {
   new: ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."],
   claude: ["..####.", ".....##", "o.....#", "o.....#", "o.....#", "oo...##", ".ooooo."],
   check: [".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......."],
-  fixed: [".......", "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."],
+  fixed: [".......", "......#", "#....##", "##..##.", ".####..", "..##...", "......."],
 };
 
 export const StatusDots = ({ status }: { status: Status }) => (
-  <Dots rows={STATUS[status]} size={2.6} className={`status-${status}`} />
+  <Dots rows={STATUS[status]} size={18 / 7} className={`status-${status}`} />
 );
 
 export const ImageDots = () => (
-  <Dots rows={["#######", "#     #", "#   # #", "# #   #", "#######", "#######"]} size={2.2} className="image" />
+  <Dots rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]} size={13 / 7} className="image" />
 );
 
 export const VideoDots = () => (
-  <Dots rows={["##    ", "####  ", "######", "######", "####  ", "##    "]} size={2.2} className="video" />
+  <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} className="video" />
 );
 
 const NAME = [

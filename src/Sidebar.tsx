@@ -19,7 +19,7 @@ export function Sidebar({ notes, filter, onFilter }: Props) {
     <nav className="sidebar" aria-label="Notebook">
       <h2>Notes</h2>
       <Item on={filter !== null && !status && !project} onClick={() => onFilter({ status: null, project: null })}>
-        <AllIcon /> All <span>{notes.length}</span>
+        <AllIcon /> <b>All</b> <span>{notes.length}</span>
       </Item>
       {GROUPS.map((group) => (
         <Item
@@ -27,7 +27,7 @@ export function Sidebar({ notes, filter, onFilter }: Props) {
           on={status === group.status}
           onClick={() => onFilter({ status: group.status, project })}
         >
-          <StatusDots status={group.status} /> {group.name} <span>{count({ status: group.status, project })}</span>
+          <StatusDots status={group.status} /> <b>{group.name}</b> <span>{count({ status: group.status, project })}</span>
         </Item>
       ))}
       {notes.length > 0 && <h2>Projects</h2>}
