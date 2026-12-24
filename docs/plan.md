@@ -38,8 +38,8 @@ after Mathom: blue-black, told apart by shade and not by borders, with Google Sa
 and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
 status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
-grey one (`pixels.css`). **Fixed** is green and **Still wrong** is red, and both crumble into pixels on the left
-(`Verdict.tsx`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one of red, and both crumble into
+pixels on the left (`Verdict.tsx`). The buttons that copy for Claude have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
@@ -78,8 +78,8 @@ Choices made on the way:
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
   needs nothing from Dogear. It's always in `Dogear\.live` in the signed-in user's own folder, even when `DOGEAR_HOME` puts the
   notes elsewhere, and its paths are read again for every note. What can't be read is said in the note, under `problem`. Only apps on the list are listened to, and never while recording is paused.
-- The copied message has your whole sentence. **Copy all** on the New group copies its notes together, when they're all of one
-  project: a message goes to one Claude.
+- The copied message has your whole sentence. A button above the notes
+  copies all the new ones together, with one button for each project: a message goes to one Claude.
 - Claude is asked for a real picture of the fix in the running app (`fixPicture`). The open note shows it beside yours, as
   Before and After. If the note goes back, the picture is kept with that try.
 - Claude writes which branch its fix is on (`fixBranch`), and the open note shows it.

@@ -78,16 +78,32 @@ describe("the notebook", () => {
   it("copies all the new notes together", async () => {
     const other = note("6", { text: "The lamp hums" });
     const user = await open(NEW, other, CHECK);
-    await user.click(button("Copy all 2"));
+    api.notes.mockResolvedValue([CHECK]);
+    await user.click(button("Copy 2 new for Claude"));
     expect(writeText).toHaveBeenCalledOnce();
     expect(writeText.mock.calls[0]?.[0]).toMatch(/1\. "The bench blocks the door"[^]*2\. "The lamp hums"/);
-    await screen.findByText("Copied 2 notes. Paste them to Claude.");
+    await screen.findByText("Copied 2 notes from Lantern. Paste them to Claude.");
     expect(api.givenToClaude.mock.calls).toEqual([[NEW], [other]]);
   });
 
-  it("doesn't mix projects when it copies notes together", async () => {
-    await open(NEW, note("7", { text: "Too many weeds" }, { project: "Garden" }));
-    expect(screen.queryByRole("button", { name: /Copy all/ })).toBeNull();
+  it("copies each project's new notes on their own", async () => {
+    const weeds = note("7", { text: "Too many weeds" }, { project: "Garden" });
+    const user = await open(NEW, weeds, note("3", {}, { unreadable: "note.json is broken" }));
+    expect(button("Copy 1 new from Garden")).toBeTruthy();
+    api.notes.mockResolvedValue([weeds]);
+    await user.click(button("Copy 1 new from Lantern"));
+    expect(api.givenToClaude.mock.calls).toEqual([[NEW]]);
+    await screen.findByText("Copied 1 note from Lantern. Paste it to Claude before you copy more.");
+  });
+
+  it("still says what was copied when that was all there was to show", async () => {
+    const user = await open(NEW, CHECK);
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^New/ }));
+    api.notes.mockResolvedValue([{ ...NEW, note: { ...NEW.note, status: "claude" } }, CHECK]);
+    await user.click(button("Copy 1 new for Claude"));
+    await screen.findByText("Copied 1 note from Lantern. Paste it to Claude.");
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^All/ }));
+    expect(screen.queryByText(/^Copied 1 note/)).toBeNull();
   });
 
   it("says which branch a fix is on", async () => {
