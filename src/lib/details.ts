@@ -5,11 +5,11 @@ import { versionOf } from "./version";
 
 const words = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-/** The app's name. If you didn't name it, one that tells Dogear where you are is called what its window says: a game run
+/** The app's name, where `name` is what you call its project. If you didn't name it, one that tells Dogear where you are is called what its window says: a game run
     from an editor has the editor's program, and its own name only there. */
-export function appName({ project, note }: Listed): string {
-  const named = project.toLowerCase() !== suggestedProject(note.app).toLowerCase();
-  if (named || Object.keys(note.place ?? {}).length === 0) return project;
+export function appName({ project, note }: Listed, name = project): string {
+  const named = name !== project || project.toLowerCase() !== suggestedProject(note.app).toLowerCase();
+  if (named || Object.keys(note.place ?? {}).length === 0) return name;
   // Without what's in brackets at the end, like "(64-bit Development)".
   return note.window.replace(/(\s*(\([^()]*\)|\[[^[\]]*\]))+\s*$/, "").trim() || project;
 }

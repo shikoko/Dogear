@@ -13,9 +13,7 @@ export function PlanBar({ plan, on, onDelete }: { plan: Plan; on: string; onDele
     <header className="branch">
       <b title={plan.title || plan.file}>{nameOf(plan)}</b>
       {plan.branch && <CopyButton key={plan.branch} text={plan.branch} what="the branch's name" />}
-      <small>
-        {[plan.version, plan.project, when(plan.at)].filter(Boolean).join(", ")}
-      </small>
+      <small>{[plan.version, when(plan.at)].filter(Boolean).join(", ")}</small>
       {asking ? (
         <>
           <button type="button" onClick={onDelete}>

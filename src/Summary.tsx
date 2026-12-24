@@ -5,6 +5,7 @@ import { count, sentBack } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude, keyOf } from "./lib/notes";
 import { Thumbnail } from "./Thumbnail";
+import { useNameOf } from "./useNameOf";
 import "./styles/pixel-button.css";
 import "./styles/summary.css";
 
@@ -19,6 +20,7 @@ interface Props {
 /** The end of a round of checking: what you answered, and what to do next. */
 export function Summary({ notes, change, onOpen, onBack }: Props) {
   const [copied, setCopied] = useState("");
+  const nameOf = useNameOf();
   const wrong = notes.filter(sentBack);
   const projects = [...new Set(wrong.map((it) => it.project))].sort();
 
@@ -65,7 +67,7 @@ export function Summary({ notes, change, onOpen, onBack }: Props) {
               <CopyDots />
               <span className="caps">
                 Copy {wrong.filter((it) => it.project === project).length} still wrong{" "}
-                {projects.length > 1 ? `from ${project}` : "for Claude"}
+                {projects.length > 1 ? `from ${nameOf(project)}` : "for Claude"}
               </span>
             </button>
           ))}

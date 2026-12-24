@@ -73,7 +73,10 @@ pub struct View {
     number: i64,
     exe: String,
     window: String,
+    /// What you call it.
     project: Option<String>,
+    /// The projects there are, to choose from for an app that isn't on the list.
+    pub projects: Vec<String>,
     video: bool,
     /// What switches between an image and a video.
     shortcut: String,
@@ -137,7 +140,8 @@ impl Pending {
             number: self.number,
             exe: self.target.exe.clone(),
             window: self.target.title.clone(),
-            project: self.goes_to().map(str::to_string),
+            project: self.goes_to().map(|project| settings.name_of(project).to_string()),
+            projects: Vec::new(),
             video: self.video,
             shortcut: shortcut.clone(),
             again: !two,
@@ -284,6 +288,8 @@ mod tests {
         let view = pending.view(&Settings::default());
         assert!(!pending.video && !pending.reading && view.back);
         assert_eq!((view.project.as_deref(), view.step.as_str()), (Some("Town"), "Step 2 of 5"));
+        let named = Settings { names: [("Town".into(), "Lantern Town".into())].into(), ..Settings::default() };
+        assert_eq!((pending.view(&named).project.as_deref(), pending.goes_to()), (Some("Lantern Town"), Some("Town")));
         let note = pending.note("Dry");
         assert_eq!((note.plan.as_str(), note.step.as_str()), ("rain", "look"));
     }

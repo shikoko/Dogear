@@ -229,7 +229,7 @@ function Switch({ note }: { note: api.NoteView }) {
 }
 
 function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.NoteView | null) => void }) {
-  const [project, setProject] = useState(() => suggestedProject(note.exe));
+  const [project, setProject] = useState(() => suggestedProject(note.exe, note.projects));
   const [problem, setProblem] = useState("");
   const [adding, setAdding] = useState(false);
 

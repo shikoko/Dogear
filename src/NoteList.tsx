@@ -4,17 +4,21 @@ import { type grouped, keyOf, when } from "./lib/notes";
 import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
 import { Thumbnail } from "./Thumbnail";
+import { useNameOf } from "./useNameOf";
 
 interface Props {
   groups: ReturnType<typeof grouped>;
   /** The open note's key. */
   open: string;
   onOpen: (note: Listed) => void;
+  /** They're from more than one project, so each says which. */
+  mixed: boolean;
   /** Above the notes. */
   children: ReactNode;
 }
 
-export function NoteList({ groups, open, onOpen, children }: Props) {
+export function NoteList({ groups, open, onOpen, mixed, children }: Props) {
+  const nameOf = useNameOf();
   return (
     <div className="list">
       {children}
@@ -35,7 +39,7 @@ export function NoteList({ groups, open, onOpen, children }: Props) {
               <span className="words">
                 <strong>{listed.unreadable ? listed.id : listed.note.text}</strong>
                 <Tags image={!!listed.note.picture} video={!!listed.note.clip} />
-                <small>{[listed.project, when(listed.note.at)].filter(Boolean).join(", ")}</small>
+                <small>{[mixed && nameOf(listed.project), when(listed.note.at)].filter(Boolean).join(", ")}</small>
               </span>
             </button>
           ))}

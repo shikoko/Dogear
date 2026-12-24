@@ -1,11 +1,13 @@
 //! What Claude reads: short lists, and one whole note at a time.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use super::inputs::Show;
 use super::pictures;
 use crate::note::{Note, Status, version_of};
 use crate::page::what_happened;
+use crate::settings::Settings;
 use crate::store::Listed;
 
 /// How many notes a list has, and how much of each.
@@ -30,12 +32,19 @@ fn name(listed: &Listed) -> String {
     format!("{}/{}", listed.project, listed.id)
 }
 
-pub fn list(notes: &[Listed], project: Option<&str>, show: Show, skip: usize) -> String {
+/// A project as the other tools take it, with the name the person gave it.
+pub fn project_name(folder: &str, settings: &Settings) -> String {
+    let name = settings.name_of(folder);
+    if name == folder { folder.into() } else { format!("{folder} (the person calls it {name})") }
+}
+
+pub fn list(notes: &[Listed], settings: &Settings, project: Option<&str>, show: Show, skip: usize) -> String {
     let project = project.map(str::trim).filter(|name| !name.is_empty());
-    let same = |listed: &&Listed| project.is_none_or(|name| listed.project.eq_ignore_ascii_case(name));
+    let folder = project.map(|name| settings.folder_of(name).unwrap_or_else(|| name.into()));
+    let same = |listed: &&Listed| folder.as_ref().is_none_or(|name| listed.project.eq_ignore_ascii_case(name));
     let here: Vec<_> = notes.iter().filter(same).collect();
     if let (Some(name), true) = (project, here.is_empty()) {
-        let mut all: Vec<_> = notes.iter().map(|listed| listed.project.as_str()).collect();
+        let mut all: Vec<_> = notes.iter().map(|listed| project_name(&listed.project, settings)).collect();
         all.sort_unstable();
         all.dedup();
         let all =
@@ -54,6 +63,10 @@ pub fn list(notes: &[Listed], project: Option<&str>, show: Show, skip: usize) ->
         (_, 1) => "1 note.".into(),
         (_, count) => format!("{count} notes, newest first."),
     };
+    let named: BTreeSet<_> = shown.iter().map(|listed| &listed.project).collect();
+    for folder in named.into_iter().filter(|folder| settings.name_of(folder) != folder.as_str()) {
+        let _ = write!(page, "\nThe person calls the project `{folder}` \"{}\".", settings.name_of(folder));
+    }
     for listed in shown {
         let _ = write!(page, "\n\n- `{}`: {}\n  > {}", name(listed), state(listed), start(&listed.note.text));
         for added in &listed.note.added {

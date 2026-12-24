@@ -22,6 +22,7 @@ pub fn run() {
             commands::open_apps,
             commands::app_picture,
             commands::add_app,
+            commands::name_project,
             commands::remove_app,
             commands::set_seconds,
             commands::set_paused,

@@ -18,6 +18,7 @@ it("calls a game run from an editor by its own name", () => {
 it("keeps the name you gave, and the name of an app that says nothing", () => {
   expect(appName(listed("My game", "SomeEditor.exe", "LanternTown (64-bit)", { level: "Town" }))).toBe("My game");
   expect(appName(listed("Paintbox", "paintbox.exe", "Untitled (1)"))).toBe("Paintbox");
+  expect(appName(listed("Someeditor", "SomeEditor.exe", "LanternTown", { level: "Town" }), "My game")).toBe("My game");
 });
 
 it("says the level, the position and the build, from whatever the app said", () => {

@@ -5,13 +5,13 @@ use std::fs;
 
 use chrono::Local;
 
-use super::pages::{AT_ONCE, start};
+use super::pages::{AT_ONCE, project_name, start};
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::Step;
 use crate::plans::ListedPlan;
 use crate::settings;
-use crate::store::{Listed, Store, folder_name, folders};
+use crate::store::{Listed, Store};
 
 pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
     let project = known(store, project)?;
@@ -120,18 +120,17 @@ pub fn results(store: &Store, project: &str, name: &str) -> Result<String> {
     Ok(words)
 }
 
-/// A project with notes or with an app on the list, as Dogear writes it. A new one is only for the person to make.
+/// A project with notes or with an app on the list, by its folder's name. The person may have given it another. A new
+/// one is only for them to make.
 fn known(store: &Store, named: &str) -> Result<String> {
     let named = named.trim();
-    let apps = settings::look(store.root()).apps.into_iter().map(|app| folder_name(&app.project));
-    // The ones with a dot are Dogear's own.
-    let noted = folders(store.root()).into_iter().map(|(name, _)| name).filter(|name| !name.starts_with('.'));
-    let mut all: Vec<_> = noted.chain(apps).collect();
-    all.sort_unstable();
-    all.dedup();
-    if let Some(at) = all.iter().position(|name| name.eq_ignore_ascii_case(named)) {
+    let settings = settings::look(store.root());
+    let mut all = settings.projects(store.root());
+    let folder = settings.folder_of(named).unwrap_or_else(|| named.into());
+    if let Some(at) = all.iter().position(|name| name.eq_ignore_ascii_case(&folder)) {
         return Ok(all.swap_remove(at));
     }
+    let all: Vec<_> = all.iter().map(|folder| project_name(folder, &settings)).collect();
     let all = if all.is_empty() { "none yet".into() } else { all.join(", ") };
     Err(Error::said(format!(
         "There's no project called \"{named}\" in Dogear. Its projects: {all}. The person adds one with its app, in \

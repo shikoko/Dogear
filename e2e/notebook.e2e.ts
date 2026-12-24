@@ -54,6 +54,25 @@ test("a round of checking ends on the answers, and one can be changed", async ({
   await expect.poll(() => commands(page)).toContain("check_again");
 });
 
+for (const [width, height] of [[760, 480], [1100, 740]] as const) {
+  test(`a project is chosen and named at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openPage(page, notebook);
+    const sidebar = page.getByRole("navigation");
+    await sidebar.getByRole("button", { name: "All projects" }).click();
+    expect(await cutOff(page)).toEqual([]);
+    await sidebar.getByRole("button", { name: /^The Garden of Forgotten Things/ }).click();
+    await expect(sidebar.getByRole("button", { name: "All 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(await cutOff(page)).toEqual([]);
+    await sidebar.getByRole("button", { name: "Name this project" }).click();
+    await expect(sidebar.getByRole("textbox")).toBeFocused();
+    await page.keyboard.type("The Garden");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sent(page)).toContainEqual(["name_project", { project: "The Garden of Forgotten Things", name: "The Garden" }]);
+    await expect(sidebar.getByRole("textbox")).toBeHidden();
+  });
+}
+
 test("what to do before a fix shows is all in one row", async ({ page }) => {
   const [first, ...rest] = notebook.notes ?? [];
   if (!first) throw new Error("There are no made-up notes");

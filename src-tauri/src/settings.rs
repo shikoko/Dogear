@@ -1,12 +1,13 @@
 //! What you've chosen, kept in `settings.json` beside the notes.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
-use crate::store::{folder_name, write_whole};
+use crate::store::{folder_name, folders, write_whole};
 
 /// The shortest and the longest a clip can be, in seconds.
 pub const SHORTEST: u64 = 3;
@@ -31,6 +32,8 @@ pub struct Settings {
     pub seconds: u64,
     pub paused: bool,
     pub apps: Vec<AppRule>,
+    /// What you call a project, by the name of its folder. The folder keeps its name, as an AI may have been told it.
+    pub names: BTreeMap<String, String>,
     /// Look for new versions of Dogear by itself.
     pub auto_update: bool,
     /// Get betas too. Until you choose, a beta gets betas and a release doesn't.
@@ -46,6 +49,7 @@ impl Default for Settings {
             seconds: 10,
             paused: false,
             apps: Vec::new(),
+            names: BTreeMap::new(),
             auto_update: true,
             betas: None,
         }
@@ -62,14 +66,52 @@ impl Settings {
         if exe.trim().is_empty() || project.trim().is_empty() {
             return Err(Error::said("Give the project a name."));
         }
+        let project = self.folder_of(project).unwrap_or_else(|| folder_name(project));
         self.apps.retain(|app| !app.exe.eq_ignore_ascii_case(exe));
-        self.apps.push(AppRule { exe: exe.to_lowercase(), project: folder_name(project) });
+        self.apps.push(AppRule { exe: exe.to_lowercase(), project });
         self.apps.sort_by(|a, b| (&a.project, &a.exe).cmp(&(&b.project, &b.exe)));
         Ok(())
     }
 
     pub fn remove(&mut self, exe: &str) {
         self.apps.retain(|app| !app.exe.eq_ignore_ascii_case(exe));
+    }
+
+    /// What to call a project.
+    pub fn name_of<'a>(&'a self, folder: &'a str) -> &'a str {
+        self.names.get(folder).map_or(folder, String::as_str)
+    }
+
+    /// The folder of the project you named like this, or that has an app and is called this.
+    pub fn folder_of(&self, name: &str) -> Option<String> {
+        let name = name.trim();
+        let named = self.names.iter().find(|(_, given)| same(given, name)).map(|(folder, _)| folder);
+        let known = || self.names.keys().chain(self.apps.iter().map(|app| &app.project)).find(|it| same(it, name));
+        named.or_else(known).cloned()
+    }
+
+    /// Every project: the ones with an app on the list, and the ones with a folder in `root`.
+    pub fn projects(&self, root: &Path) -> Vec<String> {
+        // The ones with a dot are Dogear's own.
+        let noted = folders(root).into_iter().map(|(name, _)| name).filter(|name| !name.starts_with('.'));
+        let mut all: Vec<_> = noted.chain(self.apps.iter().map(|app| folder_name(&app.project))).collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// Names a project. With no name, or its folder's, it's called what its folder is again.
+    pub fn call(&mut self, folder: &str, name: &str, root: &Path) -> Result<()> {
+        let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect();
+        let taken = |other: &String| other != folder && (same(other, &name) || same(self.name_of(other), &name));
+        if self.projects(root).iter().any(taken) {
+            return Err(Error::said(format!("There's another project called {name}.")));
+        }
+        self.names.remove(folder);
+        if !name.is_empty() && name != folder {
+            self.names.insert(folder.to_string(), name);
+        }
+        Ok(())
     }
 
     pub fn two_shortcuts(&self) -> bool {
@@ -84,6 +126,11 @@ impl Settings {
         }
         self
     }
+}
+
+/// The same name, whatever the capitals: Windows' folders are like that too.
+fn same(one: &str, other: &str) -> bool {
+    one.to_lowercase() == other.to_lowercase()
 }
 
 /// Where everything is kept: `Dogear` in your own folder, or `DOGEAR_HOME` for trying things.
@@ -132,6 +179,34 @@ mod tests {
         assert_eq!(settings.apps.len(), 1);
         assert_eq!(settings.project("TRIBUTARY.EXE"), Some("Git"));
         assert!(settings.add("a.exe", "  ").is_err());
+    }
+
+    #[test]
+    fn a_project_has_the_name_you_give_it_and_keeps_its_folder() {
+        let root = tempfile::tempdir().unwrap();
+        for folder in ["Editor", "Garden", ".live"] {
+            fs::create_dir(root.path().join(folder)).unwrap();
+        }
+        let mut settings = Settings::default();
+        settings.add("editor.exe", "Editor").unwrap();
+        settings.add("paint.exe", "Paint").unwrap();
+        assert_eq!(settings.projects(root.path()), ["Editor", "Garden", "Paint"]);
+        settings.call("Editor", "  Lantern   Town ", root.path()).unwrap();
+        assert_eq!((settings.name_of("Editor"), settings.name_of("Paint")), ("Lantern Town", "Paint"));
+        // The same game, packaged: by the project's name, or its folder's.
+        settings.add("town.exe", "lantern town").unwrap();
+        settings.add("town2.exe", "EDITOR").unwrap();
+        assert_eq!((settings.project("town.exe"), settings.project("town2.exe")), (Some("Editor"), Some("Editor")));
+        for (project, taken) in
+            [("Editor", "paint"), ("Editor", "Garden"), ("Paint", "Lantern Town"), ("Paint", "editor")]
+        {
+            assert!(settings.call(project, taken, root.path()).is_err(), "{project} {taken}");
+        }
+        for none in ["", "Editor"] {
+            settings.call("Editor", "Town", root.path()).unwrap();
+            settings.call("Editor", none, root.path()).unwrap();
+            assert!(settings.names.is_empty(), "{none}");
+        }
     }
 
     #[test]

@@ -19,6 +19,8 @@ export interface Settings {
   seconds: number;
   paused: boolean;
   apps: AppRule[];
+  /** What you call the projects, by their folders' names. */
+  names: Record<string, string>;
   /** Look for new versions of Dogear by itself. */
   autoUpdate: boolean;
 }
@@ -66,6 +68,8 @@ export interface NoteView {
   exe: string;
   window: string;
   project: string | null;
+  /** The projects there are, for an app that isn't on the list. */
+  projects: string[];
   /** The clip is saved too, not only the picture. */
   video: boolean;
   /** What switches between an image and a video. */
@@ -198,6 +202,8 @@ export const openApps = () => invoke<Target[]>("open_apps");
 export const appPicture = (exe: string) => invoke<string | null>("app_picture", { exe });
 export const addApp = (exe: string, project: string) => invoke<void>("add_app", { exe, project });
 export const removeApp = (exe: string) => invoke<void>("remove_app", { exe });
+/** An empty name gives it its folder's name again. */
+export const nameProject = (project: string, name: string) => invoke<void>("name_project", { project, name });
 export const setSeconds = (seconds: number) => invoke<void>("set_seconds", { seconds });
 export const setPaused = (paused: boolean) => invoke<void>("set_paused", { paused });
 export const setShortcut = (shortcut: string) => invoke<void>("set_shortcut", { shortcut });

@@ -23,6 +23,7 @@ const NOTE: NoteView = {
   exe: "lantern.exe",
   window: "Lantern",
   project: "Lantern",
+  projects: [],
   video: false,
   shortcut: "Alt+Q",
   again: true,

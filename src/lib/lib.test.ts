@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestedProject } from "./names";
+import { inWords, suggestedProject } from "./names";
 import { ago, secondsFrom, when } from "./notes";
 import { shortcutFrom } from "./shortcut";
 
@@ -34,6 +34,25 @@ describe("reading a shortcut", () => {
 
 it("suggests a project from the program's name", () => {
   expect(suggestedProject("feast-of_the forgotten.exe")).toBe("Feast of the forgotten");
+});
+
+it("suggests the project that's there for another program of the same app", () => {
+  const known = ["Paint", "Lantern Town"];
+  for (const exe of ["lanterntown.exe", "LanternTown-Win64-Shipping.exe", "lantern_town.exe"]) {
+    expect(suggestedProject(exe, known)).toBe("Lantern Town");
+  }
+  expect([suggestedProject("paintbox.exe", known), suggestedProject("???.exe", ["!"])]).toEqual(["Paintbox", "???"]);
+});
+
+it("writes a program's name as a person would", () => {
+  expect(["LanternTown", "HouseOfTheLantern", "Town_2", "Lantern Of Town", "lantern", ""].map(inWords)).toEqual([
+    "Lantern Town",
+    "House of the Lantern",
+    "Town 2",
+    "Lantern Of Town",
+    "lantern",
+    "",
+  ]);
 });
 
 it("reads when a frame was, from the shortcut", () => {

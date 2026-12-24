@@ -137,6 +137,8 @@ An app can also tell Dogear where you were in it, its git branch and the end of 
 2. Download `x64-setup.exe`, or `arm64-setup.exe` for Windows on ARM, and open it. Windows may warn that it doesn't know the
    setup, as it isn't signed with a certificate yet: choose **More info**, then **Run anyway**.
 3. Go to the app you want to make notes in and press **Alt+Q**. Dogear asks for a project name, and adds the app.
+   Give two programs of the same app the same name, and their notes stay together. You can rename the project later, with the
+   pencil at the top left.
 
 Dogear looks for a new version every six hours, and installs it when you restart or quit it. A beta gets the next betas. You
 can change both in the settings. Uninstalling Dogear leaves your notes and settings where they are.

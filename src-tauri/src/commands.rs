@@ -80,6 +80,12 @@ pub fn remove_app(app: AppHandle, dogear: State<'_, Dogear>, exe: String) -> Res
     Ok(())
 }
 
+/// Names a project. It keeps its folder, and an empty name gives it the folder's name again.
+#[tauri::command(async)]
+pub fn name_project(app: AppHandle, dogear: State<'_, Dogear>, project: String, name: String) -> Result<()> {
+    dogear.change_settings(&app, |settings| settings.call(&project, &name, dogear.store.root()))
+}
+
 #[tauri::command(async)]
 pub fn set_seconds(app: AppHandle, dogear: State<'_, Dogear>, seconds: u64) -> Result<()> {
     dogear.change_settings(&app, |settings| {

@@ -34,7 +34,7 @@ body.window-notebook,
 
 .sidebar {
   flex: none;
-  width: 200px;
+  width: 240px;
   padding: 4px 10px 14px;
   overflow: auto;
 }
@@ -60,6 +60,11 @@ body.window-notebook,
   font-weight: 500;
   color: var(--text);
   background: var(--bg-hover);
+}
+
+/* As wide as the pictures made of lights, so the words start in the same place. */
+.sidebar .icon {
+  margin: 0 1px;
 }
 
 /* The room above and below is for letters like g, which would be cut off. */
@@ -173,7 +178,7 @@ body.window-notebook,
 
 @media (max-width: 900px) {
   .sidebar {
-    width: 172px;
+    width: 190px;
   }
 
   .list {

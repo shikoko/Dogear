@@ -1,0 +1,105 @@
+/* Which project the sidebar is about, at its top. */
+.project-switch {
+  /* Beside the arrows that say there are others. */
+  --pen: 30px;
+  margin-bottom: 18px;
+}
+
+.project-switch.only {
+  --pen: 6px;
+}
+
+.project-switch .chosen {
+  position: relative;
+}
+
+.sidebar .project-switch .pixel,
+.sidebar .project-switch .pixel:hover:enabled {
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+}
+
+/* The only project: there's nothing to choose. */
+.sidebar .project-switch .pixel:disabled {
+  opacity: 1;
+}
+
+.project-switch .pixel .dots {
+  color: var(--text-muted);
+}
+
+/* Room for the pencil. */
+.project-switch .chosen:has(.pen) b {
+  margin-right: 30px;
+}
+
+.sidebar .project-switch .pen,
+.sidebar .project-switch .pen:hover:enabled {
+  position: absolute;
+  top: 6px;
+  right: var(--pen);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.project-switch .dots.pencil {
+  color: var(--text-faint);
+}
+
+.project-switch .pen:is(:hover, :focus-visible) .dots.pencil {
+  color: var(--accent);
+}
+
+/* A button this small has no room for the lights. */
+.project-switch .pen:hover:enabled::after {
+  content: none;
+}
+
+.project-switch .menu {
+  margin-top: 2px;
+  padding: 6px;
+  background: var(--bg-raised);
+}
+
+.sidebar .menu button:last-child {
+  margin: 0;
+}
+
+.sidebar .menu button:hover:enabled {
+  background: var(--bg-raised-hover);
+}
+
+.sidebar .menu .to-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+}
+
+.project-switch input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font-weight: 600;
+  border-radius: 0;
+}
+
+.project-switch input:focus-visible {
+  outline-offset: -2px;
+}
+
+.project-switch p {
+  margin: 6px 12px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}

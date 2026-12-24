@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Overview, Target } from "./api";
 import { Wordmark } from "./dots";
 import { CrossIcon, GearIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RestoreIcon } from "./icons";
+import { useNameOf } from "./useNameOf";
 import "./styles/top-bar.css";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
 /** The notebook's title bar: the settings, what's being recorded now, and the window's own buttons. */
 export function TopBar({ now, onPause, settings, onSettings, onUpdate }: Props) {
   const { paused } = now.settings;
+  const nameOf = useNameOf();
   return (
     <header className="top-bar" data-tauri-drag-region>
       <Wordmark />
@@ -36,7 +38,7 @@ export function TopBar({ now, onPause, settings, onSettings, onUpdate }: Props) 
         </button>
       )}
       <span className={now.recording && !paused ? "recording on" : "recording"} role="status">
-        {recordingWords(now)}
+        {recordingWords(now, nameOf)}
       </span>
       <button
         type="button"
@@ -52,8 +54,11 @@ export function TopBar({ now, onPause, settings, onSettings, onUpdate }: Props) 
   );
 }
 
-function recordingWords({ settings, recording, waitingFor }: Overview): string {
-  const project = ({ exe }: Target) => settings.apps.find((app) => app.exe === exe)?.project ?? exe;
+function recordingWords({ settings, recording, waitingFor }: Overview, nameOf: (project: string) => string): string {
+  const project = ({ exe }: Target) => {
+    const app = settings.apps.find((app) => app.exe === exe);
+    return app ? nameOf(app.project) : exe;
+  };
   if (settings.paused) return "Recording is paused";
   if (waitingFor) return `Waiting for ${project(waitingFor)} to open`;
   return recording ? `Recording ${project(recording)}` : "Not recording";

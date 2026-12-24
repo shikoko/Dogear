@@ -36,15 +36,6 @@ export function newByProject(notes: Listed[]): [string, Listed[]][] {
   return [...found].sort(([a], [b]) => a.localeCompare(b));
 }
 
-/** Each project, with how many of its notes aren't fixed yet. */
-export function projects(notes: Listed[]): [string, number][] {
-  const open = new Map<string, number>();
-  for (const { project, note } of notes) {
-    open.set(project, (open.get(project) ?? 0) + (note.status === "fixed" ? 0 : 1));
-  }
-  return [...open].sort(([a], [b]) => a.localeCompare(b));
-}
-
 /** What you paste to Claude: your words, the version you saw it in, and where the rest is. */
 export function forClaude(notes: Listed[]): string {
   const about = "note.md says where the pictures are and what to do when it's fixed.";
