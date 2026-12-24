@@ -46,7 +46,7 @@ chose it on 2026-12-24 over an overview with every note in it. It shows one note
 side by side, and the video playing in place of Before. Notes on the same branch come one after another, with what to do
 first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note, and can be undone
 for 45 seconds. A fixed note keeps its clip for a minute, so that undoing brings the clip back too. If Dogear quits within
-that minute, the clip stays.
+that minute, the clip goes at the next start.
 
 Choices made on the way:
 
@@ -113,15 +113,12 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 - The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
 - Pressing the shortcut twice in the real app, slowly and quickly.
-- The notebook in the real app: the pictures and the clip show, copying works, Claude's changes appear by themselves, and
-  Fixed, Still wrong, opening the folder and deleting do what they say.
-- The view for checking notes in the real app: the video beside the After picture, going on to the next note, undoing both
-  Fixed and Still wrong, and the clip going to the Recycle Bin a minute after Fixed.
+- The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
+  picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
 - Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
 - The seconds after the shortcut, in the real app.
-- A game that tells Dogear where you are: Feast of the Forgotten's own side isn't written yet.
+- A game that tells Dogear where you are. It was only tried with made-up live files.
 - How much processor and graphics card time following a window takes.
-- Memory while a clip is made: the encoder's queue has no limit, so a 10-second clip could briefly take about 450 MB.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
@@ -131,7 +128,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
-- The new look on Windows: its fonts, the lights at different screen scales, and dragging the window by Dogear's name.
+- Dragging the window by Dogear's name.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 
 ## Checking from Linux
