@@ -3,7 +3,7 @@
 
 use std::sync::atomic::Ordering;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, TimeDelta};
 use serde::Serialize;
@@ -38,8 +38,8 @@ pub struct Pending {
     /// The shortcut was pressed again: the clip is wanted too, not only the picture.
     video: bool,
     kept: Kept,
-    /// Why a video would have no clip, if it wouldn't.
-    no_clip: &'static str,
+    /// Why a video would have no clip, or a short one.
+    no_clip: String,
     problem: String,
 }
 
@@ -94,7 +94,7 @@ impl Pending {
 
     /// What's missing. An image has no clip to miss.
     fn problem(&self) -> String {
-        let no_clip = if self.video { self.no_clip } else { "" };
+        let no_clip = if self.video { self.no_clip.as_str() } else { "" };
         format!("{no_clip} {}", self.problem).trim().to_string()
     }
 
@@ -154,6 +154,20 @@ fn pressed_in(
     }
 }
 
+/// Why the clip is shorter than it's set to be. Recording starts again after you've been in
+/// another window, so soon after that there isn't much of it.
+fn cut_short(recorded: Duration, wanted: Duration) -> String {
+    let seconds = recorded.as_secs_f64().round();
+    if recorded + Duration::from_secs(1) >= wanted {
+        String::new()
+    } else if seconds < 1.0 {
+        TOO_SOON.into()
+    } else {
+        let s = if seconds == 1.0 { "" } else { "s" };
+        format!("This window had only been in front for {seconds} second{s}, so the video is that short.")
+    }
+}
+
 /// From an image to a video, and back.
 fn switch(app: &AppHandle, dogear: &Dogear) {
     if let Some(pending) = lock(&dogear.pending).as_mut().filter(|pending| pending.project.is_some()) {
@@ -179,7 +193,7 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
         project,
         video: false,
         kept: Kept::default(),
-        no_clip: "",
+        no_clip: String::new(),
         problem: String::new(),
     };
     if pending.project.is_some() {
@@ -187,9 +201,8 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
             pending.problem = PAUSED.into();
         } else {
             (pending.kept.frames, pending.kept.length) = dogear.recorder.clip(hwnd, now);
-            if pending.kept.frames.is_empty() {
-                pending.no_clip = TOO_SOON;
-            }
+            let recorded = if pending.kept.frames.is_empty() { Duration::ZERO } else { pending.kept.length };
+            pending.no_clip = cut_short(recorded, Duration::from_secs(settings.seconds));
             pending.take_still();
         }
     }
@@ -218,7 +231,7 @@ pub fn add_and_note(app: AppHandle, dogear: State<'_, Dogear>, project: String) 
     if settings.paused {
         pending.problem = PAUSED.into();
     } else {
-        pending.no_clip = JUST_ADDED;
+        pending.no_clip = JUST_ADDED.into();
         pending.take_still();
     }
     Ok(Some(pending.view(settings.shortcut)))
@@ -278,9 +291,8 @@ fn close(app: &AppHandle, hwnd: isize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
-    fn pending(video: bool, no_clip: &'static str) -> Pending {
+    fn pending(video: bool, no_clip: &str) -> Pending {
         Pending {
             number: 1,
             target: Target { hwnd: 0, pid: 0, exe: "a.exe".into(), title: "A".into() },
@@ -288,7 +300,7 @@ mod tests {
             project: Some("A".into()),
             video,
             kept: Kept { length: Duration::from_secs(10), ..Kept::default() },
-            no_clip,
+            no_clip: no_clip.into(),
             problem: "The picture failed.".into(),
         }
     }
@@ -297,6 +309,13 @@ mod tests {
     fn an_image_says_nothing_about_a_clip() {
         let note = pending(false, TOO_SOON).note("Hi");
         assert_eq!((note.clip_seconds, note.problem.as_str()), (0.0, "The picture failed."));
+    }
+
+    #[test]
+    fn a_short_video_says_why() {
+        let after = |ms| cut_short(Duration::from_millis(ms), Duration::from_secs(10));
+        assert_eq!((after(10_000).as_str(), after(9_200).as_str(), after(300).as_str()), ("", "", TOO_SOON));
+        assert!(after(2_080).contains("for 2 seconds,") && after(1_000).contains("for 1 second,"));
     }
 
     #[test]
