@@ -22,6 +22,8 @@ All in `src-tauri/src`, with tests:
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
+| `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
+| `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `preview.rs` | The pictures shown in the note box and the settings |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
@@ -122,6 +124,9 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
+- A real update from one published version to the next. GitHub's Windows machines install, update and uninstall the setup
+  in every build, but nothing is published yet.
+- The setup's window on a real PC, and installing for everyone, where Windows asks for an administrator.
 - The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
 - Pressing the shortcut twice in the real app, slowly and quickly.
 - The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
@@ -161,4 +166,4 @@ The app itself doesn't start there: it needs WebView2.
 - **Take me there**, from a note to the place in the game. The game tells Dogear the position.
   The game already has the commands `go`, `weather`, `night` and `townday`.
 - Add-ons for Tributary and MATHOM: the version, which screen is open, recent errors.
-- An installer and updates, like Tributary's. macOS and Linux.
+- macOS and Linux.

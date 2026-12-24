@@ -11,10 +11,11 @@ interface Props {
   /** The settings are showing. */
   settings: boolean;
   onSettings: () => void;
+  onUpdate: () => void;
 }
 
 /** The notebook's title bar: the settings, what's being recorded now, and the window's own buttons. */
-export function TopBar({ now, onPause, settings, onSettings }: Props) {
+export function TopBar({ now, onPause, settings, onSettings, onUpdate }: Props) {
   const { paused } = now.settings;
   return (
     <header className="top-bar" data-tauri-drag-region>
@@ -29,6 +30,11 @@ export function TopBar({ now, onPause, settings, onSettings }: Props) {
       >
         <GearIcon />
       </button>
+      {now.update.stage === "ready" && (
+        <button type="button" className="update" title={`Version ${now.update.found} is ready`} onClick={onUpdate}>
+          Restart to update
+        </button>
+      )}
       <span className={now.recording && !paused ? "recording on" : "recording"} role="status">
         {recordingWords(now)}
       </span>

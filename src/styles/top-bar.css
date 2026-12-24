@@ -12,6 +12,13 @@
   pointer-events: none;
 }
 
+/* Something needs you, so it's yellow. */
+.top-bar .update {
+  height: 30px;
+  margin-left: 14px;
+  color: var(--accent);
+}
+
 .recording {
   display: flex;
   align-items: center;

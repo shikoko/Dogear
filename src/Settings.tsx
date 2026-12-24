@@ -2,6 +2,7 @@ import * as api from "./api";
 import { AddApp } from "./AddApp";
 import { AppCard } from "./AppCard";
 import { ShortcutField } from "./ShortcutField";
+import { Updates } from "./Updates";
 import "./styles/settings.css";
 
 interface Props {
@@ -60,6 +61,8 @@ export function Settings({ now, change }: Props) {
           <strong className="folder">{now.folder}</strong>
         </div>
       </div>
+
+      <Updates update={now.update} auto={settings.autoUpdate} change={change} />
     </main>
   );
 }

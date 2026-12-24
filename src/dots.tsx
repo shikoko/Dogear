@@ -63,20 +63,21 @@ export const VideoDots = () => (
   <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} className="video" />
 );
 
-/** Dogear's name, with the folded corner after it. */
-export const Wordmark = () => (
-  <Dots
-    rows={[
-      "####...###...####.#####..###..####..+++",
-      "#...#.#...#.#.....#.....#...#.#...#..++",
-      "#...#.#...#.#.....#.....#...#.#...#...+",
-      "#...#.#...#.#..##.####..#####.####.....",
-      "#...#.#...#.#...#.#.....#...#.#.#......",
-      "#...#.#...#.#...#.#.....#...#.#..#.....",
-      "####...###...####.#####.#...#.#...#....",
-    ]}
-    size={2.9}
-    className="wordmark"
-    label="Dogear"
-  />
-);
+const NAME = [
+  "####...###...####.#####..###..####..+++",
+  "#...#.#...#.#.....#.....#...#.#...#..++",
+  "#...#.#...#.#.....#.....#...#.#...#...+",
+  "#...#.#...#.#..##.####..#####.####.....",
+  "#...#.#...#.#...#.#.....#...#.#.#......",
+  "#...#.#...#.#...#.#.....#...#.#..#.....",
+  "####...###...####.#####.#...#.#...#....",
+];
+
+/** Dogear's name, with the folded corner after it. `lit` is how much of it is lit from the left, from 0 to 1. */
+export function Wordmark({ size = 2.9, lit = 1 }: { size?: number; lit?: number }) {
+  const rows = NAME.map((row) => {
+    const until = Math.round(row.length * lit);
+    return row.slice(0, until) + ".".repeat(row.length - until);
+  });
+  return <Dots rows={rows} size={size} className="wordmark" label="Dogear" />;
+}

@@ -1,0 +1,101 @@
+import type { Page } from "@playwright/test";
+import type { Listed, NoteView, Overview, Status } from "../src/api";
+import type { Info } from "../src-tauri/setup/ui/api";
+
+/** What the pages are told. A function here would be lost on its way into the page, so it's all data. */
+export interface Answers {
+  /** Which window the page is in. */
+  label: "notebook" | "note" | "setup";
+  overview?: Overview;
+  notes?: Listed[];
+  noteBox?: NoteView;
+  info?: Info;
+  /** Commands that fail, and what they say. */
+  fails?: Record<string, string>;
+  /** Commands that never come back, to look at the progress. */
+  hangs?: string[];
+  others?: Record<string, unknown>;
+}
+
+/** The commands the page sent, in order: "close_note", and what it sent with it. */
+export const sent = (page: Page) => page.evaluate(() => (window as unknown as { sent: [string, unknown][] }).sent);
+
+export async function openPage(page: Page, answers: Answers) {
+  await page.addInitScript(standIn, answers);
+  await page.goto(answers.label === "setup" ? "http://localhost:4174" : "http://localhost:4173");
+}
+
+/** Takes the place of Tauri in the page. It runs there, so it can't use anything from this file. */
+function standIn(answers: Answers) {
+  const listeners: Record<string, number[]> = {};
+  const callbacks = new Map<number, (event: unknown) => void>();
+  const sent: [string, unknown][] = [];
+  const notes = answers.notes ?? [];
+
+  function changed() {
+    for (const id of listeners.changed ?? []) callbacks.get(id)?.({ event: "changed", id, payload: null });
+  }
+  function move(args: { id?: string }, status: Status) {
+    const found = notes.find((it) => it.id === args.id);
+    if (found) found.note.status = status;
+    changed();
+  }
+
+  async function invoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    if (command === "plugin:event|listen") {
+      (listeners[String(args.event)] ??= []).push(Number(args.handler));
+      return args.handler;
+    }
+    if (command === "plugin:window|is_maximized") return false;
+    if (command.startsWith("plugin:event|")) return null;
+    sent.push([command, args]);
+    if (answers.hangs?.includes(command)) return new Promise(() => {});
+    const failure = answers.fails?.[command];
+    if (failure) throw failure;
+    if (answers.others && command in answers.others) return answers.others[command];
+    if (command === "overview") return answers.overview;
+    if (command === "notes") return structuredClone(notes);
+    if (command === "note_box") return answers.noteBox;
+    if (command === "info") return answers.info;
+    if (command === "check_folder") return { ok: true, problem: null };
+    if (command === "running") return false;
+    if (command === "given_to_claude" || command === "send_back") move(args, "claude");
+    if (command === "close_note") move(args, "fixed");
+    return null;
+  }
+
+  let last = 0;
+  Object.assign(window, {
+    sent,
+    __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
+    __TAURI_INTERNALS__: {
+      invoke,
+      metadata: { currentWindow: { label: answers.label }, currentWebview: { label: answers.label } },
+      transformCallback: (callback: (event: unknown) => void) => {
+        callbacks.set(++last, callback);
+        return last;
+      },
+      unregisterCallback: (id: number) => callbacks.delete(id),
+      // Every picture is a grey one: there are no files behind the page.
+      convertFileSrc: () => "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>",
+    },
+  });
+}
+
+/** Text that's cut off without the "…" that says so, and anything that makes the page itself scroll sideways. */
+export function cutOff(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    if (document.documentElement.scrollWidth > window.innerWidth) found.push("The page is wider than its window");
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      const text = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+      const style = getComputedStyle(element);
+      if (!text || style.visibility === "hidden" || element.offsetWidth === 0) continue;
+      const box = element.getBoundingClientRect();
+      const said = style.textOverflow === "ellipsis" || style.webkitLineClamp !== "none";
+      const over = element.scrollWidth > element.clientWidth + 1 && style.display !== "inline" && !said;
+      if (over || box.right > window.innerWidth + 1) found.push(`"${element.textContent?.trim().slice(0, 60)}"`);
+    }
+    return found;
+  });
+}

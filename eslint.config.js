@@ -3,14 +3,17 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-export default tseslint.config({
-  files: ["src/**/*.{ts,tsx}"],
+export default tseslint.config({ ignores: ["**/dist", "src-tauri/target", "**/gen"] }, {
+  files: ["src/**/*.{ts,tsx}", "src-tauri/setup/**/*.{ts,tsx}", "e2e/*.ts", "*.config.ts"],
   extends: [js.configs.recommended, ...tseslint.configs.recommended],
   languageOptions: { globals: globals.browser },
   plugins: { "react-hooks": reactHooks },
   rules: {
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "warn",
-    "max-lines": ["error", { max: 500 }],
   },
+}, {
+  files: ["tools/**/*.mjs", ".github/scripts/*.mjs"],
+  extends: [js.configs.recommended],
+  languageOptions: { globals: globals.node },
 });

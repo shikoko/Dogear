@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, Wry};
 
 use crate::capture::lock;
 use crate::state::Dogear;
-use crate::windows;
+use crate::{updates, windows};
 
 /// The menu's Pause recording, to tick when it's paused from the notebook.
 struct Pause(CheckMenuItem<Wry>);
@@ -53,12 +53,14 @@ pub fn set_paused(app: &AppHandle, paused: bool) -> crate::error::Result<()> {
     Ok(())
 }
 
-/// Quits once a note that's being saved has its picture and clip.
+/// Quits once a note that's being saved has its picture and clip, and installs a new version
+/// if there's one waiting.
 fn save_and_quit(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let dogear = app.state::<Dogear>();
         let _saved = lock(&dogear.saving);
+        updates::install_on_quit(&app);
         app.exit(0);
     });
 }
