@@ -3,7 +3,6 @@
 
 use chrono::{DateTime, Local, TimeDelta};
 
-use crate::capture::lock;
 use crate::error::Result;
 use crate::fix_files::is_here;
 use crate::note::{Note, Status};
@@ -34,7 +33,7 @@ impl Store {
 
     fn bin_videos_if_old(&self, project: &str, id: &str, now: DateTime<Local>) -> Result<bool> {
         // Held to the end: you may be asking to check it again.
-        let _one = lock(&self.changing);
+        let _turn = self.turn();
         let folder = self.folder(project, id)?;
         let mut note = read(&folder)?;
         if note.status != Status::Fixed {
