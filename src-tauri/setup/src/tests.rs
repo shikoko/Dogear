@@ -65,3 +65,33 @@ fn updates_the_dogear_that_asked() {
     assert!(target(&installs[1..], None).is_some_and(|install| install.everyone));
     assert_eq!(Launch::default().installed, None);
 }
+
+/// Windows' own `findstr`, under another name: it waits for something to read, whatever it's told to look for.
+#[cfg(windows)]
+#[test]
+fn an_ai_working_with_dogear_isnt_dogear_being_open() {
+    use std::process::{Command, Stdio};
+
+    // Wine has no PowerShell to ask.
+    if windows_registry::CURRENT_USER.open("Software\\Wine").is_ok() {
+        return;
+    }
+    let name = format!("dogear-test-{}.exe", std::process::id());
+    let program = std::env::temp_dir().join(&name);
+    let windows = std::env::var("SystemRoot").unwrap();
+    std::fs::copy(std::path::Path::new(&windows).join("System32\\findstr.exe"), &program).unwrap();
+    let start = |word: &str| Command::new(&program).arg(word).stdin(Stdio::piped()).spawn().unwrap();
+    let open = || crate::platform::is_open(&name);
+
+    let before = open();
+    let mut for_an_ai = start("mcp");
+    let with_an_ai = open();
+    let mut dogear = start("hello");
+    let with_both = open();
+    for started in [&mut for_an_ai, &mut dogear] {
+        started.kill().unwrap();
+        started.wait().unwrap();
+    }
+    std::fs::remove_file(&program).unwrap();
+    assert_eq!((before, with_an_ai, with_both), (false, false, true));
+}
