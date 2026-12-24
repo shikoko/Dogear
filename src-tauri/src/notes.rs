@@ -1,31 +1,32 @@
 //! What the notebook does with the notes, and noticing when Claude changes one.
 
-use std::collections::HashMap;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::capture::lock;
 use crate::error::{Error, Result};
-use crate::note::Status;
 use crate::state::{CHANGED, Dogear};
 use crate::store::Listed;
 use crate::windows;
 
 const LOOK_EVERY: Duration = Duration::from_millis(1500);
 
-/// How long a fixed note keeps its clip, in case Fixed is undone. The notebook offers that for
-/// less long (UNDO_FOR in Checking.tsx).
-const KEEP_CLIP: Duration = Duration::from_secs(60);
+/// How often it looks for videos that aren't needed any more.
+const TIDY_EVERY: Duration = Duration::from_secs(60 * 60);
 
-/// Tidies up after last time. Then, while the notebook is showing, tells it when a note changed: Claude edits the files.
+/// While the notebook is showing, tells it when a note changed: Claude edits the files. Tidies up now and then, too.
 pub fn watch(app: AppHandle) {
     thread::spawn(move || {
-        app.state::<Dogear>().store.bin_clips_left_behind();
         let mut seen = None;
+        let mut tidied: Option<Instant> = None;
         loop {
+            if tidied.is_none_or(|at| at.elapsed() >= TIDY_EVERY) {
+                app.state::<Dogear>().store.bin_old_videos(Local::now());
+                tidied = Some(Instant::now());
+            }
             thread::sleep(LOOK_EVERY);
             if windows::notebook_showing(&app) {
                 let stamp = Some(app.state::<Dogear>().store.stamp());
@@ -50,32 +51,10 @@ pub fn given_to_claude(app: AppHandle, dogear: State<'_, Dogear>, project: Strin
     changed(&app)
 }
 
-/// It's fixed. The clip goes to the Recycle Bin a minute later.
 #[tauri::command(async)]
 pub fn close_note(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
-    dogear.store.change(&project, &id, |note| note.status = Status::Fixed)?;
-    changed(&app)?;
-    let (note, now) = ((project, id), Instant::now());
-    lock(&dogear.fixed).insert(note.clone(), now);
-    thread::spawn(move || {
-        thread::sleep(KEEP_CLIP);
-        let dogear = app.state::<Dogear>();
-        // Undone and marked fixed again since: that has a minute of its own.
-        if take_if_latest(&mut lock(&dogear.fixed), &note, now) {
-            // If it can't be, the clip stays and the note still shows it.
-            let _ = dogear.store.bin_clip_if_fixed(&note.0, &note.1);
-            let _ = changed(&app);
-        }
-    });
-    Ok(())
-}
-
-fn take_if_latest(fixed: &mut HashMap<(String, String), Instant>, note: &(String, String), at: Instant) -> bool {
-    let latest = fixed.get(note) == Some(&at);
-    if latest {
-        fixed.remove(note);
-    }
-    latest
+    dogear.store.close(&project, &id)?;
+    changed(&app)
 }
 
 /// Takes back Fixed or Still wrong.
@@ -112,21 +91,4 @@ pub fn open_note_folder(app: AppHandle, dogear: State<'_, Dogear>, project: Stri
 fn changed(app: &AppHandle) -> Result<()> {
     app.emit(CHANGED, ())?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fixed_again_after_undo_starts_the_minute_again() {
-        let note = ("A".to_string(), "1".to_string());
-        let first = Instant::now();
-        let second = first + Duration::from_secs(20);
-        let mut fixed = HashMap::from([(note.clone(), first)]);
-        fixed.insert(note.clone(), second);
-        assert!(!take_if_latest(&mut fixed, &note, first));
-        assert!(take_if_latest(&mut fixed, &note, second));
-        assert!(fixed.is_empty());
-    }
 }

@@ -39,7 +39,7 @@ beforeEach(() => {
   api.notes.mockImplementation(async () => disk);
   api.onChanged.mockResolvedValue(() => {});
   api.closeNote.mockImplementation(async ({ id }: Listed) => put(id, { status: "fixed" }));
-  api.checkAgain.mockImplementation(async ({ id }: Listed) => put(id, { status: "check", stillWrong: [], fixBranch: "fix/town" }));
+  api.checkAgain.mockImplementation(async ({ id }: Listed) => put(id, { status: "check", fix: "Tried", stillWrong: [], fixBranch: "fix/town" }));
   api.sendBack.mockImplementation(async ({ id }: Listed, text: string) =>
     put(id, { status: "claude", fix: "", fixBranch: "", stillWrong: [{ fix: "Tried", fixBranch: "fix/town", text }] }),
   );
@@ -70,14 +70,13 @@ describe("checking notes", () => {
     expect(screen.getByAltText("Claude's picture of it fixed").getAttribute("src")).toContain("fix.png");
   });
 
-  it("goes through a branch before the next one, and says when there's nothing left", async () => {
+  it("goes through a branch before the next one, and ends on all the answers", async () => {
     await check(...three());
-    for (const next of ["Light", "Rain", undefined]) {
+    for (const next of ["Light", "Rain", "3 fixed"]) {
       fireEvent.click(button("Fixed"), { detail: 1 });
       await vi.waitFor(() => expect(title()).toBe(next));
     }
     expect(api.closeNote.mock.calls.map(([it]) => (it as Listed).id)).toEqual(["1", "3", "2"]);
-    expect(screen.getByText("That was the last one")).toBeTruthy();
   });
 
   it("doesn't close the next note too on a double click", async () => {
@@ -94,6 +93,72 @@ describe("checking notes", () => {
     expect(api.checkAgain.mock.calls[0]?.[0]).toMatchObject({ id: "1" });
     expect(title()).toBe("Bench");
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("goes back to a note you've answered, and changes the answer", async () => {
+    const user = await check(...three());
+    await user.click(button("Fixed"));
+    expect(title()).toBe("Light");
+    await user.keyboard("{ArrowLeft}");
+    expect(title()).toBe("Bench");
+    expect(screen.getByText("You said it's fixed.")).toBeTruthy();
+    expect(button("Fixed").getAttribute("aria-pressed")).toBe("true");
+    await user.keyboard("f");
+    expect(api.closeNote).toHaveBeenCalledOnce();
+    await user.keyboard("wToo dark{Enter}");
+    await vi.waitFor(() => expect(title()).toBe("Light"));
+    await user.click(button("Bench"));
+    expect(screen.getByText("You sent it back to Claude.")).toBeTruthy();
+    // Claude's side as it was, though the note has set that fix aside.
+    expect(screen.getByText("Tried")).toBeTruthy();
+    expect(screen.getByText("Too dark")).toBeTruthy();
+    // What you said is there to change, and replaces what was said before.
+    await user.keyboard("w at night{Enter}");
+    await vi.waitFor(() => expect(api.sendBack.mock.calls.at(-1)?.[1]).toBe("Too dark at night"));
+    expect(api.checkAgain).toHaveBeenCalledOnce();
+    await user.click(button("Bench"));
+    await user.click(button("Fixed"));
+    await vi.waitFor(() => expect(disk[0]?.note.status).toBe("fixed"));
+    expect(api.checkAgain).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends on every answer, copies what's still wrong, and lets you change one", async () => {
+    const user = await check(...three());
+    await user.keyboard("f");
+    await vi.waitFor(() => expect(title()).toBe("Light"));
+    await user.keyboard("wStill bright{Enter}");
+    await vi.waitFor(() => expect(title()).toBe("Rain"));
+    await user.keyboard("f");
+    await vi.waitFor(() => expect(title()).toBe("2 fixed, 1 still wrong"));
+    await user.click(button("Copy 1 still wrong for Claude"));
+    expect(writeText.mock.calls.at(-1)?.[0]).toContain("Light");
+    expect(screen.getByText("Copied. Paste it to Claude.")).toBeTruthy();
+    await user.keyboard("{ArrowLeft}");
+    expect(title()).toBe("Rain");
+    await user.keyboard("{ArrowRight}");
+    expect(title()).toBe("2 fixed, 1 still wrong");
+    await user.click(within(screen.getByRole("list")).getByRole("button", { name: /^Light/ }));
+    expect(title()).toBe("Light");
+    await user.click(button("See all 3"));
+    await user.keyboard("{Control>}z{/Control}");
+    await vi.waitFor(() => expect(title()).toBe("Rain"));
+    expect(screen.queryByText("See all 3")).toBeNull();
+  });
+
+  it("keeps the round while you look elsewhere, until all of it is answered", async () => {
+    const user = await check(note("1", "Bench"), note("2", "Rain"));
+    const go = (name: RegExp) => user.click(within(screen.getByRole("navigation", { name: "Notebook" })).getByRole("button", { name }));
+    await user.click(button("Fixed"));
+    await go(/^All/);
+    await go(/^Check this/);
+    expect(screen.getByText("2 of 2")).toBeTruthy();
+    await user.click(button("Fixed"));
+    await user.click(button("Back to the notes"));
+    await go(/^Check this/);
+    expect(screen.getByText("Nothing to check")).toBeTruthy();
+    await go(/^Fixed/);
+    await user.click(button("Check again"));
+    expect(disk.filter((it) => it.note.status === "check")).toHaveLength(1);
   });
 
   it("sends notes back one by one, then copies them together", async () => {
@@ -179,7 +244,7 @@ describe("checking notes", () => {
     expect(title()).toBe("Light");
     await user.keyboard("f");
     await vi.waitFor(() => expect(title()).toBe("Rain"));
-    expect(screen.getByText("2 of 2")).toBeTruthy();
+    expect(screen.getByText("3 of 3")).toBeTruthy();
     await user.keyboard("{Control>}z{/Control}");
     await vi.waitFor(() => expect(title()).toBe("Light"));
   });

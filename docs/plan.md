@@ -47,9 +47,13 @@ open note beside it, with a big picture and the clip's frames.
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
 chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
 side by side, and the videos playing in their place. Notes on the same branch come one after another, with what to do
-first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note, and can be undone
-for 45 seconds. A fixed note keeps its clip for a minute, so that undoing brings the clip back too. If Dogear quits within
-that minute, the clip goes at the next start.
+first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note that's left. The
+answered ones stay in the row below, and you can go back to one and change its answer, with no time limit. After the last
+one, all the answers are shown together (`Summary.tsx`), with a button that copies what's still wrong for Claude. A round
+is over once you leave with nothing left to check. After that, **Check again** on an open note does the same.
+
+A fixed note keeps its videos for 7 days, so that checking it again brings them back too (`old_videos.rs`). `fixedAt` says
+since when. Dogear looks at the start and every hour.
 
 Nothing in this view moves from note to note: only the words scroll. **←** and **→** go to the previous and next note, **F**
 is Fixed, **W** is Still wrong, **Space** plays and pauses, and **Ctrl+Z** undoes (`useKeys.ts`). None of them do anything
@@ -58,7 +62,7 @@ while you type what's still wrong. There, Enter sends it, as in the note box, an
 **A note with a video gets an After video.** `note.md` asks Claude for one (`fixVideo`), with a picture (`fixPicture`) if
 it can't, and the reason (`whyNoAfter`). A note with only an image asks for a picture. Before and After start together and
 wait for each other at the end (`useTogether.ts`). `askedForVideo` says that Claude was asked, as older notes weren't. A
-video that goes back with **Still wrong** is kept, and all of a note's videos go to the Recycle Bin once it's fixed.
+video that goes back with **Still wrong** is kept, and all of a note's videos go to the Recycle Bin a week after it's fixed.
 `note.md` is written again each time a note is copied for Claude, so an older note asks for a video too.
 
 Choices made on the way:
@@ -113,7 +117,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 6. **The notebook window,** as in `docs/look.jpg`. Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
    its picture, the clip, what you said, and Claude's `fix`. Buttons by status:
    - New: **Copy for Claude** (copies a message with the path of `note.md`, and moves it to With Claude)
-   - Check this: **Fixed** (also bins the clip, a minute later) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
+   - Check this: **Fixed** (its videos go to the Recycle Bin a week later) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
      it back)
    - Any: open its folder, or delete it (to the Recycle Bin)
 
@@ -130,7 +134,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
 - Pressing the shortcut twice in the real app, slowly and quickly.
 - The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
-  picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
+  picture, going on to the next note and undoing Fixed and Still wrong.
+- Videos going to the Recycle Bin a week after Fixed, on Windows.
 - An After video in the real app: both videos starting together, and an MP4 that Claude made.
 - Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
 - The seconds after the shortcut, in the real app.

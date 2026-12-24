@@ -61,6 +61,7 @@ function standIn(answers: Answers) {
     if (command === "running") return false;
     if (command === "given_to_claude" || command === "send_back") move(args, "claude");
     if (command === "close_note") move(args, "fixed");
+    if (command === "check_again") move(args, "check");
     return null;
   }
 

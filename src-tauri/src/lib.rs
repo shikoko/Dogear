@@ -10,6 +10,7 @@ mod follow;
 pub mod note;
 mod note_box;
 mod notes;
+mod old_videos;
 mod pending;
 mod preview;
 pub mod ring;

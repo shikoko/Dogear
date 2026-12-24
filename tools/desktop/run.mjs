@@ -138,8 +138,8 @@ const steps = {
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
     await app.click("button", "Fixed");
     await until("Closing it", () => note().status === "fixed");
-    // A minute later, so that it can be undone.
-    await until("Throwing the video away", () => !existsSync(join(folder(), "clip.mp4")), 90);
+    // The video stays for a week, in case it's checked again.
+    if (!note().fixedAt || !existsSync(join(folder(), "clip.mp4"))) throw new Error("The video wasn't kept");
   },
 };
 

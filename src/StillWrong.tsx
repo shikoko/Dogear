@@ -2,9 +2,16 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { CopyDots } from "./dots";
 import "./styles/pixel-button.css";
 
+interface Props {
+  /** What you said before, to change it. */
+  said?: string;
+  onSend: (text: string) => Promise<void>;
+  onCancel: () => void;
+}
+
 /** Asks what's still wrong. */
-export function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Promise<void>; onCancel: () => void }) {
-  const [text, setText] = useState("");
+export function StillWrong({ said = "", onSend, onCancel }: Props) {
+  const [text, setText] = useState(said);
   const [sending, setSending] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   // Its buttons can be below the edge of the window.

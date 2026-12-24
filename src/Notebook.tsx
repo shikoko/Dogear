@@ -18,6 +18,8 @@ export function Notebook() {
   const [page, setPage] = useState<"notes" | "settings" | null>(null);
   const [filter, setFilter] = useState<Filter>({ status: null, project: null });
   const [picked, setPicked] = useState("");
+  /** The notes answered in this round of checking. */
+  const [done, setDone] = useState<string[]>([]);
   const [copied, setCopied] = useState<Copied | null>(null);
 
   if (!now || !notes) return null;
@@ -40,6 +42,8 @@ export function Notebook() {
   const copyNew = <CopyNew notes={listed} copied={copied} onCopy={(together) => void copyAll(together)} />;
 
   function show(next: Filter) {
+    // The round is over once you leave with nothing left to check.
+    if (checking && next.status !== "check" && listed.length === 0) setDone([]);
     setFilter(next);
     setCopied(null);
     setPage("notes");
@@ -68,7 +72,14 @@ export function Notebook() {
         />
         {showing === "settings" && <Settings now={now} change={change} />}
         {checking && (
-          <Checking key={filter.project} notes={shown(notes, { ...filter, status: null })} change={change} />
+          <Checking
+            key={filter.project}
+            notes={shown(notes, { ...filter, status: null })}
+            done={done}
+            onDone={setDone}
+            change={change}
+            onBack={() => show({ ...filter, status: null })}
+          />
         )}
         {showing === "notes" && !checking && open && (
           <>
