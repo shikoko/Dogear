@@ -44,6 +44,8 @@ body.window-note {
   bottom: 7px;
   left: 7px;
   gap: 4px;
+  /* A click on them opens the picture too. */
+  pointer-events: none;
 }
 
 .note .window .tags > span {
@@ -51,13 +53,6 @@ body.window-note {
   padding: 0 6px 0 5px;
   letter-spacing: 0;
   background: #0a0c11e6;
-}
-
-.note .middle img {
-  display: block;
-  width: 204px;
-  height: 100%;
-  object-fit: cover;
 }
 
 .note label {
@@ -161,6 +156,8 @@ body.window-note {
 }
 
 .note footer .end {
+  display: flex;
+  gap: 16px;
   margin-left: auto;
 }
 

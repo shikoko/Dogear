@@ -27,6 +27,10 @@
   color: var(--video);
 }
 
+.dots.pencil {
+  color: var(--accent);
+}
+
 .status-new {
   color: var(--new);
 }

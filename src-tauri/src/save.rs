@@ -10,6 +10,7 @@ use fast_image_resize::Resizer;
 use crate::capture::{Still, small_jpeg};
 use crate::clip::{self, Moment};
 use crate::error::Result;
+use crate::marks;
 use crate::ring::ClipFrame;
 use crate::store::{Listed, Store};
 
@@ -37,12 +38,19 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
         problems.push(format!("The app's log couldn't be saved: {problem}"));
     }
     if let Some(still) = &kept.still {
-        match picture(&made.folder, still) {
+        match picture(&made.folder, "picture.png", still) {
             Ok(name) => drop(store.change(&made.project, &made.id, |note| note.picture = name)?),
             Err(problem) => problems.push(problem.to_string()),
         }
+        let marked = (!made.note.marks.is_empty()).then(|| marks::drawn_on(still, &made.note.marks));
+        if let Some(marked) = &marked {
+            match picture(&made.folder, "marked.png", marked) {
+                Ok(name) => drop(store.change(&made.project, &made.id, |note| note.marked_picture = name)?),
+                Err(problem) => problems.push(format!("Your drawing couldn't be saved. {problem}")),
+            }
+        }
         // Without it, the list shows the full-size picture.
-        if let Ok(name) = thumbnail(&made.folder, still) {
+        if let Ok(name) = thumbnail(&made.folder, marked.as_ref().unwrap_or(still)) {
             store.change(&made.project, &made.id, |note| note.thumbnail = name)?;
         }
     }
@@ -73,8 +81,7 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
     Ok(())
 }
 
-fn picture(folder: &Path, still: &Still) -> Result<String> {
-    let name = "picture.png";
+fn picture(folder: &Path, name: &str, still: &Still) -> Result<String> {
     image::save_buffer(folder.join(name), &still.rgba, still.width, still.height, image::ColorType::Rgba8)?;
     Ok(name.into())
 }
@@ -104,6 +111,7 @@ fn pictures(folder: &Path, kept: &Kept) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::marks::{Mark, Shape};
     use crate::note::Note;
     use chrono::Local;
 
@@ -140,6 +148,22 @@ mod tests {
         // A computer without Windows' video encoder still gets all the rest, and is told why.
         assert_eq!(made.folder.join("clip.mp4").is_file(), !note.clip.is_empty());
         assert_ne!(note.clip.is_empty(), note.problem.is_empty(), "{}", note.problem);
+    }
+
+    #[test]
+    fn a_picture_you_drew_on_is_saved_with_and_without_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let marks = vec![Mark { shape: Shape::Circle, from: (0.25, 0.25), to: (0.75, 0.75) }];
+        let note = Note { text: "Here".into(), marks: marks.clone(), ..Note::default() };
+        let made = store.create("Feast", &note, Local::now()).unwrap();
+        let still = Still { width: 320, height: 200, rgba: [0u8, 0, 0, 255].repeat(320 * 200) };
+        finish(&store, &made, &Kept { still: Some(still), ..Kept::default() }).unwrap();
+
+        let note = store.list().remove(0).note;
+        assert_eq!((note.marked_picture.as_str(), note.marks), ("marked.png", marks));
+        let at = |name: &str| image::open(made.folder.join(name)).unwrap().into_rgba8().get_pixel(80, 100).0;
+        assert_eq!((at(&note.picture), at(&note.marked_picture)), ([0, 0, 0, 255], [255, 201, 60, 255]));
     }
 
     #[test]

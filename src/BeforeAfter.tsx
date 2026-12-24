@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import type { Listed } from "./api";
 import { ImageDots, VideoDots } from "./dots";
+import { HideDrawing } from "./HideDrawing";
 import { PlayIcon } from "./icons";
 import { address } from "./lib/address";
 import { whyNoAfter } from "./lib/checking";
@@ -18,9 +19,10 @@ interface Props {
 
 /** What you saw, and Claude's video or picture of it fixed, side by side. Both videos play together. */
 export function BeforeAfter({ listed, keys = false }: Props) {
-  const { picture, clip, fixPicture = "", fixVideo = "", whyNoAfter: reason, clipSeconds } = listed.note;
+  const { picture, markedPicture = "", clip, fixPicture = "", fixVideo = "", whyNoAfter: reason, clipSeconds } = listed.note;
   const [alone, setAlone] = useState<Which | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [clean, setClean] = useState(false);
   const [failed, setFailed] = useState<{ listed: Listed; files: string[] }>({ listed, files: [] });
   // They're tried again when the notes were read again: a file may have come since.
   const files = failed.listed === listed ? failed.files : [];
@@ -30,7 +32,7 @@ export function BeforeAfter({ listed, keys = false }: Props) {
 
   const sides = (["before", "after"] as const).filter((which) => !alone || alone === which);
   const videos = { before: good(clip), after: good(fixVideo) };
-  const pictures = { before: good(picture), after: good(fixPicture) };
+  const pictures = { before: (!clean && good(markedPicture)) || good(picture), after: good(fixPicture) };
   const playable = sides.filter((which) => videos[which]);
   const names = { before: "The window when you made this note", after: "Claude's picture of it fixed" };
 
@@ -87,6 +89,9 @@ export function BeforeAfter({ listed, keys = false }: Props) {
                 <button type="button" className="play" title={keys ? "Space" : undefined} onClick={() => setPlaying(true)}>
                   <PlayIcon /> {playable.length > 1 ? "Play both videos" : "Play the video"}
                 </button>
+              )}
+              {which === "before" && good(markedPicture) && !(playing && video) && (
+                <HideDrawing hidden={clean} onHide={setClean} />
               )}
               {alone && (
                 <button type="button" className="both" onClick={() => pick(which)}>

@@ -24,6 +24,7 @@ All in `src-tauri/src`, with tests:
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
+| `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
 | `preview.rs` | The pictures shown in the note box and the settings |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
@@ -60,6 +61,14 @@ it can't, and the reason (`whyNoAfter`). A note with only an image asks for a pi
 wait for each other at the end (`useTogether.ts`). `askedForVideo` says that Claude was asked, as older notes weren't. A
 video that goes back with **Still wrong** is kept, and all of a note's videos go to the Recycle Bin once it's fixed.
 `note.md` is written again each time a note is copied for Claude, so an older note asks for a video too.
+
+**Drawing on the picture.** A click on the note box's picture opens it large. Dragging draws a circle or an arrow, and what's
+typed goes on under it. Enter saves, and Escape goes back to the small box, which then shows what's drawn from closer by.
+Without that click, making a note is as quick as before. The note keeps `picture.png` as it was, and `marked.png` with the
+drawing on it. `note.json` has the marks as parts of the picture's width and height, and `note.md` says where each one is.
+The notebook shows the marked picture, and **Hide drawing** shows the clean one. Bogdan chose a smooth yellow line on
+2026-12-24, over one of little squares. There are only two shapes and no colours or text: the sentence is for the rest. The
+video isn't marked.
 
 Choices made on the way:
 
@@ -132,6 +141,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
   picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
 - An After video in the real app: both videos starting together, and an MP4 that Claude made.
+- Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
+  and how long a 4K picture takes to save twice.
 - Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
 - The seconds after the shortcut, in the real app.
 - A game that tells Dogear where you are. It was only tried with made-up live files.
