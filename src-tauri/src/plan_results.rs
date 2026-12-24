@@ -1,0 +1,217 @@
+//! What goes back to your coding agent: how a test plan went, in words, and the notes that go with it.
+
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::error::{Error, Result};
+use crate::note::Status;
+use crate::plan::{Kind, Section, Step};
+use crate::plans::{Answer, ListedPlan, Verdict};
+use crate::store::{Listed, Store};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Results {
+    /// The plan they're about.
+    pub name: String,
+    pub text: String,
+    /// The new notes in it. They're the agent's once it has this.
+    pub notes: Vec<String>,
+}
+
+const START_WITH: &str =
+    "Start each note with its file: note.md says where the pictures are and what to do when it's fixed.";
+
+impl Store {
+    /// How a plan went so far. Without a name it's the project's newest.
+    pub fn results(&self, project: &str, name: Option<&str>) -> Result<Results> {
+        let plan = match name {
+            Some(name) => self.plan(project, name)?,
+            None => self
+                .plans()
+                .into_iter()
+                .find(|plan| plan.project == project)
+                .ok_or_else(|| Error::said(format!("There's no test plan for {project}.")))?,
+        };
+        if !plan.unreadable.is_empty() {
+            return Err(Error::said(plan.unreadable));
+        }
+        let notes: Vec<_> = self.list().into_iter().filter(|note| note.project == project).collect();
+        Ok(results(&plan, &notes))
+    }
+}
+
+/// `notes` are the project's.
+fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
+    let made: Vec<&Listed> = notes.iter().filter(|it| it.note.plan == plan.name).collect();
+    let finished = plan.plan.steps().all(|step| plan.answers.contains_key(&step.key));
+    let title = [&plan.plan.title, &plan.plan.branch, &plan.name].into_iter().find(|it| !it.is_empty());
+    let mut text = format!(
+        "Here's how the test plan \"{}\" went{}, from Dogear.\nThe plan: {}\n",
+        title.map_or("", String::as_str),
+        if finished { "" } else { " so far" },
+        plan.file.display()
+    );
+    for section in &plan.plan.sections {
+        if !section.steps.is_empty() {
+            text += &format!("\n{}\n", in_words(plan, section, notes, &made));
+        }
+    }
+    let new = |it: &&&Listed| it.note.status == Status::New && it.unreadable.is_empty();
+    // The ones made for a step that's wrong are said there.
+    let aside: Vec<_> = made.iter().filter(new).filter(|it| !is_wrong(plan, &it.note.step)).collect();
+    if !aside.is_empty() {
+        text += "\nAlso noted on the way:\n";
+        for it in aside {
+            text += &format!("- \"{}\"\n  {}\n", it.note.text, page_of(&it.folder));
+        }
+    }
+    let waiting = plan.plan.steps().find(|step| !plan.answers.contains_key(&step.key));
+    if let Some(step) = waiting.filter(|step| step.kind == Kind::Stop) {
+        text += &format!("\nI've stopped at \"{}\" Tell me when I can go on.\n", sentence(&step.text));
+    }
+    if text.contains(&page_of(Path::new(""))) {
+        text += &format!("\n{START_WITH}\n");
+    }
+    Results { name: plan.name.clone(), text, notes: made.iter().filter(new).map(|it| it.id.clone()).collect() }
+}
+
+fn is_wrong(plan: &ListedPlan, key: &str) -> bool {
+    plan.answers.get(key).is_some_and(|answer| answer.verdict == Verdict::Wrong)
+}
+
+fn page_of(folder: &Path) -> String {
+    folder.join("note.md").display().to_string()
+}
+
+fn sentence(text: &str) -> String {
+    if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
+}
+
+/// A section where everything went well, or that you haven't started, takes one line.
+fn in_words(plan: &ListedPlan, section: &Section, notes: &[Listed], made: &[&Listed]) -> String {
+    let name = if section.name.is_empty() { "Steps" } else { &section.name };
+    let count = section.steps.len();
+    let s = if count == 1 { "" } else { "s" };
+    let answers: Vec<_> = section.steps.iter().map(|step| plan.answers.get(&step.key)).collect();
+    let fine = |answer: &Option<&Answer>| answer.is_some_and(|it| it.verdict == Verdict::Done && it.text.is_empty());
+    if answers.iter().all(fine) {
+        return format!("{name}: all done ({count} step{s}).");
+    }
+    if answers.iter().all(Option::is_none) {
+        return format!("{name}: not yet ({count} step{s}).");
+    }
+    let mut words = format!("{name}:");
+    for (step, answer) in section.steps.iter().zip(answers) {
+        words += &format!("\n- {}", step_in_words(step, answer, notes, made));
+    }
+    words
+}
+
+fn step_in_words(step: &Step, answer: Option<&Answer>, notes: &[Listed], made: &[&Listed]) -> String {
+    let what = if step.text.is_empty() { step.commands.join(", ") } else { step.text.clone() };
+    let Some(answer) = answer else { return format!("Not yet: {what}") };
+    match (step.kind, answer.verdict) {
+        (_, Verdict::Skipped) => format!("Skipped: {what}"),
+        (_, Verdict::Done) if answer.text.is_empty() => format!("Done: {what}"),
+        (_, Verdict::Done) => format!("{what}\n  My answer: {}", indented(&answer.text)),
+        (_, Verdict::Wrong) => {
+            let known = if answer.told { " (I told you before)" } else { "" };
+            let own = made.iter().find(|it| it.note.step == step.key).copied();
+            let note = own.or_else(|| notes.iter().find(|it| !step.note.is_empty() && it.id == step.note));
+            let page = note.map(|it| format!("\n  {}", page_of(&it.folder))).unwrap_or_default();
+            format!("Wrong{known}: {what}\n  \"{}\"{page}", indented(&answer.text))
+        }
+    }
+}
+
+fn indented(text: &str) -> String {
+    text.lines().collect::<Vec<_>>().join("\n  ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note::Note;
+    use chrono::Local;
+
+    const PLAN: &str = "# Rain\n## Build\n- Pull\n- Build\n## Copy\n- Look only at the rain\n- Stop: Tell me it's done\n\
+                        ## Walk\n- The lamps come on\n## Questions\n- Too heavy?\n- Too loud?\n";
+
+    #[test]
+    fn results_say_what_was_done_and_where_the_notes_are() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let name = store.add_plan("Town", PLAN, Local::now()).unwrap().name;
+        let answer = |key: &str, verdict, text: &str| {
+            store.answer_step("Town", &name, key, Some((verdict, text)), true).unwrap();
+        };
+        let note = |text: &str, step: &str| {
+            let note = Note { text: text.into(), plan: name.clone(), step: step.into(), ..Note::default() };
+            store.create("Town", &note, Local::now()).unwrap().id
+        };
+        answer("pull", Verdict::Done, "");
+        answer("build", Verdict::Done, "");
+        answer("look only at the rain", Verdict::Wrong, "It rains inside");
+        let inside = note("It rains inside", "look only at the rain");
+        let dog = note("The dog is gone", "build");
+        store.create("Town", &Note { text: "Another day".into(), ..Note::default() }, Local::now()).unwrap();
+
+        let results = store.results("Town", None).unwrap();
+        for words in [
+            "\"Rain\" went so far",
+            "Build: all done (2 steps).",
+            "- Wrong: Look only at the rain\n  \"It rains inside\"\n",
+            "- Not yet: Tell me it's done\n",
+            "Walk: not yet (1 step).",
+            "Also noted on the way:\n- \"The dog is gone\"\n",
+            "I've stopped at \"Tell me it's done.\" Tell me when I can go on.",
+            START_WITH,
+        ] {
+            assert!(results.text.contains(words), "{words}\n\n{}", results.text);
+        }
+        assert!(results.text.contains(&page_of(&folder.path().join("Town").join(&inside))));
+        assert!(!results.text.contains("Another day"));
+        assert_eq!(results.notes.len(), 2);
+        assert!(results.notes.contains(&inside) && results.notes.contains(&dog));
+
+        store.told_results("Town", &name, &results.notes).unwrap();
+        answer("tell me it's done", Verdict::Done, "");
+        answer("the lamps come on", Verdict::Done, "");
+        answer("too heavy?", Verdict::Done, "No,\nbut dark");
+        answer("too loud?", Verdict::Skipped, "");
+        let results = store.results("Town", Some(&name)).unwrap();
+        for words in [
+            "\"Rain\" went, from Dogear",
+            "- Wrong (I told you before): Look only",
+            "- Too heavy?\n  My answer: No,\n  but dark\n- Skipped: Too loud?",
+        ] {
+            assert!(results.text.contains(words), "{words}\n\n{}", results.text);
+        }
+        assert!(
+            !results.text.contains("The dog") && !results.text.contains("I've stopped") && results.notes.is_empty()
+        );
+    }
+
+    #[test]
+    fn a_note_a_step_checks_is_named_when_its_still_wrong() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let id = store.create("Town", &Note { text: "Bench".into(), ..Note::default() }, Local::now()).unwrap().id;
+        store.change("Town", &id, |note| (note.status, note.fix) = (Status::Check, "Moved".into())).unwrap();
+        let name = store.add_plan("Town", &format!("- The bench [note: {id}]"), Local::now()).unwrap().name;
+        store.answer_step("Town", &name, "the bench", Some((Verdict::Wrong, "Still there")), true).unwrap();
+        let results = store.results("Town", Some(&name)).unwrap();
+        assert!(
+            results.text.contains(&format!("\"Still there\"\n  {}", page_of(&folder.path().join("Town").join(&id))))
+        );
+        assert!(results.notes.is_empty(), "it's with the agent already");
+    }
+
+    #[test]
+    fn there_are_no_results_without_a_plan() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        assert_eq!(store.results("Town", None).unwrap_err().to_string(), "There's no test plan for Town.");
+    }
+}

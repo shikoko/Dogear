@@ -14,6 +14,7 @@ use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::fix_files::{set_aside, stamp_of};
 use crate::note::{Again, Note, Status, for_claude};
+use crate::plans::write_guide_beside;
 
 /// A note and where it is. A note whose file can't be read is still listed, saying why.
 #[derive(Clone, Debug, Serialize)]
@@ -32,6 +33,8 @@ pub struct Store {
     root: PathBuf,
     /// One change at a time: the clip is added to a note while you may be changing it.
     pub(crate) changing: Mutex<()>,
+    /// The same, for the answers to a test plan (plans.rs).
+    pub(crate) answering: Mutex<()>,
 }
 
 /// A name Windows takes for a folder.
@@ -74,6 +77,8 @@ pub(crate) fn write(folder: &Path, note: &Note) -> Result<()> {
 }
 
 fn write_page(folder: &Path, note: &Note) -> Result<()> {
+    // note.md says that this is there. The note matters more, so it's written either way.
+    let _ = write_guide_beside(folder);
     write_whole(&folder.join("note.md"), for_claude(note).as_bytes())
 }
 
@@ -85,7 +90,7 @@ fn to_claude(note: &mut Note) {
 
 impl Store {
     pub fn new(root: PathBuf) -> Self {
-        Self { root, changing: Mutex::new(()) }
+        Self { root, changing: Mutex::new(()), answering: Mutex::new(()) }
     }
 
     pub fn root(&self) -> &Path {
@@ -116,12 +121,8 @@ impl Store {
 
     /// The note's folder, making sure it is one: these names come from the window.
     pub fn folder(&self, project: &str, id: &str) -> Result<PathBuf> {
-        let plain = |name: &str| {
-            let mut parts = Path::new(name).components();
-            matches!((parts.next(), parts.next()), (Some(Component::Normal(_)), None))
-        };
         let folder = self.root.join(project).join(id);
-        if plain(project) && plain(id) && folder.join("note.json").is_file() {
+        if is_plain(project) && is_plain(id) && folder.join("note.json").is_file() {
             Ok(folder)
         } else {
             Err(Error::said("That note isn't there any more."))
@@ -172,6 +173,7 @@ impl Store {
                 fix_is_preview: std::mem::take(&mut note.fix_is_preview),
                 why_no_after: std::mem::take(&mut note.why_no_after),
                 text: text.to_string(),
+                ..Again::default()
             });
             note.fixed_at.clear();
             to_claude(note);
@@ -222,6 +224,7 @@ impl Store {
                 (stamp_of(&folder), folder, changed).hash(&mut hasher);
             }
         }
+        self.plans_stamp().hash(&mut hasher);
         hasher.finish()
     }
 
@@ -254,7 +257,13 @@ pub(crate) fn bin(path: &Path) -> Result<()> {
     trash::delete(path).map_err(|problem| Error::said(format!("It couldn't be moved to the Recycle Bin: {problem}")))
 }
 
-fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
+/// A name of a file or a folder, and not a way out of the one it's in.
+pub(crate) fn is_plain(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    matches!((parts.next(), parts.next()), (Some(Component::Normal(_)), None))
+}
+
+pub(crate) fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
     let Ok(entries) = fs::read_dir(parent) else { return Vec::new() };
     entries
         .flatten()
@@ -352,8 +361,8 @@ mod tests {
                 fix_video: "fix-1.mp4".into(),
                 fix_is_preview: true,
                 fix_version: "1.5".into(),
-                why_no_after: String::new(),
-                text: "It's in the wall".into()
+                text: "It's in the wall".into(),
+                ..Again::default()
             }]
         );
         assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("> It's in the wall"));

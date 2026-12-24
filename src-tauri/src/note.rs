@@ -86,6 +86,11 @@ pub struct Note {
     pub log: String,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub place: Map<String, Value>,
+    /// The test plan you were on when you made it, by its file's name without the ending, and the step's key (plans.rs).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub plan: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub step: String,
     /// Why the picture or the clip is missing, if it is.
     pub problem: String,
     /// Anything else in the file (added by hand, or by a later version) is left as it is.
@@ -113,6 +118,11 @@ pub struct Again {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub why_no_after: String,
     pub text: String,
+    /// How it looked then, if you said it while testing a plan: files in the note's folder.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub picture: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub clip: String,
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
@@ -203,6 +213,12 @@ pub fn for_claude(note: &Note) -> String {
             page += &format!("Its video: `{}`\n\n", again.fix_video);
         }
         page += &format!("What the person said about it:\n\n{}\n\n", quoted(&again.text));
+        if !again.picture.is_empty() {
+            page += &format!("The app when they said that: `{}`\n\n", again.picture);
+        }
+        if !again.clip.is_empty() {
+            page += &format!("The seconds around it, as a video: `{}`\n\n", again.clip);
+        }
     }
     if !note.still_wrong.is_empty() {
         page += "## Where it was\n\n";
@@ -229,6 +245,10 @@ pub fn for_claude(note: &Note) -> String {
     }
     if !note.log.is_empty() {
         page += &format!("- **The end of the app's log at that moment:** `{}`\n", note.log);
+    }
+    if !note.plan.is_empty() {
+        page +=
+            &format!("- **Test plan:** they were testing `../plans/{}.md`, at the step \"{}\"\n", note.plan, note.step);
     }
     page += &build(&note.place);
     let place: Map<String, Value> = note
@@ -262,7 +282,9 @@ pub fn for_claude(note: &Note) -> String {
     page += if note.wants_video() { SHOW_A_VIDEO } else { SHOW_A_PICTURE };
     page += &format!("\n\n{A_PREVIEW}");
     page += "\n\nFinish that file before you change `note.json`. Leave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
-             `fixed` yourself.\n";
+             `fixed` yourself.\n\n\
+             If you want the person to try something, write it as a test plan that Dogear shows them, with steps to tick \
+             off and commands to copy: `../plans/how-to-write-one.md` says how.\n";
     page
 }
 
@@ -404,8 +426,16 @@ mod tests {
 
     #[test]
     fn claude_is_told_what_was_tried_before() {
-        let again = Again { fix: "Moved the bench".into(), text: "Now it's in the wall".into(), ..Again::default() };
+        let again = Again {
+            fix: "Moved the bench".into(),
+            text: "Now it's in the wall".into(),
+            picture: "still-wrong-1.png".into(),
+            ..Again::default()
+        };
         let page = for_claude(&Note { text: "Blocked".into(), still_wrong: vec![again], ..Note::default() });
         assert!(page.contains("> Moved the bench") && page.contains("> Now it's in the wall"));
+        assert!(page.contains("`still-wrong-1.png`") && !page.contains("Test plan:"));
+        let testing = Note { plan: "rain".into(), step: "look".into(), ..Note::default() };
+        assert!(for_claude(&testing).contains("`../plans/rain.md`, at the step \"look\""));
     }
 }
