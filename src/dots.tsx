@@ -91,8 +91,8 @@ export const PreviewDots = () => (
   <Dots rows={["## # ##", "#     #", "       ", "#     #", "       ", "#     #", "## # ##"]} size={13 / 7} />
 );
 
-export const VideoDots = () => (
-  <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} className="video" />
+export const VideoDots = ({ size = 13 / 7 }: { size?: number }) => (
+  <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={size} className="video" />
 );
 
 export const PencilDots = () => (

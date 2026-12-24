@@ -1,0 +1,50 @@
+/* A dark square with stepped corners, and yellow lights in it. */
+.play-sign,
+.play-sign:hover:enabled {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  padding: 0;
+  background: #0a0c11e6;
+  clip-path: polygon(
+    12px 0, 52px 0, 52px 4px, 56px 4px, 56px 8px, 60px 8px, 60px 12px, 64px 12px,
+    64px 52px, 60px 52px, 60px 56px, 56px 56px, 56px 60px, 52px 60px, 52px 64px,
+    12px 64px, 12px 60px, 8px 60px, 8px 56px, 4px 56px, 4px 52px, 0 52px,
+    0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px
+  );
+}
+
+.play-sign:hover:enabled {
+  background: var(--bg-raised-hover);
+}
+
+/* Its own corners are enough. */
+.play-sign:hover:enabled::after {
+  content: none;
+}
+
+/* A triangle looks too far left when its box is in the middle. */
+.play-sign .dots.video {
+  margin-left: 4px;
+  color: var(--accent);
+}
+
+.play-sign:focus-visible {
+  background: var(--bg-raised-hover);
+}
+
+/* A low window has low pictures. There it leaves room for the labels above and below it. */
+.side {
+  container-type: size;
+}
+
+@container (max-height: 170px) {
+  .play-sign,
+  .play-sign:hover:enabled {
+    scale: 0.5;
+  }
+}

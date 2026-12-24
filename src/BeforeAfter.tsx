@@ -2,11 +2,14 @@ import { type ReactNode, useState } from "react";
 import type { Listed } from "./api";
 import { ImageDots, VideoDots } from "./dots";
 import { HideDrawing } from "./HideDrawing";
-import { PlayIcon } from "./icons";
+import { ImagesOrVideos } from "./ImagesOrVideos";
 import { address } from "./lib/address";
 import { whyNoAfter } from "./lib/checking";
+import { PlaySign } from "./PlaySign";
 import { PreviewLabel } from "./PreviewLabel";
+import { Tags } from "./Tags";
 import { useKeys } from "./useKeys";
+import { useLength } from "./useLength";
 import { useTogether } from "./useTogether";
 import "./styles/before-after.css";
 
@@ -35,6 +38,7 @@ export function BeforeAfter({ listed, keys = false }: Props) {
   const sides = (["before", "after"] as const).filter((which) => !alone || alone === which);
   const videos = { before: good(clip), after: good(fixVideo) };
   const pictures = { before: (!clean && good(markedPicture)) || good(picture), after: good(fixPicture) };
+  const seconds = { before: clipSeconds, after: useLength(videos.after && address(listed, videos.after)) };
   const playable = sides.filter((which) => videos[which]);
   const names = { before: "The window when you made this note", after: "Claude's picture of it fixed" };
 
@@ -94,10 +98,13 @@ export function BeforeAfter({ listed, keys = false }: Props) {
                   {which === "after" && fixIsPreview && <PreviewLabel />}
                 </span>
               )}
-              {!playing && which === playable[0] && (
-                <button type="button" className="play" title={keys ? "Space" : undefined} onClick={() => setPlaying(true)}>
-                  <PlayIcon /> {playable.length > 1 ? "Play both videos" : "Play the video"}
-                </button>
+              {!(playing && video) && <Tags image={!!still} video={!!video} seconds={seconds[which]} />}
+              {!playing && video && (
+                <PlaySign
+                  label={playable.length > 1 ? "Play both videos" : "Play the video"}
+                  title={keys ? "Play (Space)" : undefined}
+                  onPlay={() => setPlaying(true)}
+                />
               )}
               {which === "before" && good(markedPicture) && !(playing && video) && (
                 <HideDrawing hidden={clean} onHide={setClean} />
@@ -110,6 +117,7 @@ export function BeforeAfter({ listed, keys = false }: Props) {
             </div>
           );
         })}
+        {playable.length > 0 && <ImagesOrVideos videos={playing} onVideos={setPlaying} />}
       </div>
       {files.map((file) => (
         <p className="cant" role="alert" key={file}>

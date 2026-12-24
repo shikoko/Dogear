@@ -62,7 +62,9 @@ says where you are, is called what its window says, without what's in brackets a
 
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
 chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
-side by side, and the videos playing in their place. Notes on the same branch come one after another, with what to do
+side by side, and the videos playing in their place. A side with a video has a play sign in its middle, each side's tags say
+what it has, and one switch over the line between them shows the images or the videos (`BeforeAfter.tsx`). Bogdan chose that
+on 2026-12-24, as a button on Before alone hid that After had a video too. Notes on the same branch come one after another, with what to do
 first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note that's left. The
 answered ones stay in the row below, and you can go back to one and change its answer, with no time limit. After the last
 one, all the answers are shown together (`Summary.tsx`), with a button that copies what's still wrong for Claude. A round

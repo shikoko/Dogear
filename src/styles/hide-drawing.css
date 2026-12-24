@@ -1,4 +1,4 @@
-/* Over the picture's bottom right corner, across from the button that plays the video. */
+/* Over the picture's bottom right corner, across from what the note has. */
 .drawing {
   position: absolute;
   display: flex;
@@ -25,8 +25,8 @@
   margin-top: -1.5px;
 }
 
-/* On Before, it would run into the button that plays the videos. */
-@media (max-width: 960px) {
+/* On a narrow Before, it would run into the tags. */
+@container (max-width: 380px) {
   .side .drawing span {
     display: none;
   }

@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { Listed } from "./api";
 import { BeforeAfter } from "./BeforeAfter";
 import { HideDrawing } from "./HideDrawing";
-import { PlayIcon } from "./icons";
 import { address } from "./lib/address";
 import { secondsFrom } from "./lib/notes";
+import { PlaySign } from "./PlaySign";
 
 /** When a frame was showing, counted from the shortcut. */
 function timeOf(seconds: number | null): string {
@@ -41,11 +41,7 @@ export function Pictures({ listed }: { listed: Listed }) {
               Before and after
             </button>
           )}
-          {clip && !playing && !fixed && (
-            <button type="button" className="play" onClick={() => setPlaying(true)}>
-              <PlayIcon /> Play the video
-            </button>
-          )}
+          {clip && !playing && !fixed && <PlaySign label="Play the video" onPlay={() => setPlaying(true)} />}
           {markedPicture && !large && !playing && <HideDrawing hidden={clean} onHide={setClean} />}
           {broken && playing && (
             <p role="alert">The video can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>

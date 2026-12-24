@@ -1,5 +1,6 @@
 /* What you saw and Claude's fix, side by side. */
 .pair {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 3px;
@@ -49,6 +50,13 @@
   pointer-events: none;
 }
 
+/* On the outside, as the switch is in the middle. */
+.pair:not(.alone) .after .corner {
+  right: 14px;
+  left: auto;
+  flex-direction: row-reverse;
+}
+
 .side em {
   display: flex;
   align-items: center;
@@ -74,20 +82,16 @@
   background: #0a0c11e6;
 }
 
-.side .play {
+/* What each side has. The video's own controls are there while it plays. */
+.side .tags {
   position: absolute;
   bottom: 14px;
   left: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 1.5px 14px 0 10px;
-  white-space: nowrap;
-  background: #0a0c11e6;
+  pointer-events: none;
 }
 
-.side .play .icon {
-  margin-top: -1.5px;
+.side .tags > span {
+  background: #0a0c11e6;
 }
 
 .side .none {
