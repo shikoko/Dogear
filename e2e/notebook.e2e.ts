@@ -21,6 +21,25 @@ test("a note goes to Claude, comes back, and is closed", async ({ page, context 
   await expect.poll(async () => (await sent(page)).find(([command]) => command === "close_note")?.[1]).toMatchObject({ id: "3" });
 });
 
+test("a note is changed and added to, and Claude has to get it again", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openPage(page, notebook);
+  await page.getByRole("button", { name: /can't be selected/ }).click();
+  await page.getByRole("button", { name: "Change what you said" }).click();
+  expect(await cutOff(page)).toEqual([]);
+  await page.keyboard.type(" from the list");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/can't be selected from the list$/);
+  await page.getByRole("button", { name: "Add to this note" }).click();
+  await page.keyboard.type("Only after loading a save");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Claude hasn't read your change yet.")).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+  await page.getByRole("button", { name: "Copy again" }).click();
+  await expect(page.getByText("Copied. Paste it to Claude.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Added later: "Only after loading a save"');
+});
+
 test("a round of checking ends on the answers, and one can be changed", async ({ page }) => {
   await openPage(page, notebook);
   await page.getByRole("button", { name: /^Check this/ }).click();

@@ -48,11 +48,15 @@ export function projects(notes: Listed[]): [string, number][] {
 /** What you paste to Claude: your words, the version you saw it in, and where the rest is. */
 export function forClaude(notes: Listed[]): string {
   const about = "note.md says where the pictures are and what to do when it's fixed.";
-  const [first, ...others] = notes.map((it) => `"${it.note.text}"${seenIn(it)}\n${inFolder(it, "note.md")}`);
+  const [first, ...others] = notes.map((it) => `${inWords(it)}\n${inFolder(it, "note.md")}`);
   if (others.length === 0) return `Please fix this, which I noted with Dogear:\n\n${first ?? ""}\n\nStart with that file: ${about}`;
   const list = [first, ...others].map((words, index) => `${index + 1}. ${words}`).join("\n\n");
   return `Please fix these ${notes.length} things, which I noted with Dogear:\n\n${list}\n\nStart each one with its file: ${about}`;
 }
+
+/** What you said, then and later. */
+const inWords = (it: Listed) =>
+  [`"${it.note.text}"${seenIn(it)}`, ...(it.note.added ?? []).map(({ text }) => `Added later: "${text}"`)].join("\n");
 
 function seenIn({ note }: Listed): string {
   const version = versionOf(note);

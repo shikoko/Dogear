@@ -138,6 +138,25 @@ fn from_a_new_note_to_one_thats_ready_to_check() {
 }
 
 #[test]
+fn a_change_has_to_be_read_before_the_note_is_answered() {
+    let mut agent = Agent::new();
+    let name = agent.note("Lantern Town", "The bench blocks the door", 0.0);
+    let id = name.split_once('/').unwrap().1;
+    agent.call("read_note", json!({ "note": name }));
+    agent.store.add("Lantern Town", id, "Only after loading a save", Local::now()).unwrap();
+
+    let (_, listed) = agent.call("list_notes", json!({}));
+    assert!(listed.contains("changed since you read it") && listed.contains("Added later: > Only after"), "{listed}");
+    let fixed = json!({ "note": name, "fix": "Moved the bench.", "why_no_after": "It's night." });
+    let (worked, why) = agent.call("ready_to_check", fixed.clone());
+    assert!(!worked && why.contains("Call `read_note` again"), "{why}");
+    assert_eq!(agent.store.one("Lantern Town", id).unwrap().note.status, Status::Claude);
+
+    assert!(agent.call("read_note", json!({ "note": name })).1.contains("> Only after loading a save"));
+    assert!(agent.call("ready_to_check", fixed).0);
+}
+
+#[test]
 fn the_version_is_only_asked_for_where_there_are_versions() {
     let mut agent = Agent::new();
     let (with, without) = (agent.note("Lantern Town", "Too dark", 0.0), agent.note("Paintbox", "Too bright", 0.0));

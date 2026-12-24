@@ -54,10 +54,16 @@ impl Store {
     }
 }
 
-/// Only you close a note, and what you closed stays as it is.
+/// Only you close a note, and what you closed stays as it is. A fix for what the note said before isn't an answer to it.
 fn open(note: &Note) -> Result<()> {
     if note.status == Status::Fixed {
         return Err(Error::said("The person already marked this note fixed, so its answer can't be changed."));
+    }
+    if note.unread {
+        return Err(Error::said(
+            "The person changed this note after you read it, so nothing was saved. Call `read_note` again: the fix may \
+             have to do more now.",
+        ));
     }
     Ok(())
 }

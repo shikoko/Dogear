@@ -76,6 +76,18 @@ function standIn(answers: Answers) {
     changed();
   }
 
+  /** What the app does when you change a note. */
+  function rewrite(command: string, { id, text, at }: { id?: string; text?: string; at?: number }) {
+    const note = notes.find((it) => it.id === id)?.note;
+    if (!note || text === undefined) return;
+    const added = note.added ?? [];
+    if (command === "edit_note") note.text = text;
+    if (command === "add_to_note") note.added = [...added, { text, at: "2026-12-24T10:05:00+00:00" }];
+    if (command === "edit_added") note.added = added.map((it, index) => (index === at ? { ...it, text } : it)).filter((it) => it.text);
+    note.unread = note.status === "claude";
+    changed();
+  }
+
   async function invoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
     if (command === "plugin:event|listen") {
       (listeners[String(args.event)] ??= []).push(Number(args.handler));
@@ -96,6 +108,7 @@ function standIn(answers: Answers) {
     if (command === "check_folder") return { ok: true, problem: null };
     if (command === "running") return false;
     if (command === "given_to_claude" || command === "send_back") move(args, "claude");
+    if (/^(edit_note|add_to_note|edit_added)$/.test(command)) rewrite(command, args);
     if (command === "close_note") move(args, "fixed");
     if (command === "check_again") move(args, "check");
     return null;

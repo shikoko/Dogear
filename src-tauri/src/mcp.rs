@@ -258,6 +258,8 @@ impl Server {
         if listed.note.status == Status::New {
             self.store.give(&project, &id)?;
             listed = self.store.one(&project, &id)?;
+        } else if listed.note.unread {
+            self.store.change(&project, &id, |note| note.unread = false)?;
         }
         Ok(pages::note(&listed))
     }

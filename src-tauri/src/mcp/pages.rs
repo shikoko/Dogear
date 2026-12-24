@@ -4,7 +4,8 @@ use std::fmt::Write;
 
 use super::inputs::Show;
 use super::pictures;
-use crate::note::{Note, Status, version_of, what_happened};
+use crate::note::{Note, Status, version_of};
+use crate::page::what_happened;
 use crate::store::Listed;
 
 /// How many notes a list has, and how much of each.
@@ -55,6 +56,9 @@ pub fn list(notes: &[Listed], project: Option<&str>, show: Show, skip: usize) ->
     };
     for listed in shown {
         let _ = write!(page, "\n\n- `{}`: {}\n  > {}", name(listed), state(listed), start(&listed.note.text));
+        for added in &listed.note.added {
+            let _ = write!(page, "\n  Added later: > {}", start(&added.text));
+        }
         if let (Status::Claude, Some(again)) = (listed.note.status, listed.note.still_wrong.last()) {
             let _ = write!(page, "\n  Still wrong: > {}", start(&again.text));
         }
@@ -84,6 +88,7 @@ fn state(listed: &Listed) -> String {
         Status::Check => "waiting for the person to check it",
         Status::Fixed => "fixed",
     }];
+    words.extend(note.unread.then_some("changed since you read it"));
     words.extend(note.wants_video().then_some("has a video"));
     words.extend((!note.marks.is_empty()).then_some("the person drew on its picture"));
     words.join(", ")

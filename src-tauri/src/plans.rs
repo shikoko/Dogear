@@ -60,10 +60,10 @@ pub struct Answer {
 /// Your answers to one plan, as they're kept.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-struct Answers {
+pub(crate) struct Answers {
     /// The key of the step you went to. Empty for the first that's left.
     on: String,
-    steps: BTreeMap<String, Answer>,
+    pub(crate) steps: BTreeMap<String, Answer>,
     /// Anything else in the file is left as it is.
     #[serde(flatten)]
     extra: Map<String, Value>,
@@ -278,7 +278,7 @@ impl Store {
     }
 
     /// Changes your answers to a plan, and gives it as it is after.
-    fn change_answers(&self, plan: &ListedPlan, change: impl FnOnce(&mut Answers)) -> Result<()> {
+    pub(crate) fn change_answers(&self, plan: &ListedPlan, change: impl FnOnce(&mut Answers)) -> Result<()> {
         let _turn = self.turn_to_answer();
         let kept = plan.file.with_extension("json");
         // A file that's there and can't be read is never written over.

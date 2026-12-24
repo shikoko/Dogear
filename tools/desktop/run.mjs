@@ -135,13 +135,27 @@ const steps = {
     await app.click("button", "Copy for Claude");
     await until("Giving it to Claude", () => note().status === "claude");
   },
+  "changes the note, and adds to it": async () => {
+    await app.click("button[aria-label='Change what you said']");
+    await app.type(".words-box textarea", "The door is stuck again");
+    await app.click(".words-box button", "Save");
+    await app.waitFor("h1", { text: "The door is stuck again" });
+    await app.click("button", "Add to this note");
+    await app.type(".words-box textarea", "Only after loading");
+    await app.click(".words-box button", "Add");
+    await app.waitFor("main", { text: "Claude hasn't read your change yet" });
+    const { text, added, unread, picture, frames } = note();
+    if (text !== "The door is stuck again" || added[0]?.text !== "Only after loading" || !unread || !picture || !frames.length) {
+      throw new Error(JSON.stringify(note(), null, 2));
+    }
+  },
   "lets an AI read the note and answer it over MCP": async () => {
     const ai = await startAi(binary, notes);
     const name = basename(folder());
     const listed = await ai.use("list_notes", {});
     if (!listed.includes(name)) throw new Error(`The note isn't in the list:\n${listed}`);
     const read = await ai.use("read_note", { note: name });
-    if (!read.includes("The door is stuck")) throw new Error(`The note doesn't have its words:\n${read}`);
+    if (!read.includes("The door is stuck again") || !read.includes("Only after loading")) throw new Error(`The note doesn't have its words:\n${read}`);
     await ai.use("ready_to_check", { note: name, fix: "Oiled the hinges", why_no_after: "There's no real door." });
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
     await ai.stop();
