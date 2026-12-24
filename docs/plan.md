@@ -13,18 +13,18 @@ All in `src-tauri/src`, with tests:
 | `note.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
 | `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
+| `app.rs`, `state.rs` | Starts the app, one copy at a time, and holds its settings |
+| `tray.rs`, `windows.rs` | The icon by the clock and its menu, and the notebook window, which hides instead of closing |
 
-`examples/probe.rs` records a window without the app. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
+`examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
 
-`package.json` has the front end's libraries, but **there's no front end yet**, and no `tauri.conf.json`, `build.rs`,
-`main.rs`, capabilities or icons, so `npm run dev`, `npm run build` and `npm run tauri` don't work yet.
+The front end is in `src`, with only a placeholder for the notebook so far. `npm run tauri dev` runs the app, and
+`npm run tauri build -- --debug --no-bundle` builds one that runs by itself.
 
 ## Next: the first version
 
-1. **The app's shell.** `build.rs`, `main.rs`, `tauri.conf.json` (identifier `io.github.shikoko.dogear`), capabilities, a
-   single instance, and an icon: a dark blue page with its top right corner folded over in yellow, clear at 16 pixels.
-   A tray icon with Open notebook, Pause recording and Quit. Closing the notebook leaves Dogear in the tray.
+1. **The app's shell.** Done. The tray's menu hasn't been clicked through yet.
 2. **Following the front window.** Look about three times a second. An app on the list: record it. Dogear's own windows:
    leave the recording as it is. Anything else, or paused: stop after about two seconds, which also forgets the recording.
    Keep the decision itself a plain function, with tests.

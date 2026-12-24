@@ -1,0 +1,43 @@
+/* Tributary's dark colours, with the yellow of the folded corner. */
+:root {
+  --bg: #14161b;
+  --bg-panel: #1a1d24;
+  --bg-raised: #222631;
+  --bg-hover: #2a2f3b;
+  --border: #282d38;
+  --border-strong: #353b48;
+  --text: #e4e7ee;
+  --text-secondary: #aab1bf;
+  --text-muted: #9aa1ad;
+  --fold: #ffc93c;
+  --on-fold: #1b1503;
+  --page: #2f56a8;
+  --danger: #ff5c6c;
+  --danger-text: #ffb3bb;
+  color-scheme: dark;
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.empty {
+  display: grid;
+  place-content: center;
+  height: 100vh;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.empty h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 20px;
+}
