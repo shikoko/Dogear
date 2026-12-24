@@ -91,5 +91,11 @@ pub fn set_paused(app: AppHandle, paused: bool) -> Result<()> {
 
 #[tauri::command(async)]
 pub fn set_shortcut(app: AppHandle, shortcut: String) -> Result<()> {
-    shortcut::change(&app, &shortcut)
+    shortcut::change(&app, &shortcut, false)
+}
+
+/// Empty for only one shortcut.
+#[tauri::command(async)]
+pub fn set_video_shortcut(app: AppHandle, shortcut: String) -> Result<()> {
+    shortcut::change(&app, &shortcut, true)
 }

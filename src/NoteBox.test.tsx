@@ -21,6 +21,7 @@ const NOTE: NoteView = {
   project: "Lantern",
   video: false,
   shortcut: "Alt+Q",
+  again: true,
   picture: "data:image/jpeg;base64,",
   strip: ["data:image/jpeg;base64,"],
   seconds: 10,
@@ -86,6 +87,12 @@ describe("the note box", () => {
     expect((await field()).value).toBe("Half a no");
     await userEvent.click(screen.getByRole("button", { name: /again for only an image/ }));
     expect(api.switchNote).toHaveBeenCalledOnce();
+  });
+
+  it("names the other shortcut when there are two", async () => {
+    api.noteBox.mockResolvedValue({ ...NOTE, shortcut: "Alt+W", again: false });
+    render(<NoteBox />);
+    expect((await screen.findByRole("button", { name: /Alt\+W/ })).textContent).toBe("Alt+W to add a video");
   });
 
   it("throws the note away with Escape", async () => {

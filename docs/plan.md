@@ -77,6 +77,10 @@ Choices made on the way:
 - An app's card in the settings shows it as it is now if it's being recorded, or else the picture from its newest note, or
   its first letter. No picture is kept just for the card.
 - Quit waits for a note's clip to be saved.
+- **One shortcut or two.** Bogdan asked for the choice on 2026-12-24. With one, the default, it's an image, and pressing it
+  again switches, as the next point says. With two, `videoShortcut` opens the note box with the video on, and in the note
+  box each one chooses its own. A video still has the seconds before the first press. Windows doesn't give the notebook the
+  keys of a shortcut that's in use, so Dogear passes them on while you choose one.
 - The shortcut once is an image, and pressed again it's a video, with the seconds before the first press. A third press goes
   back. A video note keeps its picture. The note box, the list and the open note have the same
   tags, for what a note has: **Image**, **Video**, both, or none for one with only words. Fixed bins the clip, so its Video
@@ -149,6 +153,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
   seconds elsewhere.
 - A shortcut that another app already has.
+- Two shortcuts: both opening the note box, switching with the other one, and choosing one that's already in use.
 - The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.

@@ -1,0 +1,49 @@
+/* The choice between one shortcut and two takes the whole width, as there can be two of them side by side. */
+.shortcuts {
+  grid-column: 1 / -1;
+}
+
+.how-many {
+  display: flex;
+  gap: 6px;
+}
+
+.how-many button[aria-pressed="false"] {
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.each {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
+  gap: 16px 14px;
+  margin-top: 5px;
+  width: 100%;
+}
+
+.each > div {
+  max-width: 480px;
+}
+
+.each h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  font: 500 12.33px/14px var(--mono);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.each h3 .caps + .dots {
+  margin-left: 9px;
+}
+
+.each .shortcut {
+  margin-bottom: 9px;
+}
+
+.settings .shortcuts .wrong {
+  color: var(--danger-text);
+}

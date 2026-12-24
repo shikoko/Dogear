@@ -8,7 +8,10 @@ export interface AppRule {
 }
 
 export interface Settings {
+  /** Opens the note box. */
   shortcut: string;
+  /** Opens it for a video. Then the other one is for an image. Empty if there's only one shortcut. */
+  videoShortcut: string;
   seconds: number;
   paused: boolean;
   apps: AppRule[];
@@ -54,6 +57,8 @@ export interface NoteView {
   video: boolean;
   /** What switches between an image and a video. */
   shortcut: string;
+  /** It's the only shortcut, so it's pressed again for that. */
+  again: boolean;
   picture: string;
   /** A few small pictures from the clip, in order. */
   strip: string[];
@@ -141,6 +146,8 @@ export const removeApp = (exe: string) => invoke<void>("remove_app", { exe });
 export const setSeconds = (seconds: number) => invoke<void>("set_seconds", { seconds });
 export const setPaused = (paused: boolean) => invoke<void>("set_paused", { paused });
 export const setShortcut = (shortcut: string) => invoke<void>("set_shortcut", { shortcut });
+/** Empty for only one shortcut. */
+export const setVideoShortcut = (shortcut: string) => invoke<void>("set_video_shortcut", { shortcut });
 
 export const checkForUpdate = () => invoke<void>("check_for_update");
 /** Only comes back if it didn't work: Dogear closes and opens again. */
@@ -157,5 +164,7 @@ export const discardNote = () => invoke<void>("discard_note");
 
 /** The settings, the notes, or what's being recorded, changed. */
 export const onChanged = (then: () => void) => listen("changed", then);
+/** One of Dogear's shortcuts was pressed in the notebook, which doesn't get those keys itself. */
+export const onShortcut = (then: (shortcut: string) => void) => listen<string>("shortcut", (event) => then(event.payload));
 /** The note box is about to show, or its note became a video or an image. */
 export const onNoteBox = (then: () => void) => listen("note-box", then);

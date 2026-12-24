@@ -10,9 +10,11 @@ use serde::Serialize;
 use crate::capture;
 use crate::clip;
 use crate::note::Note;
+use crate::note_box::Wanted;
 use crate::preview;
 use crate::ring::ClipFrame;
 use crate::save::{Kept, LOG};
+use crate::settings::Settings;
 use crate::target::Target;
 use crate::told::Told;
 
@@ -50,6 +52,8 @@ pub struct View {
     video: bool,
     /// What switches between an image and a video.
     shortcut: String,
+    /// It's the only shortcut, so it's pressed again for that.
+    again: bool,
     /// The picture, small, as an address an image can have.
     picture: String,
     /// A few pictures from the clip, very small, in order.
@@ -60,7 +64,19 @@ pub struct View {
 }
 
 impl Pending {
-    pub fn view(&self, shortcut: String) -> View {
+    /// A shortcut was pressed again, or the other one.
+    pub fn want(&mut self, wanted: Wanted) {
+        self.video = match wanted {
+            // Until the app is added there's nothing to choose from.
+            Wanted::Either => self.video != self.project.is_some(),
+            Wanted::Image => false,
+            Wanted::Video => true,
+        };
+    }
+
+    pub fn view(&self, settings: &Settings) -> View {
+        let two = settings.two_shortcuts();
+        let shortcut = if two && !self.video { &settings.video_shortcut } else { &settings.shortcut };
         let strip = clip::strip(&self.kept.frames, self.kept.length);
         View {
             number: self.number,
@@ -68,7 +84,8 @@ impl Pending {
             window: self.target.title.clone(),
             project: self.project.clone(),
             video: self.video,
-            shortcut,
+            shortcut: shortcut.clone(),
+            again: !two,
             picture: self.kept.still.as_ref().and_then(preview::small).unwrap_or_default(),
             strip: strip.iter().filter_map(|jpeg| preview::tiny(jpeg)).collect(),
             seconds: self.kept.length.as_secs_f64(),
@@ -160,6 +177,33 @@ mod tests {
     fn an_image_says_nothing_about_a_clip() {
         let note = pending(false, TOO_SOON).note("Hi");
         assert_eq!((note.clip_seconds, note.problem.as_str()), (0.0, "The picture failed."));
+    }
+
+    #[test]
+    fn one_shortcut_switches_and_two_choose() {
+        let after = |start: bool, wanted: Wanted| {
+            let mut pending = pending(start, "");
+            pending.want(wanted);
+            pending.video
+        };
+        assert!(after(false, Wanted::Either) && !after(true, Wanted::Either));
+        assert!(after(false, Wanted::Video) && after(true, Wanted::Video));
+        assert!(!after(false, Wanted::Image) && !after(true, Wanted::Image));
+        let mut unknown = Pending { project: None, ..pending(false, "") };
+        unknown.want(Wanted::Either);
+        assert!(!unknown.video);
+    }
+
+    #[test]
+    fn the_note_box_names_the_shortcut_that_switches() {
+        let shown = |video: bool, settings: &Settings| {
+            let view = pending(video, "").view(settings);
+            (view.shortcut, view.again)
+        };
+        let one = Settings::default();
+        assert_eq!((shown(false, &one), shown(true, &one)), (("Alt+Q".into(), true), ("Alt+Q".into(), true)));
+        let two = Settings { video_shortcut: "Alt+W".into(), ..one };
+        assert_eq!((shown(false, &two), shown(true, &two)), (("Alt+W".into(), false), ("Alt+Q".into(), false)));
     }
 
     #[test]

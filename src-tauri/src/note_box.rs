@@ -23,9 +23,18 @@ const OPENED: &str = "note-box";
 /// Pressed again this soon, it's a video, even if the note box wasn't ready yet.
 const TWICE: TimeDelta = TimeDelta::milliseconds(1500);
 
-/// The shortcut was pressed. This is the main thread, so only what can't wait happens here:
+/// What a shortcut asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    /// The only shortcut: an image at first, and then from one to the other.
+    Either,
+    Image,
+    Video,
+}
+
+/// A shortcut was pressed. This is the main thread, so only what can't wait happens here:
 /// which window, and when.
-pub fn press(app: &AppHandle) {
+pub fn press(app: &AppHandle, wanted: Wanted) {
     let (now, pressed) = (Instant::now(), Local::now());
     let front = target::front();
     let app = app.clone();
@@ -33,14 +42,15 @@ pub fn press(app: &AppHandle) {
         let dogear = app.state::<Dogear>();
         if dogear.pressing.swap(true, Ordering::AcqRel) {
             // Pressed twice so quickly that the note box isn't open yet.
-            dogear.pressed_again.store(true, Ordering::Release);
+            *lock(&dogear.pressed_again) = Some(wanted);
             return;
         }
-        dogear.pressed_again.store(false, Ordering::Release);
-        let _ = pressed_in(&app, &dogear, front, now, pressed);
+        *lock(&dogear.pressed_again) = None;
+        let _ = pressed_in(&app, &dogear, front, wanted, (now, pressed));
         dogear.pressing.store(false, Ordering::Release);
-        if dogear.pressed_again.swap(false, Ordering::AcqRel) {
-            switch(&app, &dogear);
+        let again = lock(&dogear.pressed_again).take();
+        if let Some(wanted) = again {
+            switch(&app, &dogear, wanted);
         }
     });
 }
@@ -49,15 +59,15 @@ fn pressed_in(
     app: &AppHandle,
     dogear: &Dogear,
     front: Option<Target>,
-    now: Instant,
-    pressed: DateTime<Local>,
+    wanted: Wanted,
+    (now, pressed): (Instant, DateTime<Local>),
 ) -> Result<()> {
     let ours = front.as_ref().is_some_and(|front| front.pid == std::process::id());
     let writing = lock(&dogear.pending).as_ref().map(|pending| (pending.target.hwnd, pending.pressed));
     if let Some((hwnd, first)) = writing {
         // Pressed again in the note box, or before it was ready to type in.
         if ours || pressed - first < TWICE {
-            switch(app, dogear);
+            switch(app, dogear, wanted);
         }
         // A note that's half written is brought back, never replaced.
         return windows::show_note(app, target::place(hwnd));
@@ -65,26 +75,32 @@ fn pressed_in(
     // On Dogear's own windows it does nothing. Nor on the desktop and the taskbar, which
     // aren't an app.
     match front.filter(|front| !ours && front.exe != "explorer.exe") {
-        Some(target) => open(app, dogear, target, now, pressed),
+        Some(target) => open(app, dogear, target, wanted, (now, pressed)),
         None => Ok(()),
     }
 }
 
-/// From an image to a video, and back.
-fn switch(app: &AppHandle, dogear: &Dogear) {
-    if let Some(pending) = lock(&dogear.pending).as_mut().filter(|pending| pending.project.is_some()) {
-        pending.video = !pending.video;
+/// From an image to a video, or back.
+fn switch(app: &AppHandle, dogear: &Dogear, wanted: Wanted) {
+    if let Some(pending) = lock(&dogear.pending).as_mut() {
+        pending.want(wanted);
     }
     let _ = app.emit_to(windows::NOTE, OPENED, ());
 }
 
 #[tauri::command(async)]
 pub fn switch_note(app: AppHandle, dogear: State<'_, Dogear>) {
-    switch(&app, &dogear);
+    switch(&app, &dogear, Wanted::Either);
 }
 
 /// Keeps what's needed for either an image or a video, and opens the note box.
-fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed: DateTime<Local>) -> Result<()> {
+fn open(
+    app: &AppHandle,
+    dogear: &Dogear,
+    target: Target,
+    wanted: Wanted,
+    (now, pressed): (Instant, DateTime<Local>),
+) -> Result<()> {
     let hwnd = target.hwnd;
     let settings = dogear.settings();
     let project = settings.project(&target.exe).map(str::to_string);
@@ -93,7 +109,7 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
         target,
         pressed,
         project,
-        video: false,
+        video: wanted == Wanted::Video,
         kept: Kept::default(),
         whole: None,
         told: Told::default(),
@@ -132,8 +148,8 @@ fn whole(app: AppHandle, hwnd: isize, pressed: Instant, before: Duration) -> Joi
 
 #[tauri::command(async)]
 pub fn note_box(dogear: State<'_, Dogear>) -> Option<View> {
-    let shortcut = dogear.settings().shortcut;
-    lock(&dogear.pending).as_ref().map(|pending| pending.view(shortcut))
+    let settings = dogear.settings();
+    lock(&dogear.pending).as_ref().map(|pending| pending.view(&settings))
 }
 
 /// You said yes to recording this app: adds it to the list, and only then takes a picture.
@@ -153,7 +169,7 @@ pub fn add_and_note(app: AppHandle, dogear: State<'_, Dogear>, project: String) 
         pending.no_clip = JUST_ADDED.into();
         pending.take_still();
     }
-    Ok(Some(pending.view(settings.shortcut)))
+    Ok(Some(pending.view(&settings)))
 }
 
 /// Saves the words, puts the app back in front, and then saves the picture, and the clip if

@@ -23,6 +23,7 @@ pub fn run() {
             commands::set_seconds,
             commands::set_paused,
             commands::set_shortcut,
+            commands::set_video_shortcut,
             notes::notes,
             notes::given_to_claude,
             notes::close_note,

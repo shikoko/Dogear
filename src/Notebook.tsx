@@ -103,7 +103,9 @@ export function Notebook() {
             {notes.length === 0 && (
               <p>
                 Press {now.settings.shortcut} in an app when you see something wrong, and say what it is.
-                Press it again to keep a video too.
+                {now.settings.videoShortcut
+                  ? ` Press ${now.settings.videoShortcut} instead to keep a video too.`
+                  : " Press it again to keep a video too."}
               </p>
             )}
           </main>
