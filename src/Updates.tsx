@@ -1,5 +1,6 @@
 import * as api from "./api";
 import { when } from "./lib/notes";
+import "./styles/pixel-button.css";
 
 interface Props {
   update: api.Update;
@@ -19,12 +20,12 @@ export function Updates({ update, auto, change }: Props) {
           <p aria-live="polite">{update.problem || words(update)}</p>
           {update.supported &&
             (update.stage === "ready" ? (
-              <button type="button" className="main" onClick={() => void change(api.restartToUpdate())}>
-                Restart to update
+              <button type="button" className="pixel accent" onClick={() => void change(api.restartToUpdate())}>
+                <span className="caps">Restart to update</span>
               </button>
             ) : (
-              <button type="button" disabled={busy} onClick={() => void change(api.checkForUpdate())}>
-                Check for updates
+              <button type="button" className="pixel" disabled={busy} onClick={() => void change(api.checkForUpdate())}>
+                <span className="caps">Check for updates</span>
               </button>
             ))}
         </div>
