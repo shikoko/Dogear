@@ -1,0 +1,110 @@
+import { expect, type Page, test } from "@playwright/test";
+import type { Listed } from "../src/api";
+import { NOTES, NOTE_BOX, OVERVIEW, PLAN } from "./made-up";
+import { cutOff, openPage, sent } from "./stand-in";
+
+const older = { ...PLAN, name: "older", branch: "feature/a-new-garden-behind-the-old-bakery", at: "2026-12-20T10:00:00+00:00" };
+const notebook = { label: "notebook" as const, overview: OVERVIEW, notes: NOTES, plans: [PLAN, older] };
+const box = { label: "note" as const, noteBox: { ...NOTE_BOX, plan: PLAN, project: "Lantern" }, plans: [PLAN] };
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const last = async (page: Page, name: string) => (await sent(page)).filter(([command]) => command === name).at(-1)?.[1];
+const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+
+async function openPlan(page: Page, answers: Parameters<typeof openPage>[1] = notebook) {
+  await openPage(page, answers);
+  await page.getByRole("navigation").getByRole("button", { name: /^Lantern/ }).first().click();
+}
+
+test("a plan is tested from the first step to the results", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openPlan(page);
+  await expect(page.getByText("What you said last time, in 0.4.11")).toBeVisible();
+  await expect(page.getByText("This plan is for 0.4.12, and you're running 0.4.11.")).toBeVisible();
+  await page.getByRole("button", { name: "Copy npm run game" }).click();
+  expect(await copied(page)).toBe("npm run game");
+  await page.keyboard.press("Enter");
+
+  await expect(title(page)).toHaveText("Tell me it's done, so I can read the copy's report");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Copied. Paste it to Claude")).toBeVisible();
+  expect(await copied(page)).toBe("How it went");
+  await page.keyboard.press("g");
+
+  await expect(title(page)).toContainText("The lamps come on one by one");
+  await page.keyboard.press("w");
+  await page.keyboard.type("Only two lamps");
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("Too dark by the well, before");
+  expect(await last(page, "wrong_at_step")).toMatchObject({ text: "Only two lamps" });
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+
+  await expect(page.getByLabel("Your answer")).toBeFocused();
+  await page.keyboard.type("It's fine");
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("That's the whole plan");
+  await expect(page.getByText("1 wrong")).toBeVisible();
+  // Changing an answer is always possible.
+  await page.getByRole("button", { name: /^Wrong: The lamps come on/ }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeHidden();
+});
+
+test("a pasted plan shows up", async ({ page }) => {
+  await openPage(page, notebook);
+  await page.getByRole("button", { name: "Add a plan" }).click();
+  await page.getByLabel("The plan", { exact: true }).fill("1. Walk in the rain");
+  await page.getByLabel("Project").selectOption("Lantern");
+  await page.getByRole("button", { name: "Add the plan" }).click();
+  await expect(title(page)).toHaveText("Pull and build. If it fails, stop and copy the error");
+  expect(await last(page, "add_plan")).toEqual({ project: "Lantern", text: "1. Walk in the rain" });
+});
+
+for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) {
+  test(`nothing in a plan is cut off or moves at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const fix: Partial<Listed["note"]> = { status: "check", fix: "Added a lamp by the well.", fixPicture: "fix.png" };
+    const notes = NOTES.map((it) => (it.id === "1" ? { ...it, note: { ...it.note, ...fix } } : it));
+    await openPlan(page, { ...notebook, notes });
+    const actions = page.locator(".answer .actions");
+    // In the smallest window, two long buttons take two lines.
+    const place = async () => {
+      const box = await actions.boundingBox();
+      return box && (width < 800 ? box.y + box.height : box.y);
+    };
+    const before = await place();
+    for (const name of [/^Test again/, /^Stop/, /^The lamps come on/, /^Too dark by the well/, /^Question/]) {
+      await page.locator(".list").getByRole("button", { name }).first().click();
+      await expect(page.locator(".step[aria-current=true]")).toHaveAccessibleName(name);
+      expect(await cutOff(page)).toEqual([]);
+      expect(await actions.evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+      expect(await place()).toBe(before);
+    }
+    await page.getByRole("button", { name: /^feature\/a-new-garden/ }).click();
+    await expect(page.locator(".branch b")).toHaveText(older.branch);
+    await page.getByRole("button", { name: "Add a plan" }).click();
+    expect(await cutOff(page)).toEqual([]);
+  });
+}
+
+test("the small box goes from step to step, and ties a note to one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 440, height: 212 });
+  await openPage(page, box);
+  await expect(page.getByText("Step 1 of 5")).toBeVisible();
+  for (const words of ["Tell me it's done", "The lamps come on", "Too dark by the well", "Is the rain too heavy"]) {
+    expect(await cutOff(page)).toEqual([]);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".what")).toContainText(words);
+  }
+  // The arrows move the caret here, so the ones you can click go back.
+  await expect(page.getByLabel("Your answer")).toBeFocused();
+  for (let steps = 0; steps < 2; steps++) await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".what")).toContainText("The lamps come on");
+  await page.keyboard.press("w");
+  await expect(page.getByLabel("What's wrong?")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".what")).toContainText("The lamps come on");
+  await page.keyboard.press("1");
+  await expect(page.locator(".what")).toBeHidden();
+  expect(await copied(page)).toBe("weather rain");
+});

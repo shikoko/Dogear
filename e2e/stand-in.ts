@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Listed, NoteView, Overview, Status } from "../src/api";
+import type { Answer, Plan } from "../src/planApi";
 import type { Info } from "../src-tauri/setup/ui/api";
 
 /** What the pages are told. A function here would be lost on its way into the page, so it's all data. */
@@ -9,6 +10,8 @@ export interface Answers {
   overview?: Overview;
   notes?: Listed[];
   noteBox?: NoteView;
+  /** The first one is what the note box shows, if it shows a step. */
+  plans?: Plan[];
   info?: Info;
   /** Commands that fail, and what they say. */
   fails?: Record<string, string>;
@@ -32,8 +35,40 @@ function standIn(answers: Answers) {
   const sent: [string, unknown][] = [];
   const notes = answers.notes ?? [];
 
+  const plans = answers.plans ?? [];
+  const box = answers.noteBox;
+  if (box?.plan) box.plan = plans[0] ?? box.plan;
+
+  /** What the app does with a plan, for a step without a note. */
+  function plan(command: string, args: Record<string, unknown>): unknown {
+    const found = plans.find((it) => it.name === args.name) ?? plans[0];
+    const key = String(args.key);
+    if (command === "plans") return structuredClone(plans);
+    if (command === "plan_guide") return "C:\\guide.md";
+    if (command === "plan_results") return { name: found?.name, text: "How it went", notes: [] };
+    if (command === "write_on_step" && box) [box.plan, box.back, box.step] = [null, true, "Step 1 of 5"];
+    if (command === "back_to_step" && box) box.plan = found ?? null;
+    if (command === "go_to_step" && found) found.on = key;
+    if ((command === "answer_step" || command === "wrong_at_step") && found) {
+      const answer = command === "wrong_at_step" ? { verdict: "wrong", text: args.text } : args.answer;
+      delete found.before[key];
+      if (answer) found.answers[key] = answer as Answer;
+      else delete found.answers[key];
+      const steps = found.sections.flatMap((section) => section.steps);
+      const left = (it: { key: string }) => !found.answers[it.key];
+      const after = steps.slice(steps.findIndex((it) => it.key === key) + 1).find(left) ?? steps.find(left);
+      if (args.goOn !== false) found.on = after?.key ?? "";
+    }
+    tell(command.endsWith("on_step") || command === "back_to_step" ? "note-box" : "changed");
+    return command === "add_plan" ? found : null;
+  }
+  const PLANS = /^(plans|(add|delete)_plan|plan_(guide|results)|told_results|(answer|wrong_at|go_to|write_on|back_to)_step)$/;
+
+  function tell(event: string) {
+    for (const id of listeners[event] ?? []) callbacks.get(id)?.({ event, id, payload: null });
+  }
   function changed() {
-    for (const id of listeners.changed ?? []) callbacks.get(id)?.({ event: "changed", id, payload: null });
+    tell("changed");
   }
   function move(args: { id?: string }, status: Status) {
     const found = notes.find((it) => it.id === args.id);
@@ -55,7 +90,8 @@ function standIn(answers: Answers) {
     if (answers.others && command in answers.others) return answers.others[command];
     if (command === "overview") return answers.overview;
     if (command === "notes") return structuredClone(notes);
-    if (command === "note_box") return answers.noteBox;
+    if (PLANS.test(command)) return plan(command, args);
+    if (command === "note_box") return structuredClone(box);
     if (command === "info") return answers.info;
     if (command === "check_folder") return { ok: true, problem: null };
     if (command === "running") return false;

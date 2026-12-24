@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   setPaused: vi.fn(),
   setShortcut: vi.fn(),
   setVideoShortcut: vi.fn(),
+  setPlanShortcut: vi.fn(),
   onShortcut: vi.fn(),
   checkForUpdate: vi.fn(),
   restartToUpdate: vi.fn(),
@@ -23,10 +24,11 @@ const api = vi.hoisted(() => ({
   onChanged: vi.fn(),
 }));
 vi.mock("./api", () => api);
+vi.mock("./planApi", () => ({ plans: async () => [], backToStep: vi.fn() }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 
 const NOW: Overview = {
-  settings: { shortcut: "Ctrl+F9", videoShortcut: "", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], autoUpdate: true },
+  settings: { shortcut: "Ctrl+F9", videoShortcut: "", planShortcut: "Alt+A", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], autoUpdate: true },
   folder: "C:\\Users\\you\\Dogear",
   recording: null,
   recordingProblem: "",
@@ -145,6 +147,20 @@ describe("settings", () => {
     // The second one comes back if you want two again.
     await userEvent.click(await screen.findByRole("button", { name: "Two shortcuts" }));
     expect(api.setVideoShortcut).toHaveBeenLastCalledWith("Alt+W");
+  });
+
+  it("changes the test plan shortcut, says why if it can't, and turns it off", async () => {
+    api.setPlanShortcut.mockRejectedValueOnce("Ctrl+F9 is already the shortcut for a note. Choose another one.");
+    await openSettings();
+    await userEvent.click(screen.getByRole("button", { name: /^Test plan shortcut: Alt\+A/ }));
+    act(() => (api.onShortcut.mock.calls.at(-1)?.[0] as (keys: string) => void)("Ctrl+F9"));
+    expect(api.setPlanShortcut).toHaveBeenCalledWith("Ctrl+F9");
+    expect((await screen.findByRole("alert")).textContent).toContain("already the shortcut for a note");
+    api.overview.mockResolvedValue({ ...NOW, settings: { ...NOW.settings, planShortcut: "" } });
+    await userEvent.click(screen.getByRole("button", { name: "Turn it off" }));
+    expect(api.setPlanShortcut).toHaveBeenLastCalledWith("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
   });
 });
 

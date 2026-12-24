@@ -7,12 +7,14 @@ interface Props {
   name: string;
   /** Empty if there isn't one yet: then it waits for you to press one. */
   shortcut: string;
+  /** Having none is fine, so it only waits once you click it. */
+  optional?: boolean;
   onChange: (shortcut: string) => void;
 }
 
 /** Shows a shortcut. Click it, then press the new one. */
-export function ShortcutField({ name, shortcut, onChange }: Props) {
-  const [listening, setListening] = useState(!shortcut);
+export function ShortcutField({ name, shortcut, optional = false, onChange }: Props) {
+  const [listening, setListening] = useState(!shortcut && !optional);
 
   function choose(pressed: string) {
     setListening(false);
@@ -44,7 +46,7 @@ export function ShortcutField({ name, shortcut, onChange }: Props) {
   return (
     <button
       type="button"
-      autoFocus={!shortcut}
+      autoFocus={!shortcut && !optional}
       aria-label={listening || !shortcut ? `${name}: ${words}` : `${name}: ${shortcut}. Click to change it.`}
       className={listening ? "shortcut listening" : "shortcut"}
       onClick={() => setListening(true)}

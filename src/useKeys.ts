@@ -11,8 +11,14 @@ export function useKeys(keys: Keys | null) {
   });
 
   useEffect(() => {
+    /** You're going from button to button with Tab, so Enter and Space are for the button you're on. */
+    let tabbing = false;
+    const onPointer = () => (tabbing = false);
     function onKey(event: KeyboardEvent) {
       if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
+      if (event.key === "Tab") tabbing = true;
+      const onButton = event.target instanceof Element && event.target.closest("button, a") !== null;
+      if (tabbing && onButton && (event.key === "Enter" || event.key === " ")) return;
       // A button that's held down would answer for one note after another.
       if (event.key === "Enter" && event.repeat) event.preventDefault();
       if (event.altKey || event.metaKey || event.shiftKey) return;
@@ -29,6 +35,10 @@ export function useKeys(keys: Keys | null) {
     }
     // Before the page's own parts get the key.
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+    };
   }, []);
 }

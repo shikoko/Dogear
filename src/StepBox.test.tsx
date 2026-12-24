@@ -1,0 +1,132 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NoteView } from "./api";
+import { NoteBox } from "./NoteBox";
+import type { Plan } from "./planApi";
+import { plan, step } from "./testPlan";
+
+const notes = vi.hoisted(() => ({ noteBox: vi.fn(), discardNote: vi.fn(), saveNote: vi.fn(), onNoteBox: vi.fn() }));
+vi.mock("./api", () => notes);
+const api = vi.hoisted(() => ({
+  answerStep: vi.fn(),
+  goToStep: vi.fn(),
+  writeOnStep: vi.fn(),
+  backToStep: vi.fn(),
+  planResults: vi.fn(),
+  toldResults: vi.fn(),
+}));
+vi.mock("./planApi", () => api);
+
+let view: NoteView;
+const writeText = vi.fn<(text: string) => Promise<void>>();
+
+beforeEach(() => {
+  for (const command of [...Object.values(notes), ...Object.values(api)]) command.mockReset().mockResolvedValue(undefined);
+  notes.noteBox.mockImplementation(async () => view);
+  notes.onNoteBox.mockResolvedValue(() => {});
+  api.planResults.mockResolvedValue({ text: "How it went", notes: [] });
+  writeText.mockReset().mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+async function open(rest: Partial<Plan> = {}, box: Partial<NoteView> = {}) {
+  view = {
+    number: 1,
+    exe: "lantern.exe",
+    window: "Lantern",
+    project: "Lantern",
+    video: false,
+    shortcut: "Alt+Q",
+    again: true,
+    picture: "",
+    pictureSize: null,
+    strip: [],
+    seconds: 10,
+    problem: "",
+    step: "",
+    back: false,
+    otherVersion: "",
+    plan: plan(rest),
+    checks: null,
+    ...box,
+  };
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  render(<NoteBox />);
+  await screen.findByRole("main");
+  return user;
+}
+
+describe("the step you're on, over the app", () => {
+  it("is done with Enter, and the next one shows", async () => {
+    const user = await open();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
+    api.answerStep.mockImplementation(async () => void (view = { ...view, plan: plan({ on: "Walk in the rain" }) }));
+    await user.keyboard("{Enter}");
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "Build it", { verdict: "done" }, true);
+    expect(await screen.findByText("Walk in the rain")).toBeTruthy();
+  });
+
+  it("copies a command with its number, and goes back to the app", async () => {
+    const user = await open();
+    await user.keyboard("1");
+    expect(writeText).toHaveBeenCalledWith("npm run game");
+    await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
+  });
+
+  it("stays open and says why, if the command can't be copied", async () => {
+    writeText.mockRejectedValue("No clipboard");
+    const user = await open();
+    await user.keyboard("1");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(notes.discardNote).not.toHaveBeenCalled();
+  });
+
+  it("opens the note box for what's wrong, and Escape comes back from it", async () => {
+    const user = await open();
+    api.writeOnStep.mockImplementation(async () => void (view = { ...view, plan: null, back: true, step: "Step 1 of 5" }));
+    await user.keyboard("w");
+    expect(await screen.findByLabelText("What's wrong?")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(api.backToStep).toHaveBeenCalled();
+    expect(notes.discardNote).not.toHaveBeenCalled();
+  });
+
+  it("copies the results at a stop, and goes on with G", async () => {
+    const user = await open({ on: "Tell Claude" });
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Copied. Paste it to Claude.")).toBeTruthy();
+    expect(api.answerStep).not.toHaveBeenCalled();
+    await user.keyboard("g");
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "Tell Claude", { verdict: "done" }, true);
+  });
+
+  it("takes the answer to a question", async () => {
+    const user = await open({ on: "Is it too dark?" });
+    await user.keyboard("wet, 1 of 2{Enter}");
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "Is it too dark?", { verdict: "done", text: "wet, 1 of 2" }, true);
+  });
+
+  it("goes to other steps with the arrows", async () => {
+    const user = await open({ on: "Walk in the rain" });
+    await user.keyboard("{ArrowRight}");
+    expect(api.goToStep).toHaveBeenCalledWith(expect.anything(), "The bench");
+    await user.keyboard("{ArrowLeft}");
+    expect(api.goToStep).toHaveBeenLastCalledWith(expect.anything(), "Tell Claude");
+  });
+
+  it("says when the plan is for another version of the app", async () => {
+    await open({}, { otherVersion: "0.4.11" });
+    expect(screen.getByRole("alert").textContent).toBe("This is 0.4.11, and the plan is for 0.4.12.");
+  });
+
+  it("has a key for the first nine commands", async () => {
+    const commands = Array.from({ length: 11 }, (_, index) => `go ${index + 1}`);
+    const user = await open({ sections: [{ name: "", about: "", steps: [step("Build it", { commands })] }] });
+    expect(screen.queryByText("go 10")).toBeNull();
+    await user.keyboard("9");
+    expect(writeText).toHaveBeenCalledWith("go 9");
+  });
+});

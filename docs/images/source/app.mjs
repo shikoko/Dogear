@@ -43,6 +43,7 @@ export function standIn({ notes, overview, noteBox, pictures, frames }) {
     if (command === "plugin:window|is_maximized") return false;
     if (command === "overview") return overview;
     if (command === "notes") return structuredClone(notes);
+    if (command === "plans") return [];
     if (command === "note_box") return structuredClone(noteBox);
     if (command === "app_picture") return pictures[args.exe];
     if (command === "switch_note") {

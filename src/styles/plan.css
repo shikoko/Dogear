@@ -1,0 +1,435 @@
+/* A test plan: its steps on the left, and the one you're on. Every part keeps its place from step to step. */
+.plan {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.plan > .branch {
+  flex: none;
+  margin: 0 14px 8px 12px;
+}
+
+.plan .both {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.far {
+  flex: none;
+  margin-left: auto;
+  font: 500 13px/1 var(--mono);
+  color: var(--text-secondary);
+}
+
+/* One light for each step, with a gap between the sections. */
+.lights,
+.lights i {
+  display: flex;
+  gap: 3px;
+}
+
+.lights {
+  flex: none;
+  gap: 9px;
+  margin-left: 4px;
+}
+
+.lights u {
+  width: 9px;
+  height: 9px;
+  background: var(--bg-raised-hover);
+  border-radius: 1px;
+}
+
+.lights.many {
+  gap: 5px;
+}
+
+.lights.many i {
+  gap: 2px;
+}
+
+.lights.many u {
+  width: 4px;
+}
+
+.lights .is-done {
+  background: var(--fixed);
+}
+
+.lights .is-skipped {
+  background: var(--text-faint);
+}
+
+.lights .is-wrong {
+  background: var(--danger);
+}
+
+.lights .is-now {
+  background: var(--accent);
+}
+
+.plan .list {
+  padding-top: 0;
+}
+
+.plan .copy-new {
+  top: 0;
+  padding: 0 0 12px;
+}
+
+.plan .copy-new + section h2 {
+  margin-top: 0;
+}
+
+/* Scrolled to, it isn't left under the button on top. */
+.row {
+  position: relative;
+  scroll-margin: 56px 0 10px;
+}
+
+.step {
+  --arm: 13px;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  margin-bottom: 2px;
+  padding: 10px;
+  text-align: left;
+  font-weight: 400;
+  line-height: 20px;
+  background: transparent;
+}
+
+.step:hover:enabled {
+  background: var(--bg-panel);
+}
+
+.step > .dots {
+  margin-top: 1px;
+}
+
+/* Two lines at most, ticked or not, so nothing moves when a step is ticked. */
+.step > span:not(.thumbnail) {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.step .thumbnail {
+  align-self: center;
+  width: 54px;
+  height: 30px;
+  margin: -5px 0;
+  border-radius: 3px;
+}
+
+/* Over the light. */
+.step-tick,
+.step-tick:hover:enabled {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 32px;
+  height: 34px;
+  padding: 0;
+  background: transparent;
+}
+
+.step-tick[aria-pressed="true"]:not(:hover)::after {
+  content: none;
+}
+
+.step.is-done,
+.step.is-skipped {
+  color: var(--text-muted);
+}
+
+.is-done > .dots {
+  color: var(--fixed);
+}
+
+.is-wrong > .dots {
+  color: var(--danger);
+}
+
+.is-skipped > .dots {
+  color: var(--text-faint);
+}
+
+.step.is-stop,
+.is-stop > .dots,
+.is-again > .dots {
+  color: var(--accent);
+}
+
+.is-ask > .dots {
+  color: var(--claude);
+}
+
+.step[aria-current="true"],
+.step[aria-current="true"]:hover:enabled {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.step[aria-current="true"] .off {
+  fill: #3a4150;
+}
+
+.step.is-stop[aria-current="true"] {
+  color: var(--accent);
+}
+
+/* What comes after a stop. */
+.step.waits > * {
+  opacity: 0.45;
+}
+
+.step.earlier {
+  min-height: 36px;
+  padding: 8px 10px;
+  font: 400 14px/20px var(--mono);
+  color: var(--text-muted);
+}
+
+.step.earlier > span {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.earlier small {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-faint);
+}
+
+/* Only the words scroll, so the buttons stay where they are. */
+.plan .open {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.plan .open > * {
+  flex: none;
+}
+
+.plan .open > .body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-top: 18px;
+}
+
+.plan .side {
+  width: 100%;
+  max-height: max(110px, 100vh - 420px);
+}
+
+.plan .pair.alone .side {
+  max-height: max(110px, 100vh - 370px);
+}
+
+.body h1 code {
+  font: 500 0.82em var(--mono);
+  letter-spacing: 0;
+}
+
+.commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.body .commands {
+  margin-top: 16px;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px 0 10px;
+}
+
+.command .dots {
+  width: 13px;
+  height: 13px;
+}
+
+.command:not(.is-done) .dots {
+  color: var(--text-muted);
+}
+
+/* The room above and below is for letters like g, which would be cut off. */
+.command code {
+  padding: 4px 0;
+  overflow: hidden;
+  font: 500 14px/1 var(--mono);
+  text-box: trim-both cap alphabetic;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.where .is-stop,
+.where .is-again {
+  color: var(--accent);
+}
+
+.where .is-ask {
+  color: var(--claude);
+}
+
+.body .lead {
+  margin-top: 10px;
+}
+
+.so-far {
+  display: flex;
+  gap: 22px;
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.so-far li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.note-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 8px;
+  max-width: 780px;
+}
+
+.note-cards .card {
+  margin: 0;
+  background: var(--bg-hover);
+}
+
+.note-cards .card:hover:enabled {
+  background: var(--bg-raised);
+}
+
+.note-cards small {
+  font: 400 13px var(--font);
+}
+
+.reply {
+  display: block;
+  width: 100%;
+  height: 118px;
+  margin-top: 18px;
+  padding: 11px 14px;
+  resize: none;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* Both things a button can say, one over the other, so that it's as wide as the longer one and nothing beside it moves. */
+.pixel .either {
+  display: grid;
+  justify-items: center;
+  color: inherit;
+}
+
+.either > * {
+  grid-area: 1 / 1;
+}
+
+.either > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.arrows {
+  display: flex;
+  gap: 6px;
+}
+
+.actions .arrows button {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+
+.add-plan .body {
+  max-width: 760px;
+}
+
+.add-plan h1 {
+  margin-top: 4px;
+}
+
+.add-plan .reply {
+  height: 240px;
+}
+
+.add-plan label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.add-plan label > :last-child {
+  width: 260px;
+}
+
+.add-plan section {
+  margin-top: 30px;
+}
+
+.add-plan section .actions {
+  margin-top: 12px;
+}
+
+/* A narrow window has no room for everything beside the answers. The steps are in the list too. */
+@container (max-width: 620px) {
+  .answer .crowded .pixel kbd {
+    display: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .answer .pixel kbd {
+    display: none;
+  }
+
+  .plan .answer .actions {
+    flex-wrap: wrap;
+    gap: 8px 4px;
+  }
+
+  .plan .answer .pixel {
+    gap: 7px;
+  }
+
+  .answer .arrows {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .lights {
+    display: none;
+  }
+}
