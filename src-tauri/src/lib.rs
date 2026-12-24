@@ -10,6 +10,7 @@ mod connect;
 pub mod error;
 mod fix_files;
 mod follow;
+mod gpu;
 pub mod marks;
 pub mod mcp;
 pub mod note;
