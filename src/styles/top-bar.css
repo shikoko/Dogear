@@ -35,7 +35,12 @@
 }
 
 .top-bar .quiet {
-  padding: 0 9px;
+  padding: 0 10px;
+}
+
+.top-bar .quiet[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--bg-hover);
 }
 
 .window-buttons {

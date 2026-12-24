@@ -58,6 +58,14 @@ describe("settings", () => {
     expect(screen.getByText("Recording now")).toBeTruthy();
   });
 
+  it("opens and closes with the gear", async () => {
+    await openSettings();
+    const gear = screen.getByRole("button", { name: "Settings" });
+    expect(gear.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(gear);
+    expect(screen.queryByText("Apps Dogear may record")).toBeNull();
+  });
+
   it("says when nothing is", async () => {
     await openSettings();
     expect(await status()).toBe("Not recording");

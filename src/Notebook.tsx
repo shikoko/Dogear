@@ -40,7 +40,13 @@ export function Notebook() {
 
   return (
     <>
-      <TopBar now={now} onPause={(paused) => void change(api.setPaused(paused))} />
+      <TopBar
+        now={now}
+        onPause={(paused) => void change(api.setPaused(paused))}
+        settings={showing === "settings"}
+        // Again goes back to the notes.
+        onSettings={() => setPage(showing === "settings" ? "notes" : "settings")}
+      />
       {problems.map((words) => (
         <p className="problem" role="alert" key={words}>
           {words}
@@ -51,7 +57,6 @@ export function Notebook() {
           notes={notes}
           filter={showing === "notes" ? filter : null}
           onFilter={show}
-          onSettings={() => setPage("settings")}
         />
         {showing === "settings" && <Settings now={now} change={change} />}
         {showing === "notes" && open && (

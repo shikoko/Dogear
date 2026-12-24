@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Listed } from "./api";
 import { StatusDots } from "./dots";
-import { AllIcon, GearIcon } from "./icons";
+import { AllIcon } from "./icons";
 import { type Filter, GROUPS, projects, shown } from "./lib/notes";
 
 interface Props {
@@ -9,10 +9,9 @@ interface Props {
   /** Null while the settings are showing. */
   filter: Filter | null;
   onFilter: (filter: Filter) => void;
-  onSettings: () => void;
 }
 
-export function Sidebar({ notes, filter, onFilter, onSettings }: Props) {
+export function Sidebar({ notes, filter, onFilter }: Props) {
   const status = filter?.status ?? null;
   const project = filter?.project ?? null;
   const count = (wanted: Filter) => shown(notes, wanted).length;
@@ -42,10 +41,6 @@ export function Sidebar({ notes, filter, onFilter, onSettings }: Props) {
           <b>{name}</b> <span title="Not fixed yet">{open}</span>
         </Item>
       ))}
-      <h2>Dogear</h2>
-      <Item on={filter === null} onClick={onSettings}>
-        <GearIcon /> Settings
-      </Item>
     </nav>
   );
 }
