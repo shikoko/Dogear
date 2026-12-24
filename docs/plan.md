@@ -38,7 +38,8 @@ after Mathom: blue-black, told apart by shade and not by borders, with Google Sa
 and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
 status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
-grey one (`pixels.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+grey one (`pixels.css`). **Fixed** is green and **Still wrong** is red, and both crumble into pixels on the left
+(`Verdict.tsx`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan

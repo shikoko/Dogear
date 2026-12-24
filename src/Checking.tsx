@@ -3,12 +3,13 @@ import * as api from "./api";
 import { BeforeAfter } from "./BeforeAfter";
 import { BranchBar } from "./BranchBar";
 import { CheckQueue } from "./CheckQueue";
-import { BinIcon, CheckIcon, FolderIcon } from "./icons";
+import { BinIcon, FolderIcon } from "./icons";
 import { byBranch, nextAfter } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude, keyOf } from "./lib/notes";
 import { StillWrong } from "./StillWrong";
 import { Tries } from "./Tries";
+import { Verdict } from "./Verdict";
 import "./styles/open-note.css";
 import "./styles/checking.css";
 
@@ -81,17 +82,7 @@ export function Checking({ notes, change }: Props) {
               />
             ) : (
               <div className="actions">
-                <button
-                  type="button"
-                  className="main"
-                  // The second click of a double click would be on the next note.
-                  onClick={(event) => event.detail < 2 && void finish(open, api.closeNote(open))}
-                >
-                  <CheckIcon /> Fixed
-                </button>
-                <button type="button" onClick={() => setWrong(true)}>
-                  Still wrong
-                </button>
+                <Verdict onFixed={() => void finish(open, api.closeNote(open))} onWrong={() => setWrong(true)} />
                 <button
                   type="button"
                   className="end"
