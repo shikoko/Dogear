@@ -7,7 +7,7 @@ export function StatusLabel({ status }: { status: Status }) {
   return (
     <span className={`status status-${status}`}>
       <StatusDots status={status} />
-      {GROUPS.find((group) => group.status === status)?.name}
+      <span className="caps">{GROUPS.find((group) => group.status === status)?.name}</span>
     </span>
   );
 }

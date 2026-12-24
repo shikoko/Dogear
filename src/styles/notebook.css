@@ -62,8 +62,11 @@ body.window-notebook,
   background: var(--bg-hover);
 }
 
+/* The room above and below is for letters like g, which would be cut off. */
 .sidebar b {
+  padding: 5px 0;
   overflow: hidden;
+  text-box: trim-both cap alphabetic;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: inherit;
@@ -71,7 +74,8 @@ body.window-notebook,
 
 .sidebar span {
   margin-left: auto;
-  font: 500 13px var(--mono);
+  font: 500 13.7px var(--mono);
+  text-box: trim-both cap alphabetic;
   color: var(--text-faint);
 }
 

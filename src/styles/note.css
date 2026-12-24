@@ -49,7 +49,6 @@ body.window-note {
 .note .window .tags > span {
   gap: 5px;
   padding: 0 6px 0 5px;
-  font-size: 11.5px;
   letter-spacing: 0;
   background: #0a0c11e6;
 }

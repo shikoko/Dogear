@@ -17,13 +17,13 @@ export function Tags({ image, video, seconds = 0 }: Props) {
       {image && (
         <span>
           <ImageDots />
-          Image
+          <span className="caps">Image</span>
         </span>
       )}
       {video && (
         <span>
           <VideoDots />
-          Video{length > 0 && `, ${length} s`}
+          <span className="caps">Video{length > 0 && `, ${length} s`}</span>
         </span>
       )}
     </span>

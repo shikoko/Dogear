@@ -241,6 +241,18 @@
   margin-left: 4px;
 }
 
+/* The font sits a little high in its line. This lowers the words, and leaves the picture beside them in the middle. */
+.actions button,
+.shot .play,
+.shot .both {
+  padding-top: 1.5px;
+}
+
+.actions button .icon,
+.shot .play .icon {
+  margin-top: -1.5px;
+}
+
 /* The times would run into each other. */
 @media (max-width: 900px) {
   .frames small {
