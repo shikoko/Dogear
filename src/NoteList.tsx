@@ -1,7 +1,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { Listed } from "./api";
-import { Kind } from "./Kind";
-import { type grouped, inFolder, keyOf, kindOf, when } from "./lib/notes";
+import { type grouped, inFolder, keyOf, when } from "./lib/notes";
+import { Tags } from "./Tags";
 
 interface Props {
   groups: ReturnType<typeof grouped>;
@@ -26,6 +26,7 @@ export function NoteList({ groups, open, onOpen }: Props) {
               <Thumbnail listed={listed} />
               <span className="words">
                 <strong>{listed.unreadable ? listed.id : listed.note.text}</strong>
+                <Tags image={!!listed.note.picture} video={!!listed.note.clip} />
                 <small>{[listed.project, when(listed.note.at)].filter(Boolean).join(", ")}</small>
               </span>
             </button>
@@ -39,11 +40,9 @@ export function NoteList({ groups, open, onOpen }: Props) {
 /** The full-size picture comes last: it can be very big. */
 function Thumbnail({ listed }: { listed: Listed }) {
   const file = listed.note.thumbnail || listed.note.frames.at(-1) || listed.note.picture;
-  const kind = kindOf(listed);
   return (
     <span className="thumbnail">
       {file && <img src={convertFileSrc(inFolder(listed, file))} alt="" loading="lazy" decoding="async" />}
-      {kind && <Kind video={kind === "video"} />}
     </span>
   );
 }

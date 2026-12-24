@@ -33,7 +33,24 @@ body.window-note {
   min-height: 0;
 }
 
+.note .window {
+  position: relative;
+  flex: none;
+  background: none;
+}
+
+.note .window .tags {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+}
+
+.note .window .tags > span {
+  background: #0b0b0ce6;
+}
+
 .note .middle img {
+  display: block;
   width: 178px;
   height: 100%;
   object-fit: cover;
@@ -48,14 +65,8 @@ body.window-note {
   padding: 13px 0 0 15px;
 }
 
-.note .about {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: calc(var(--corner) + 6px);
-}
-
 .note label strong {
+  padding-right: calc(var(--corner) + 6px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

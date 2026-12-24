@@ -1,10 +1,10 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { BinIcon, CheckIcon, CopyIcon, FolderIcon } from "./icons";
-import { Kind } from "./Kind";
 import { copyText } from "./lib/clipboard";
-import { forClaude, kindOf, when } from "./lib/notes";
+import { forClaude, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
+import { Tags } from "./Tags";
 import "./styles/open-note.css";
 
 interface Props {
@@ -17,7 +17,6 @@ export function OpenNote({ listed, change }: Props) {
   const { note, unreadable } = listed;
   const [wrong, setWrong] = useState(false);
   const [copied, setCopied] = useState(false);
-  const kind = kindOf(listed);
   const where = [listed.project, when(note.at), note.window === listed.project ? "" : note.window];
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
@@ -33,7 +32,7 @@ export function OpenNote({ listed, change }: Props) {
       <div className="body">
         <h1 className={note.text.length > 90 ? "long" : undefined}>{unreadable ? "This note can't be read" : note.text}</h1>
         <div className="where">
-          {kind && <Kind video={kind === "video"} seconds={note.clipSeconds} />}
+          <Tags image={!!note.picture} video={!!note.clip} seconds={note.clipSeconds} />
           <small>{where.filter(Boolean).join(", ")}</small>
         </div>
         {unreadable && <p role="alert">{unreadable}</p>}

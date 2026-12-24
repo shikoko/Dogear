@@ -38,7 +38,7 @@ export function Settings({ now, change }: Props) {
           <span>Shortcut</span>
           <ShortcutField shortcut={settings.shortcut} onChange={(keys) => void change(api.setShortcut(keys))} />
           <p>
-            Once for an <b>image</b>. Again, while the note box is open, for a <b>video</b> of the last{" "}
+            Once for an <b>image</b>. Again, while the note box is open, to add a <b>video</b> of the last{" "}
             {settings.seconds} seconds.
           </p>
         </div>

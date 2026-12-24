@@ -1,7 +1,7 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import * as api from "./api";
-import { Kind } from "./Kind";
 import { suggestedProject } from "./lib/names";
+import { Tags } from "./Tags";
 import "./styles/note.css";
 
 /** The small window you type a note in. It's one window, hidden between notes. */
@@ -68,12 +68,14 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
   return (
     <>
       <div className="middle">
-        {note.picture && <img src={note.picture} alt="The window when you pressed the shortcut" />}
+        {something && (
+          <div className="window">
+            {note.picture && <img src={note.picture} alt="The window when you pressed the shortcut" />}
+            <Tags image={note.picture !== ""} video={note.video && note.strip.length > 0} seconds={note.seconds} />
+          </div>
+        )}
         <label>
-          <span className="about">
-            <strong title={note.window}>{project}</strong>
-            {something && <Kind video={note.video} seconds={note.seconds} />}
-          </span>
+          <strong title={note.window}>{project}</strong>
           <textarea
             autoFocus
             aria-label="What's wrong?"
@@ -108,7 +110,7 @@ function Switch({ note }: { note: api.NoteView }) {
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => void api.switchNote()}
     >
-      <kbd>{note.shortcut}</kbd> {note.video ? "again for an image" : "again for a video"}
+      <kbd>{note.shortcut}</kbd> {note.video ? "again for only an image" : "again to add a video"}
     </button>
   );
 }

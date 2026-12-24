@@ -76,13 +76,15 @@ describe("the note box", () => {
     render(<NoteBox />);
     await userEvent.type(await field(), "Half a no");
     expect(screen.getByText("Image")).toBeTruthy();
+    expect(screen.queryByText(/^Video/)).toBeNull();
     expect(document.querySelector(".strip")).toBeNull();
     api.noteBox.mockResolvedValue({ ...NOTE, video: true });
     pressed();
     await screen.findByText("Video, 10 s");
+    expect(screen.getByText("Image")).toBeTruthy();
     expect(document.querySelector(".strip")).toBeTruthy();
     expect((await field()).value).toBe("Half a no");
-    await userEvent.click(screen.getByRole("button", { name: /again for an image/ }));
+    await userEvent.click(screen.getByRole("button", { name: /again for only an image/ }));
     expect(api.switchNote).toHaveBeenCalledOnce();
   });
 

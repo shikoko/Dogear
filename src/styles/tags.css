@@ -1,6 +1,11 @@
-.kind {
+.tags {
   display: inline-flex;
   flex: none;
+  gap: 4px;
+}
+
+.tags > span {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 1px 8px 1px 5px;
@@ -13,7 +18,7 @@
   border-radius: 6px;
 }
 
-.kind .icon {
+.tags .icon {
   width: 13px;
   height: 13px;
 }

@@ -122,17 +122,6 @@ body.window-notebook,
   object-fit: cover;
 }
 
-.thumbnail .kind {
-  position: absolute;
-  bottom: 3px;
-  left: 3px;
-  padding: 0 5px 0 3px;
-  font-size: 11px;
-  line-height: 16px;
-  background: #0b0b0cd9;
-  border-radius: 4px;
-}
-
 .words {
   min-width: 0;
 }
@@ -145,6 +134,11 @@ body.window-notebook,
   font-size: 14px;
   line-height: 1.28;
   overflow-wrap: anywhere;
+}
+
+.words .tags {
+  display: flex;
+  margin: 3px 0 2px;
 }
 
 .words small {

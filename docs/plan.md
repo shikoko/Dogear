@@ -44,8 +44,9 @@ Choices made on the way:
   its first letter. No picture is kept just for the card.
 - Quit waits for a note's clip to be saved.
 - The shortcut once is an image, and pressed again it's a video, with the seconds before the first press. A third press goes
-  back. A video note keeps its picture. The note box, the list, the open note and the settings all say which it is, in
-  the same words: **Image** and **Video**.
+  back. A video note keeps its picture. The note box, the list and the open note have the same
+  tags, for what a note has: **Image**, **Video**, both, or none for one with only words. Fixed bins the clip, so its Video
+  tag goes too.
 - **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
   you said to `note.json` (`stillWrong`) and `note.md`.
 - The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.
