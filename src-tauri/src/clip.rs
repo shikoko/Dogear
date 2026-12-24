@@ -17,6 +17,10 @@ use crate::ring::ClipFrame;
 /// How many pictures Claude gets from before the shortcut. After it, there's one a second.
 const PICTURES: usize = 8;
 
+/// Half of one picture's time in the video. Each gets the recorded picture nearest to it, so one
+/// that came a little late isn't lost, with the one before it shown twice.
+const NEAREST: Duration = Duration::from_millis(500 / RATE as u64);
+
 /// When a picture was showing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Moment {
@@ -102,7 +106,7 @@ pub fn write(frames: &[ClipFrame], length: Duration, path: &Path) -> Result<()> 
     let mut held: Option<(usize, Vec<u8>)> = None;
     for number in 0..=count {
         let at = Duration::from_secs(1) * number / RATE;
-        let index = showing(frames, at);
+        let index = showing(frames, at + NEAREST);
         if held.as_ref().is_none_or(|(shown, _)| *shown != index) {
             let picture = image::load_from_memory(&frames[index].jpeg)?;
             held = Some((index, for_encoder(&fitted(picture, width, height))));
