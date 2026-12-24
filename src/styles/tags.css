@@ -26,6 +26,11 @@
   background: var(--bg-raised);
 }
 
+/* As under the clip's pictures. A capital S looks like a 5. */
+.tags .length {
+  text-transform: none;
+}
+
 .where .status {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }

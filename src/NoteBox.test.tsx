@@ -89,7 +89,7 @@ describe("the note box", () => {
     expect(document.querySelector(".strip")).toBeNull();
     api.noteBox.mockResolvedValue({ ...NOTE, video: true });
     pressed();
-    await screen.findByText("Video, 10 s");
+    await waitFor(() => expect(document.querySelector(".tags")?.textContent).toBe("ImageVideo, 10s"));
     expect(screen.getByText("Image")).toBeTruthy();
     expect(document.querySelector(".strip")).toBeTruthy();
     expect((await field()).value).toBe("Half a no");

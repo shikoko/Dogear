@@ -185,7 +185,7 @@ describe("the notebook", () => {
     expect(button(/The bench blocks the door/).textContent).toMatch(/Image.*Video/);
     expect(button(/Too dark/).textContent).toMatch(/Image(?!.*Video)/);
     expect(button(/No sound/).textContent).not.toMatch(/Image|Video/);
-    expect(screen.getByText("Video, 10 s")).toBeTruthy();
+    expect(document.querySelector(".open .tags")?.textContent).toBe("ImageVideo, 10s");
   });
 
   it("says why a note can't be read, and doesn't offer to copy it", async () => {
