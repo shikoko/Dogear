@@ -5,9 +5,13 @@ use std::fs;
 
 use chrono::Local;
 
+use super::pages::{AT_ONCE, start};
 use crate::error::{Error, Result};
+use crate::note::{Note, Status};
+use crate::plan::Step;
+use crate::plans::ListedPlan;
 use crate::settings;
-use crate::store::{Store, folder_name, folders};
+use crate::store::{Listed, Store, folder_name, folders};
 
 pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
     let project = known(store, project)?;
@@ -31,7 +35,65 @@ pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
     if plan.plan.branch.is_empty() {
         words += " It has no `Branch:`, so Dogear can only tell by its title that a later one is about the same work.";
     }
+    let notes: Vec<_> = store.list().into_iter().filter(|it| it.project == project).collect();
+    words += &about_notes(&plan, &notes);
+    // One that has an answer would lose it if its words changed.
+    let unwritten = |step: &&Step| !step.title.is_empty() && !plan.answers.contains_key(&step.key);
+    if let Some(step) = plan.plan.steps().find(unwritten) {
+        let _ = write!(
+            words,
+            "\n\nDogear found the way through a menu in \"{}\". Steps like that are easier to read with `Menu:`, `Wait:` and \
+             `See:` on lines of their own under a short step.",
+            step.text
+        );
+    }
     Ok(words)
+}
+
+/// What the plan leaves out about the person's notes: the ones to check that no step has, and the ones that a step has too
+/// early.
+fn about_notes(plan: &ListedPlan, notes: &[Listed]) -> String {
+    let linked: Vec<_> = plan.plan.steps().map(|step| step.note.as_str()).filter(|id| !id.is_empty()).collect();
+    let of_this = |note: &Note| note.fix_branch.is_empty() || note.fix_branch == plan.plan.branch;
+    let loose: Vec<_> = notes
+        .iter()
+        .filter(|it| it.note.status == Status::Check && of_this(&it.note) && !linked.contains(&it.id.as_str()))
+        .collect();
+    let early = notes.iter().filter(|it| linked.contains(&it.id.as_str()) && it.note.fix.is_empty());
+    let mut words = String::new();
+    if !loose.is_empty() {
+        words += "\n\nThese notes wait for the person to check them, and no step has them. If this build fixes one, put \
+                  `[note: …]` with its name at the end of the step where they'd see it, and send the plan again:";
+        for it in loose.iter().take(AT_ONCE) {
+            let _ = write!(words, "\n- `{}`: {}", it.id, start(&it.note.text));
+        }
+        if loose.len() > AT_ONCE {
+            let _ = write!(words, "\n- And {} more: `list_notes` with `to_check` has them all.", loose.len() - AT_ONCE);
+        }
+    }
+    let early: Vec<_> = early.map(|it| format!("`{}`", it.id)).collect();
+    if !early.is_empty() {
+        let _ = write!(
+            words,
+            "\n\nThe person can't see what you changed for {} yet. Call `ready_to_check` for each note a step checks.",
+            early.join(", ")
+        );
+    }
+    words
+}
+
+/// What to do about a note that was just made ready to check, if there's a plan for its branch.
+pub fn add_to_plan(store: &Store, project: &str, id: &str) -> Option<String> {
+    let branch = store.one(project, id).ok()?.note.fix_branch;
+    let plan = store.plans().into_iter().find(|plan| plan.project == project && plan.plan.branch == branch)?;
+    let has_it = branch.is_empty() || plan.plan.steps().any(|step| step.note == id);
+    (!has_it).then(|| {
+        format!(
+            " The test plan `{}` is for the same branch, and none of its steps has this note. Put `[note: {id}]` at the end \
+             of the step where they'd see it, and send the plan again.",
+            plan.name
+        )
+    })
 }
 
 /// With the plan as it is now, because the next one is made from it.

@@ -144,21 +144,28 @@ impl Server {
     ///
     /// ## Build
     /// - Pull and build. If it fails, stop and copy the error: `npm run game`
+    /// - Fill the puddles in the square
+    ///   Menu: Tools > Lantern Town > Weather > Fill the Puddles
+    ///   Wait: a few minutes
+    ///   See: A window says how many puddles it filled
     /// - Stop: Tell me it's done, so I can read the report
     ///
     /// ## A walk in the rain
     /// - The lamps come on by themselves: `weather rain`, `weather clear`
-    /// - The bench is out of the doorway [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
+    /// - Walk up to the bakery [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
     ///
     /// ## Questions
     /// - Is the rain too heavy to see through?
     /// ```
     ///
-    /// - Each list item is one thing to do or look at, in a sentence or two. Say what they should see.
+    /// - Each list item is one thing to do or look at, in one short sentence. The rest goes on lines under it, each only
+    ///   if it's needed: `Menu:` is the way through a menu, `Wait:` how long it takes, and each `See:` one thing they
+    ///   should see.
     /// - `Branch:` is the git branch. `Version:` is the app's, if it has any.
     /// - Commands go at the end of a step, between backticks. Each gets a button that copies it.
     /// - `Stop:` is where they report back before going on. A section called Questions has what you want to know.
-    /// - `[note: …]` is a note the step checks. Call `ready_to_check` for that note first.
+    /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
+    ///   step, with a comma between several. Call `ready_to_check` for each first.
     ///
     /// There's one plan for each branch. To change it, or after a new build, send all of it again with the same
     /// `Branch:`. `read_results` has its text. A step keeps its answer while its words stay the same. End a step with
@@ -279,9 +286,9 @@ impl Server {
             why_no_after: asked.why_no_after,
         };
         self.store.ready_to_check(&project, &id, answer)?;
-        Ok("The note is now under Check this in Dogear. The person decides whether it's fixed. If it isn't, it comes \
-            back to `list_notes` with what's still wrong."
-            .into())
+        let words = "The note is now under Check this in Dogear. The person decides whether it's fixed. If it isn't, it \
+                     comes back to `list_notes` with what's still wrong.";
+        Ok(words.to_string() + &testing::add_to_plan(&self.store, &project, &id).unwrap_or_default())
     }
 }
 

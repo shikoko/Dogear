@@ -8,7 +8,7 @@ use crate::note::{Note, Status, version_of, what_happened};
 use crate::store::Listed;
 
 /// How many notes a list has, and how much of each.
-const AT_ONCE: usize = 30;
+pub const AT_ONCE: usize = 30;
 const START: usize = 240;
 
 /// An app can say a lot about itself. Claude Code takes about this much at once.
@@ -90,7 +90,7 @@ fn state(listed: &Listed) -> String {
 }
 
 /// In one line.
-fn start(text: &str) -> String {
+pub fn start(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.chars().count() <= START {
         return line;
