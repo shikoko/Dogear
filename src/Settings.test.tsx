@@ -35,6 +35,8 @@ beforeEach(() => {
   api.openApps.mockResolvedValue([
     { exe: "lantern.exe", title: "Lantern" },
     { exe: "paint.exe", title: "Untitled" },
+    { exe: "studio.exe", title: "My game" },
+    { exe: "studio.exe", title: "Studio" },
   ]);
 });
 afterEach(cleanup);
@@ -64,11 +66,21 @@ describe("settings", () => {
   it("adds an open app that isn't on the list yet", async () => {
     render(<Settings />);
     await userEvent.click(await screen.findByRole("button", { name: "Add an open app" }));
-    await screen.findByRole("option", { name: "paint.exe (Untitled)" });
-    expect(screen.queryByRole("option", { name: "lantern.exe (Lantern)" })).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText("App"), "paint.exe");
+    await screen.findByRole("option", { name: "Untitled" });
+    expect(screen.queryByRole("option", { name: "Lantern" })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("App"), "Untitled");
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(api.addApp).toHaveBeenCalledWith("paint.exe", "Paint");
+  });
+
+  it("finds a game that shares its program with an editor, and says both are added", async () => {
+    render(<Settings />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add an open app" }));
+    await screen.findByRole("option", { name: "My game" });
+    await userEvent.selectOptions(screen.getByLabelText("App"), "My game");
+    expect(screen.getByText("Adds every window of studio.exe.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(api.addApp).toHaveBeenCalledWith("studio.exe", "Studio");
   });
 
   it("changes the shortcut, and says why if it can't", async () => {

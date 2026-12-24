@@ -9,11 +9,14 @@ interface Props {
   onAdd: (exe: string, project: string) => Promise<boolean>;
 }
 
+/** Tells one open window from another. */
+const name = (window: api.Target) => `${window.exe} ${window.title}`;
+
 /** Chooses an app from the open ones, and the project its notes go to. */
 export function AddApp({ listed, onAdd }: Props) {
   const [choosing, setChoosing] = useState(false);
   const [open, setOpen] = useState<api.Target[] | null>(null);
-  const [exe, setExe] = useState("");
+  const [picked, setPicked] = useState("");
   const [project, setProject] = useState("");
 
   const look = () => void api.openApps().then(setOpen);
@@ -25,12 +28,14 @@ export function AddApp({ listed, onAdd }: Props) {
     return () => window.removeEventListener("focus", look);
   }, [choosing]);
 
-  const apps = (open ?? []).filter((app) => !listed.some((rule) => rule.exe === app.exe));
-  const chosen = apps.some((app) => app.exe === exe) ? exe : "";
+  const windows = (open ?? []).filter((window) => !listed.some((rule) => rule.exe === window.exe));
+  const apps = [...new Set(windows.map((window) => window.exe))];
+  const chosen = windows.find((window) => name(window) === picked)?.exe ?? "";
+  const shared = windows.filter((window) => window.exe === chosen).length > 1;
 
   function choose(next: string) {
-    setExe(next);
-    setProject(suggestedProject(next));
+    setPicked(next);
+    setProject(suggestedProject(windows.find((window) => name(window) === next)?.exe ?? ""));
   }
 
   async function add(event: FormEvent) {
@@ -50,14 +55,21 @@ export function AddApp({ listed, onAdd }: Props) {
 
   return (
     <form className="app add" onSubmit={(event) => void add(event)}>
-      <select autoFocus aria-label="App" value={chosen} onChange={(event) => choose(event.target.value)}>
+      <select autoFocus aria-label="App" value={chosen && picked} onChange={(event) => choose(event.target.value)}>
         <option value="">{open && apps.length === 0 ? "No other apps are open" : "Choose an open app"}</option>
-        {apps.map((app) => (
-          <option key={app.exe} value={app.exe}>
-            {app.exe} ({app.title})
-          </option>
+        {apps.map((exe) => (
+          <optgroup key={exe} label={exe}>
+            {windows
+              .filter((window) => window.exe === exe)
+              .map((window) => (
+                <option key={name(window)} value={name(window)}>
+                  {window.title}
+                </option>
+              ))}
+          </optgroup>
         ))}
       </select>
+      {shared && <small>Adds every window of {chosen}.</small>}
       <input
         aria-label="Project"
         placeholder="Project"

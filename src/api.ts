@@ -43,6 +43,7 @@ export interface NoteView {
 }
 
 export const overview = () => invoke<Overview>("overview");
+/** The open windows, sorted by app. */
 export const openApps = () => invoke<Target[]>("open_apps");
 /** What an app looks like now, or in its newest note: null if there's no picture of it yet. */
 export const appPicture = (exe: string) => invoke<string | null>("app_picture", { exe });

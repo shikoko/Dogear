@@ -41,9 +41,9 @@ fn still(hwnd: isize, path: &Path) -> Result<(), Box<dyn Error>> {
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [title, folder, rest @ ..] = args.as_slice() else {
-        for app in target::open_apps() {
-            println!("{}", app.exe);
-        }
+        let mut apps: Vec<String> = target::open_apps().into_iter().map(|window| window.exe).collect();
+        apps.dedup();
+        println!("{}", apps.join("\n"));
         return Ok(());
     };
     let seconds = rest.first().map_or(Ok(4), |s| s.parse())?;

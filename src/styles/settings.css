@@ -121,6 +121,14 @@ form.app.add {
   padding: 0 14px;
 }
 
+form.app.add small {
+  margin: -4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
 form.app.add > div {
   display: flex;
   gap: 6px;
