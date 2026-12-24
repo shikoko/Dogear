@@ -156,11 +156,12 @@ const steps = {
   },
   "notices a test plan by itself, and shows its step over the app": async () => {
     mkdirSync(join(project, "plans"), { recursive: true });
-    writeFileSync(join(project, "plans", "doors.md"), "# Doors\n\n- Open the door\n- Walk through it\n");
+    writeFileSync(join(project, "plans", "doors.md"), "# Doors\n\n- Open the door\n  Menu: Tools > Doors > Open\n  See: It opens\n- Walk through it\n");
     await app.waitFor(".sidebar [title='Steps left']", { text: "2" });
     press("%a", TITLE);
     await app.goTo(".window-note .now");
     await app.waitFor(".now", { text: "Open the door" });
+    await app.waitFor(".now .menu-path li:last-child", { text: "Open" });
     await until("The small box having the keys", () => app.execute("return document.hasFocus();"));
     press("{ENTER}");
     await app.waitFor(".now", { text: "Walk through it" });

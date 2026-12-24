@@ -5,7 +5,7 @@ import type { Listed, Running } from "./api";
 import { stepsOf } from "./lib/plans";
 import type { Answer, Plan } from "./planApi";
 import { PlanPage } from "./PlanPage";
-import { plan } from "./testPlan";
+import { plan, step } from "./testPlan";
 
 const api = vi.hoisted(() => ({
   answerStep: vi.fn(),
@@ -37,6 +37,8 @@ const BENCH: Listed = {
     problem: "",
   },
 };
+
+const LAMP: Listed = { ...BENCH, id: "lamp", note: { ...BENCH.note, text: "The lamp shines through the wall", fix: "Added a shadow" } };
 
 let now: Plan;
 let show: () => void;
@@ -75,7 +77,7 @@ function open(rest: Partial<Plan> = {}, others: Plan[] = [], running: Running[] 
   now = plan(rest);
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-  const page = () => <PlanPage plan={now} others={others} notes={[BENCH]} running={running} change={change} onPlan={onPlan} onNote={onNote} />;
+  const page = () => <PlanPage plan={now} others={others} notes={[BENCH, LAMP]} running={running} change={change} onPlan={onPlan} onNote={onNote} />;
   const { rerender } = render(page());
   show = () => rerender(page());
   return user;
@@ -112,6 +114,49 @@ describe("a test plan", () => {
     expect(screen.getByText("Moved the bench")).toBeTruthy();
     await user.click(button("Fixed"));
     expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "The bench", { verdict: "done" }, true);
+  });
+
+  it("shows the menu, the wait and what you should see on their own", () => {
+    const words = "Run Tools > Rain > Try It. After some minutes it rains";
+    const long = step(words, { title: "Run Try It", menu: ["Tools", "Rain", "Try It"], wait: "some minutes", see: ["it rains", "`stat wet` says 1"] });
+    open({ on: words, sections: [{ name: "Rain", about: "Before the shops open.", steps: [long] }] });
+    expect(title()).toBe("Run Try It");
+    expect(screen.getAllByRole("listitem").filter((it) => it.title).map((it) => it.title)).toEqual(["Tools", "Rain", "Try It"]);
+    for (const name of ["In the menu", "Wait", "You should see", "About this part"]) {
+      expect(screen.getByRole("heading", { name })).toBeTruthy();
+    }
+    expect(screen.getByText("Some minutes")).toBeTruthy();
+    expect(screen.getByText("It rains")).toBeTruthy();
+    expect(screen.getByText("stat wet").tagName).toBe("CODE");
+    expect(button("Run Try It").title).toBe(words);
+  });
+
+  it("shows every note that a step checks, one after another", async () => {
+    const both = { text: "Walk to the bakery", of: 2 };
+    const steps = [step("bakery [bench]", { ...both, note: "bench", turn: 1 }), step("bakery [lamp]", { ...both, note: "lamp", turn: 2 })];
+    const user = open({ on: "bakery [bench]", sections: [{ name: "", about: "", steps }] });
+    expect(screen.getByRole("heading", { name: "Is your note fixed? 1 of 2" })).toBeTruthy();
+    // It's in the list too.
+    expect(screen.getAllByText("The bench blocks the door")).toHaveLength(2);
+    await user.click(button("Fixed"));
+    expect(await screen.findByRole("heading", { name: "Is your note fixed? 2 of 2" })).toBeTruthy();
+    expect(title()).toBe("Walk to the bakery");
+    expect(screen.getByText("Added a shadow")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Fixed" })).toBeTruthy();
+    await user.click(button(/^The bench blocks the door/));
+    expect(await screen.findByRole("heading", { name: "Is your note fixed? 1 of 2" })).toBeTruthy();
+  });
+
+  it("shows a note without a fix, and opens it", async () => {
+    const steps = [step("Look", { note: "gone" }), step("The dog", { note: "bench" })];
+    const fix = BENCH.note.fix;
+    BENCH.note.fix = "";
+    const user = open({ on: "The dog", sections: [{ name: "", about: "", steps }] });
+    BENCH.note.fix = fix;
+    expect(screen.getByRole("heading", { name: "Your note" })).toBeTruthy();
+    await user.click(button("The bench blocks the door"));
+    expect(onNote).toHaveBeenCalledWith(BENCH);
+    expect(button("Done")).toBeTruthy();
   });
 
   it("takes an answer back, and stays on the step", async () => {

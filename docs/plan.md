@@ -30,7 +30,7 @@ All in `src-tauri/src`, with tests:
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
 | `preview.rs` | The pictures shown in the note box and the settings |
-| `plan.rs`, `plan_check.rs` | Reads a test plan written in Markdown, and tells an agent what's wrong with one |
+| `plan.rs`, `plan_step.rs`, `plan_parts.rs`, `plan_check.rs` | Reads a test plan written in Markdown, what each step says and the menu in it, and tells an agent what's wrong with one |
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
 | `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
@@ -124,7 +124,11 @@ steps, the commands, the points to stop at and the questions.
 - In the small box, **Enter** is Done, **W** is Wrong, and **1** to **9** copy a command and put the app back in front. What's
   wrong is an ordinary note, with `plan` and `step` in its `note.json`. An ordinary note made while testing says which step
   you were on too.
-- A step that checks a note answers that note: Done closes it and Wrong sends it back, with a new picture beside the first.
+- A step shows what it takes in the order it happens: the menu, the wait and what you should see. Bogdan chose this on
+  2026-12-24, over one row of keys and over stairs. An agent writes each on a line under the step (`Menu:`, `Wait:`, `See:`).
+  In a plan without those lines, a menu is still found in the step's words, and the step keeps its answer.
+- A step that checks a note shows it, with Before and After, and answers it: Done closes it and Wrong sends it back, with a
+  new picture beside the first. A step that checks several is one step for each, so that each gets its own answer.
 - At a stop, Enter copies the results. Only **G** goes on, so holding Enter down can't run past it.
 - `Version:` in the plan is the version to test. The small box says so if the app in front tells Dogear another one, and
   the page does if an older one is running.
@@ -143,6 +147,8 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
 - `read_note` moves a new note to With Claude, as copying it does.
 - `ready_to_check` asks for the same things as `note.md`, and says at once what's missing. It opens the After picture or
   video and refuses one that Dogear couldn't show, like a video that isn't finished or isn't H.264.
+- `send_plan` says which notes to check on the plan's branch aren't in any of its steps, and `ready_to_check` says so for
+  its note. The agent then puts each at the step where you can see it.
 - `send_plan` refuses a plan with mistakes, and says all of them at once with their lines (`plan_check.rs`). Only a project
   that Dogear knows can have one, so a wrong name doesn't make a new project.
 - `read_results` counts as copying the results: the new notes in it are with Claude then. It ends with the plan's text, as

@@ -54,6 +54,15 @@ export async function copyResults(plan: Plan): Promise<void> {
   await toldResults(plan, results.notes);
 }
 
+/** What to call a step. */
+export const titleOf = (step: Step) => step.title || step.text;
+
+/** The other notes of the same step, each with the step to answer it at. */
+export const besides = (plan: Plan, step: Step): Step[] =>
+  step.of > 1 ? stepsOf(plan).filter((it) => it.of > 1 && it.text === step.text && it.key !== step.key) : [];
+
+export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 /** A step's words, with what's between backticks apart. */
 export const inParts = (text: string) =>
   text.split("`").length % 2 === 1

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { Listed, Running } from "./api";
 import { AnswerBar } from "./AnswerBar";
-import { BeforeAfter } from "./BeforeAfter";
 import { answerable, copyResults, madeOn, stateOf, stepsOf } from "./lib/plans";
 import { type Answer, answerStep, deletePlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
@@ -38,7 +37,6 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   const step = steps.find((it) => it.key === on);
   const at = step ? steps.indexOf(step) : steps.length;
   const checks = step && notes.find((it) => it.project === plan.project && it.id === step.note);
-  const showsFix = checks && answerable(checks) ? checks : undefined;
   const before = steps[at - 1];
   // The end is only there once every step has an answer.
   const after = at < steps.length - 1 ? steps[at + 1]?.key : steps.every((it) => stateOf(plan, it) !== "open") ? "" : undefined;
@@ -91,7 +89,6 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
           onPlan={onPlan}
         />
         <main className="open">
-          {showsFix && <BeforeAfter key={on} listed={showsFix} keys={!wrong} />}
           <div className="body" key={`${on} words`}>
             {plan.unreadable && (
               <>
@@ -100,7 +97,17 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
               </>
             )}
             {!plan.unreadable && step && (
-              <StepWords plan={plan} step={step} checks={checks} notes={madeOn(plan, notes)} running={running} onNote={onNote} />
+              <StepWords
+                plan={plan}
+                step={step}
+                checks={checks}
+                notes={notes}
+                made={madeOn(plan, notes)}
+                running={running}
+                keys={!wrong}
+                onNote={onNote}
+                onStep={go}
+              />
             )}
             {step?.kind === "ask" && (
               <Reply
@@ -119,7 +126,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
               key={`${on} answer`}
               plan={plan}
               step={step}
-              fix={!!showsFix}
+              fix={!!checks && answerable(checks)}
               wrong={wrong}
               copied={isCopied}
               reply={reply}

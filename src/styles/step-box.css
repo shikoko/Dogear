@@ -22,6 +22,81 @@
   color: var(--accent);
 }
 
+/* How long it takes gives way first. */
+.note .now strong {
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.note .now strong .takes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--claude);
+}
+
+.note .now strong .takes > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.now .what p {
+  margin: 0;
+}
+
+.now .part {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+/* In the middle of the first line. */
+.now .part > .dots {
+  margin-top: 3px;
+}
+
+.now .part > .part-menu {
+  margin-top: 5px;
+}
+
+.now .menu-path {
+  gap: 5px;
+}
+
+.now .menu-path li {
+  gap: 5px;
+}
+
+.now .menu-path b {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 13.5px;
+  border-radius: 4px;
+}
+
+.now .yours {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 14.5px;
+  line-height: 19px;
+  color: var(--text-secondary);
+}
+
+.now .yours img {
+  flex: none;
+  width: 104px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
 .now .what {
   flex: 1;
   min-height: 0;
@@ -31,6 +106,26 @@
   overflow-wrap: anywhere;
   font-size: 18px;
   line-height: 1.3;
+}
+
+/* What doesn't fit fades out at the bottom, until you've scrolled there. Without anything to scroll there's no timeline, and
+   nothing fades. */
+@property --fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade {
+  from {
+    --fade: 26px;
+  }
+}
+
+.now .what {
+  mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent);
+  animation: fade linear;
+  animation-timeline: scroll(self);
 }
 
 .now .what.long {

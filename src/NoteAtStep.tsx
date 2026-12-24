@@ -1,0 +1,73 @@
+import type { Listed, Running } from "./api";
+import { BeforeAfter } from "./BeforeAfter";
+import { StatusDots, StepDots } from "./dots";
+import { UpdateFirst, WhereFixed } from "./FixVersion";
+import { answerable, besides, stateOf } from "./lib/plans";
+import { runningFor } from "./lib/version";
+import { NoteCards } from "./NoteCards";
+import type { Plan, Step } from "./planApi";
+import { Thumbnail } from "./Thumbnail";
+import { Tries } from "./Tries";
+
+interface Props {
+  plan: Plan;
+  step: Step;
+  notes: Listed[];
+  checks: Listed;
+  running: Running[];
+  keys: boolean;
+  onNote: (note: Listed) => void;
+  onStep: (key: string) => void;
+}
+
+/** The note a step checks, with Before and After if there's a fix, and the other notes it checks under it. */
+export function NoteAtStep({ plan, step, notes, checks, running, keys, onNote, onStep }: Props) {
+  const { note } = checks;
+  const fixed = answerable(checks);
+  const older = runningFor(plan.project, plan.version, running).older;
+  return (
+    <li className="note-at-step">
+      <StatusDots status={note.status} />
+      <h2>
+        <span className="caps">{fixed && note.status === "check" ? "Is your note fixed?" : "Your note"}</span>
+        {step.of > 1 && (
+          <em className="caps">
+            {step.turn} of {step.of}
+          </em>
+        )}
+      </h2>
+      {fixed ? (
+        <>
+          <p className="said">{note.text}</p>
+          {!older && <UpdateFirst listed={checks} apps={running} />}
+          <BeforeAfter key={checks.id} listed={checks} keys={keys} />
+          <p className="fix">{note.fix}</p>
+          <WhereFixed listed={checks} apps={running} />
+          <Tries listed={checks} />
+        </>
+      ) : (
+        <NoteCards notes={[checks]} onNote={onNote} />
+      )}
+      {besides(plan, step).map((other) => {
+        const its = notes.find((it) => it.project === plan.project && it.id === other.note);
+        const state = stateOf(plan, other);
+        return (
+          <button type="button" className="other-note" key={other.key} onClick={() => onStep(other.key)}>
+            {its && <Thumbnail listed={its} />}
+            <span className="words">
+              <strong>{its?.note.text ?? other.note}</strong>
+              <small>
+                {other.turn} of {other.of}
+              </small>
+            </span>
+            {state !== "open" && (
+              <span className={`is-${state}`} role="img" aria-label={state === "done" ? "Fixed" : "Still wrong"}>
+                <StepDots kind={state} />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </li>
+  );
+}

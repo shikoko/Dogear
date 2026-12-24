@@ -124,6 +124,29 @@
   color: var(--text-faint);
 }
 
+/* Small ones, as in a step of a test plan. */
+@container (max-width: 290px) {
+  .side .corner {
+    top: 8px;
+    left: 8px;
+  }
+
+  .pair:not(.alone) .after .corner {
+    right: 8px;
+  }
+
+  .side .tags {
+    bottom: 8px;
+    left: 8px;
+  }
+}
+
+@container (max-width: 240px) {
+  .side .tags .caps {
+    display: none;
+  }
+}
+
 .cant,
 .why {
   margin: 0;

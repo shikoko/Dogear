@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { plan, step } from "../testPlan";
-import { copyResults, current, inParts, left, nameOf, placeOf, tally } from "./plans";
+import { besides, copyResults, current, inParts, left, nameOf, placeOf, tally, titleOf } from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
 vi.mock("../planApi", () => api);
@@ -34,6 +34,17 @@ describe("a plan", () => {
     const older = plan({ name: "older" });
     const garden = plan({ project: "Garden" });
     expect(current([plan(), garden, older])).toEqual([garden, plan()]);
+  });
+
+  it("has steps that belong together, one for each note", () => {
+    const some = [1, 2].map((turn) => step(`walk ${turn}`, { text: "Walk", turn, of: 2 }));
+    const it = plan({ sections: [{ name: "", about: "", steps: [...some, step("Walk")] }] });
+    expect(some.map((one) => besides(it, one).map((other) => other.key))).toEqual([["walk 2"], ["walk 1"]]);
+    expect(besides(it, step("Walk"))).toEqual([]);
+  });
+
+  it("calls a step by its title, if it has one", () => {
+    expect([titleOf(step("Walk")), titleOf(step("Run A > B", { title: "Run B" }))]).toEqual(["Walk", "Run B"]);
   });
 
   it("has commands in the middle of its words", () => {
