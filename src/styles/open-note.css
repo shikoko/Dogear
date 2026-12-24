@@ -234,15 +234,11 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px 9px;
+  gap: 7px 5px;
 }
 
-.where .status {
-  height: 25px;
-  padding: 0 9px 0 7px;
-  font-size: 13px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  border-radius: 4px;
+.where small {
+  margin-left: 4px;
 }
 
 /* The times would run into each other. */

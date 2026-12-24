@@ -4,7 +4,9 @@
   gap: 5px;
 }
 
-.tags > span {
+/* The open note has its status beside its tags, as one of them. */
+.tags > span,
+.where .status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -14,7 +16,20 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
+  border-radius: 4px;
+}
+
+.tags > span {
   color: var(--text-secondary);
   background: var(--bg-raised);
-  border-radius: 4px;
+}
+
+.where .status {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* As tall as the tags' pictures. */
+.where .status .dots {
+  width: 13.2px;
+  height: 13.2px;
 }
