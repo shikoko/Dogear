@@ -1,53 +1,35 @@
-/* Fixed and Still wrong. The colour is behind the button, so that cutting pixels out of it leaves the outline whole. The
-   three parts of its shape overlap by a pixel of theirs, or a thin line shows between them at some screen scales. */
-.actions .verdict,
-.actions .verdict:hover:enabled {
-  isolation: isolate;
-  padding: 0 18px 0 34px;
-  font-weight: 600;
-  color: var(--ink);
-  background: transparent;
+/* Fixed and Still wrong: a faint tint of green and of red, with pixels bitten out on the left. Green looks brighter than
+   red, so it gets less. */
+.pixel.verdict,
+.pixel.verdict:hover:enabled {
+  --from: 24px;
+  --fill: color-mix(in srgb, var(--ink) var(--tint), transparent);
+  padding-left: 34px;
 }
 
-.verdict::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
+/* What you answered has the yellow corners, a little outside it so that its own pixels stay clear. */
+.pixel.verdict[aria-pressed="true"]::after,
+.pixel.verdict[aria-pressed="true"]:hover:enabled::after {
+  inset: -5px;
   content: "";
-  background: var(--fill);
-  mask:
-    var(--crumbs) left / 28px 40px no-repeat,
-    linear-gradient(#000 0 0) 24px 0 / calc(100% - 32px) 100% no-repeat,
-    url("./steps.svg") right / 12px 40px no-repeat;
 }
 
-/* Its own pixels are enough. */
-.actions .verdict:hover:enabled::after {
-  content: none;
+.pixel.verdict.fixed {
+  --left: url("./crumbs-fixed.svg") left / 28px 40px no-repeat;
+  --ink: var(--fixed);
+  --tint: 8%;
 }
 
-/* `.caps` puts the words in the middle by their capitals, and the button's own space above would lower them. */
-.actions .verdict .caps {
-  line-height: 1;
-  color: inherit;
+.pixel.verdict.wrong {
+  --left: url("./crumbs-wrong.svg") left / 28px 40px no-repeat;
+  --ink: var(--danger);
+  --tint: 10%;
 }
 
-.verdict.fixed {
-  --crumbs: url("./crumbs-fixed.svg");
-  --fill: var(--yes);
-  --ink: var(--yes-ink);
+.pixel.verdict.fixed:hover:enabled {
+  --tint: 15%;
 }
 
-.verdict.fixed:hover {
-  --fill: var(--yes-hover);
-}
-
-.verdict.wrong {
-  --crumbs: url("./crumbs-wrong.svg");
-  --fill: var(--no);
-  --ink: var(--no-ink);
-}
-
-.verdict.wrong:hover {
-  --fill: var(--no-hover);
+.pixel.verdict.wrong:hover:enabled {
+  --tint: 19%;
 }

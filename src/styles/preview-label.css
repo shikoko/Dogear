@@ -1,0 +1,20 @@
+.preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 8px 0 6px;
+  font: 500 12.33px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--preview);
+  background: color-mix(in srgb, var(--preview) 14%, transparent);
+  border-radius: 4px;
+}
+
+/* On a picture, which can have any colour. */
+.corner .preview {
+  background: #0a0c11e6;
+  pointer-events: auto;
+}

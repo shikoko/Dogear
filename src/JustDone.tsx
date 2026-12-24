@@ -1,30 +1,39 @@
 import { useState } from "react";
 import type * as api from "./api";
 import { copyText } from "./lib/clipboard";
-import { forClaude, keyOf } from "./lib/notes";
+import { answered, sentBack } from "./lib/checking";
+import { forClaude } from "./lib/notes";
 
 interface Props {
   listed: api.Listed;
+  /** It's the note that's open, so its words are there already. */
+  here: boolean;
   all: api.Listed[];
   change: (asked: Promise<void>) => Promise<boolean>;
   onUndo: () => void;
+  /** Shows all the answers together, once every note has one. */
+  onAll?: () => void;
 }
 
-/** What you just did, and a way back. */
-export function JustDone({ listed, all, change, onUndo }: Props) {
+/** What you answered, and a way back. */
+export function JustDone({ listed, here, all, change, onUndo, onAll }: Props) {
   const [copied, setCopied] = useState(0);
-  // As the note is now. It was still there to check when you pressed the button.
-  const sentBack = all.find((it) => keyOf(it) === keyOf(listed))?.note.status === "claude";
+  const wrong = sentBack(listed);
   // Each one you send back replaces the one before it on the clipboard.
-  const together = all.filter((it) => it.note.status === "claude" && it.project === listed.project);
+  const together = all.filter((it) => sentBack(it) && it.project === listed.project);
   return (
-    <div className="done" role="status">
-      <span title={listed.note.text}>
+    <div className="done">
+      <span role="status" title={listed.note.text}>
         {copied > 0 && `Copied ${copied} notes. Paste them to Claude.`}
-        {!copied && (sentBack ? "Copied for Claude: " : "Fixed: ")}
-        {!copied && <b>{listed.note.text}</b>}
+        {!copied && here && (wrong ? "You sent it back to Claude." : "You said it's fixed.")}
+        {!copied && !here && (
+          <>
+            {wrong ? "Copied for Claude: " : "Fixed: "}
+            <b>{listed.note.text}</b>
+          </>
+        )}
       </span>
-      {sentBack && together.length > 1 && !copied && (
+      {wrong && !here && together.length > 1 && !copied && (
         <button
           type="button"
           onClick={() => void change(copyText(forClaude(together))).then((it) => setCopied(it ? together.length : 0))}
@@ -35,6 +44,11 @@ export function JustDone({ listed, all, change, onUndo }: Props) {
       <button type="button" title="Ctrl+Z" onClick={onUndo}>
         Undo
       </button>
+      {onAll && (
+        <button type="button" onClick={onAll}>
+          See all {all.filter(answered).length}
+        </button>
+      )}
     </div>
   );
 }

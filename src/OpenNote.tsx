@@ -1,6 +1,8 @@
 import { useState } from "react";
 import * as api from "./api";
-import { BinIcon, CopyIcon, FolderIcon } from "./icons";
+import { CopyDots, StatusDots } from "./dots";
+import { BinIcon, FolderIcon } from "./icons";
+import { answered } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude, placeOf, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
@@ -10,6 +12,7 @@ import { Tags } from "./Tags";
 import { Tries } from "./Tries";
 import { Verdict } from "./Verdict";
 import "./styles/open-note.css";
+import "./styles/pixel-button.css";
 
 interface Props {
   listed: api.Listed;
@@ -69,10 +72,20 @@ export function OpenNote({ listed, change }: Props) {
             {!unreadable && (note.status === "new" || note.status === "claude") && (
               <button
                 type="button"
-                className={note.status === "new" ? "main" : undefined}
+                className={note.status === "new" ? "pixel accent" : "pixel"}
                 onClick={() => void copy(() => api.givenToClaude(listed))}
               >
-                <CopyIcon /> {note.status === "new" ? "Copy for Claude" : "Copy again"}
+                <CopyDots /> <span className="caps">{note.status === "new" ? "Copy for Claude" : "Copy again"}</span>
+              </button>
+            )}
+            {answered(listed) && (
+              <button
+                type="button"
+                className="pixel"
+                title="Put it back in Check this"
+                onClick={() => void change(api.checkAgain(listed))}
+              >
+                <StatusDots status="check" /> <span className="caps">Check again</span>
               </button>
             )}
             {copied && note.status === "claude" && <span role="status">Copied. Paste it to Claude.</span>}

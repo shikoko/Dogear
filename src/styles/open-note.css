@@ -150,6 +150,12 @@
   border-radius: 4px;
 }
 
+.body section .preview {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+}
+
 .body .missing,
 .body p[role="alert"] {
   margin-top: 10px;
@@ -164,7 +170,7 @@
   margin-top: 18px;
 }
 
-.actions button {
+.actions button:not(.pixel) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -207,7 +213,7 @@
 }
 
 /* The font sits a little high in its line. This lowers the words, and leaves the picture beside them in the middle. */
-.actions button,
+.actions button:not(.pixel),
 .shot .play,
 .shot .both {
   padding-top: 1.5px;

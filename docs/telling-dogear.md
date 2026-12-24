@@ -24,12 +24,15 @@ every note, so the app can be moved.
 
 ## What's in it
 
-Everything is optional. The file can be up to 64 KB.
+Everything is optional. The file can be up to 64 KB. With `commit` or `builtAt`, Claude is asked to check whether the problem
+was already fixed in a newer build before changing anything.
 
 | Name | What it is |
 | --- | --- |
 | `log` | The full path of the log this process writes. Dogear keeps its last 300 lines in the note, as `log.txt` |
 | `folder` | The full path of the project's folder, or one inside it. Dogear reads which git branch it's on |
+| `commit` | The full hash of the commit the running build was made from, not where the branch is now |
+| `builtAt` | When that build was made, with the time zone, like `2026-12-24T17:40:00+02:00` |
 | Anything else | Kept in the note as it is, under `place`, and shown to Claude |
 
 A game could say:
@@ -38,6 +41,8 @@ A game could say:
 {
   "log": "D:\\Projects\\my-game\\Saved\\Logs\\MyGame.log",
   "folder": "D:\\Projects\\my-game",
+  "commit": "3f9c2b7e1d4a5068b9c7d2e1f0a3b4c5d6e7f809",
+  "builtAt": "2026-12-24T17:40:00+02:00",
   "level": "Town",
   "position": { "x": 1204.5, "y": -310.0, "z": 92.1 },
   "camera": { "x": 1204.5, "y": -310.0, "z": 156.1, "pitch": -4.0, "yaw": 87.5, "roll": 0.0 },

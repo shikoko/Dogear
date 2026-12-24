@@ -40,25 +40,32 @@ after Mathom: blue-black, told apart by shade and not by borders, with Google Sa
 and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
 status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
-grey one (`pixels.css`). **Fixed** is green and **Still wrong** is red, and both crumble into pixels on the left
-(`Verdict.tsx`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one of red, and both crumble into
+pixels on the left (`Verdict.tsx`). The buttons that copy for Claude have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
 chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
 side by side, and the videos playing in their place. Notes on the same branch come one after another, with what to do
-first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note, and can be undone
-for 45 seconds. A fixed note keeps its clip for a minute, so that undoing brings the clip back too. If Dogear quits within
-that minute, the clip goes at the next start.
+first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note that's left. The
+answered ones stay in the row below, and you can go back to one and change its answer, with no time limit. After the last
+one, all the answers are shown together (`Summary.tsx`), with a button that copies what's still wrong for Claude. A round
+is over once you leave with nothing left to check. After that, **Check again** on an open note does the same.
+
+A fixed note keeps its videos for 7 days, so that checking it again brings them back too (`old_videos.rs`). `fixedAt` says
+since when. Dogear looks at the start and every hour.
 
 Nothing in this view moves from note to note: only the words scroll. **←** and **→** go to the previous and next note, **F**
 is Fixed, **W** is Still wrong, **Space** plays and pauses, and **Ctrl+Z** undoes (`useKeys.ts`). None of them do anything
 while you type what's still wrong. There, Enter sends it, as in the note box, and so does Ctrl+Enter.
 
+**A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
+`fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
+
 **A note with a video gets an After video.** `note.md` asks Claude for one (`fixVideo`), with a picture (`fixPicture`) if
 it can't, and the reason (`whyNoAfter`). A note with only an image asks for a picture. Before and After start together and
 wait for each other at the end (`useTogether.ts`). `askedForVideo` says that Claude was asked, as older notes weren't. A
-video that goes back with **Still wrong** is kept, and all of a note's videos go to the Recycle Bin once it's fixed.
+video that goes back with **Still wrong** is kept, and all of a note's videos go to the Recycle Bin a week after it's fixed.
 `note.md` is written again each time a note is copied for Claude, so an older note asks for a video too.
 
 Choices made on the way:
@@ -80,8 +87,8 @@ Choices made on the way:
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
   needs nothing from Dogear. It's always in `Dogear\.live` in the signed-in user's own folder, even when `DOGEAR_HOME` puts the
   notes elsewhere, and its paths are read again for every note. What can't be read is said in the note, under `problem`. Only apps on the list are listened to, and never while recording is paused.
-- The copied message has your whole sentence. **Copy all** on the New group copies its notes together, when they're all of one
-  project: a message goes to one Claude.
+- The copied message has your whole sentence. A button above the notes
+  copies all the new ones together, with one button for each project: a message goes to one Claude.
 - Claude is asked for a real picture of the fix in the running app (`fixPicture`). The open note shows it beside yours, as
   Before and After. If the note goes back, the picture is kept with that try.
 - Claude writes which branch its fix is on (`fixBranch`), and the open note shows it.
@@ -113,7 +120,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 6. **The notebook window,** as in `docs/look.jpg`. Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
    its picture, the clip, what you said, and Claude's `fix`. Buttons by status:
    - New: **Copy for Claude** (copies a message with the path of `note.md`, and moves it to With Claude)
-   - Check this: **Fixed** (also bins the clip, a minute later) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
+   - Check this: **Fixed** (its videos go to the Recycle Bin a week later) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
      it back)
    - Any: open its folder, or delete it (to the Recycle Bin)
 
@@ -130,7 +137,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
 - Pressing the shortcut twice in the real app, slowly and quickly.
 - The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
-  picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
+  picture, going on to the next note and undoing Fixed and Still wrong.
+- Videos going to the Recycle Bin a week after Fixed, on Windows.
 - An After video in the real app: both videos starting together, and an MP4 that Claude made.
 - Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
 - The seconds after the shortcut, in the real app.

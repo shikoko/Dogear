@@ -1,9 +1,17 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { CopyIcon } from "./icons";
+import { CopyDots } from "./dots";
+import "./styles/pixel-button.css";
+
+interface Props {
+  /** What you said before, to change it. */
+  said?: string;
+  onSend: (text: string) => Promise<void>;
+  onCancel: () => void;
+}
 
 /** Asks what's still wrong. */
-export function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Promise<void>; onCancel: () => void }) {
-  const [text, setText] = useState("");
+export function StillWrong({ said = "", onSend, onCancel }: Props) {
+  const [text, setText] = useState(said);
   const [sending, setSending] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   // Its buttons can be below the edge of the window.
@@ -39,8 +47,8 @@ export function StillWrong({ onSend, onCancel }: { onSend: (text: string) => Pro
         onKeyDown={onKey}
       />
       <div className="actions">
-        <button type="button" className="main" disabled={sending || !text.trim()} onClick={() => void send()}>
-          <CopyIcon /> Copy for Claude again <kbd aria-hidden="true">Enter</kbd>
+        <button type="button" className="pixel accent" disabled={sending || !text.trim()} onClick={() => void send()}>
+          <CopyDots /> <span className="caps">Copy for Claude again</span> <kbd aria-hidden="true">Enter</kbd>
         </button>
         <button type="button" className="quiet" onClick={onCancel}>
           Cancel <kbd aria-hidden="true">Esc</kbd>

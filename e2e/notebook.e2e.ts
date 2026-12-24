@@ -20,6 +20,24 @@ test("a note goes to Claude, comes back, and is closed", async ({ page, context 
   await expect.poll(async () => (await sent(page)).find(([command]) => command === "close_note")?.[1]).toMatchObject({ id: "3" });
 });
 
+test("a round of checking ends on the answers, and one can be changed", async ({ page }) => {
+  await openPage(page, notebook);
+  await page.getByRole("button", { name: /^Check this/ }).click();
+  await page.keyboard.press("f");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 fixed");
+  expect(await cutOff(page)).toEqual([]);
+  await page.getByRole("list").getByRole("button", { name: /Too dark by the well/ }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => commands(page)).toContain("check_again");
+});
+
+test("all new notes are copied at once", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openPage(page, notebook);
+  await page.getByRole("button", { name: /^Copy \d+ new/ }).first().click();
+  await expect(page.getByText(/^Copied \d+ note/)).toBeVisible();
+});
+
 test("a new version is offered at the top, and why it couldn't be installed is said", async ({ page }) => {
   const update = { ...OVERVIEW.update, stage: "ready" as const, found: "0.2.0" };
   const why = "You're writing a note. Save it or throw it away first.";

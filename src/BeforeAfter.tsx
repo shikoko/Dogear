@@ -4,6 +4,7 @@ import { ImageDots, VideoDots } from "./dots";
 import { PlayIcon } from "./icons";
 import { address } from "./lib/address";
 import { whyNoAfter } from "./lib/checking";
+import { PreviewLabel } from "./PreviewLabel";
 import { useKeys } from "./useKeys";
 import { useTogether } from "./useTogether";
 import "./styles/before-after.css";
@@ -18,7 +19,7 @@ interface Props {
 
 /** What you saw, and Claude's video or picture of it fixed, side by side. Both videos play together. */
 export function BeforeAfter({ listed, keys = false }: Props) {
-  const { picture, clip, fixPicture = "", fixVideo = "", whyNoAfter: reason, clipSeconds } = listed.note;
+  const { picture, clip, fixPicture = "", fixVideo = "", fixIsPreview, whyNoAfter: reason, clipSeconds } = listed.note;
   const [alone, setAlone] = useState<Which | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState<{ listed: Listed; files: string[] }>({ listed, files: [] });
@@ -82,7 +83,14 @@ export function BeforeAfter({ listed, keys = false }: Props) {
                   <small>{whyNoAfter(listed.note)}</small>
                 </Nothing>
               )}
-              {(still || video) && <em>{which === "before" ? "Before" : "After"}</em>}
+              {(still || video) && (
+                <span className="corner">
+                  <em>
+                    <span className="caps">{which === "before" ? "Before" : "After"}</span>
+                  </em>
+                  {which === "after" && fixIsPreview && <PreviewLabel />}
+                </span>
+              )}
               {!playing && which === playable[0] && (
                 <button type="button" className="play" title={keys ? "Space" : undefined} onClick={() => setPlaying(true)}>
                   <PlayIcon /> {playable.length > 1 ? "Play both videos" : "Play the video"}

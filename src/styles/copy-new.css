@@ -1,0 +1,33 @@
+/* Copies all the new notes. It stays in sight above the notes. */
+.copy-new {
+  position: sticky;
+  z-index: 1;
+  top: -4px;
+  display: grid;
+  gap: 6px;
+  padding: 4px 0 10px;
+  background: var(--bg);
+}
+
+.copy-new p {
+  margin: 0 2px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* The groups' own space above is for the next group. */
+.copy-new + section h2 {
+  margin-top: 4px;
+}
+
+.copy-new button {
+  justify-content: center;
+  min-width: 0;
+}
+
+/* The room above and below is for letters like p, which would be cut off. */
+.copy-new .caps {
+  overflow: hidden;
+  padding: 5px 0;
+  text-overflow: ellipsis;
+}

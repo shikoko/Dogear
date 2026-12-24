@@ -1,6 +1,7 @@
 import { useState } from "react";
 import * as api from "./api";
 import { Checking } from "./Checking";
+import { type Copied, CopyNew } from "./CopyNew";
 import { copyText } from "./lib/clipboard";
 import { type Filter, forClaude, grouped, keyOf, shown } from "./lib/notes";
 import { NoteList } from "./NoteList";
@@ -17,6 +18,9 @@ export function Notebook() {
   const [page, setPage] = useState<"notes" | "settings" | null>(null);
   const [filter, setFilter] = useState<Filter>({ status: null, project: null });
   const [picked, setPicked] = useState("");
+  /** The notes answered in this round of checking. */
+  const [done, setDone] = useState<string[]>([]);
+  const [copied, setCopied] = useState<Copied | null>(null);
 
   if (!now || !notes) return null;
   // The first thing to do is to add an app.
@@ -28,15 +32,20 @@ export function Notebook() {
   const problems = [problem, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
-  function copyAll(together: api.Listed[]) {
+  async function copyAll(together: api.Listed[]) {
     const give = async () => {
       for (const note of together) await api.givenToClaude(note);
     };
-    return change(copyText(forClaude(together)).then(give));
+    const worked = await change(copyText(forClaude(together)).then(give));
+    setCopied(worked ? { count: together.length, project: together[0]?.project ?? "" } : null);
   }
+  const copyNew = <CopyNew notes={listed} copied={copied} onCopy={(together) => void copyAll(together)} />;
 
   function show(next: Filter) {
+    // The round is over once you leave with nothing left to check.
+    if (checking && next.status !== "check" && listed.length === 0) setDone([]);
     setFilter(next);
+    setCopied(null);
     setPage("notes");
   }
 
@@ -63,16 +72,33 @@ export function Notebook() {
         />
         {showing === "settings" && <Settings now={now} change={change} />}
         {checking && (
-          <Checking key={filter.project} notes={shown(notes, { ...filter, status: null })} change={change} />
+          <Checking
+            key={filter.project}
+            notes={shown(notes, { ...filter, status: null })}
+            done={done}
+            onDone={setDone}
+            change={change}
+            onBack={() => show({ ...filter, status: null })}
+          />
         )}
         {showing === "notes" && !checking && open && (
           <>
-            <NoteList groups={groups} open={keyOf(open)} onOpen={(note) => setPicked(keyOf(note))} onCopy={copyAll} />
+            <NoteList
+              groups={groups}
+              open={keyOf(open)}
+              onOpen={(note) => {
+                setPicked(keyOf(note));
+                setCopied(null);
+              }}
+            >
+              {copyNew}
+            </NoteList>
             <OpenNote key={keyOf(open)} listed={open} change={change} />
           </>
         )}
         {showing === "notes" && !checking && !open && (
           <main className="nothing">
+            {copyNew}
             <h2>{notes.length === 0 ? "No notes yet" : "Nothing here"}</h2>
             {notes.length === 0 && (
               <p>

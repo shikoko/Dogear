@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Listed } from "./api";
-import { StatusDots } from "./dots";
+import { CrossDots, TickDots } from "./dots";
 import { LeftIcon, RightIcon } from "./icons";
 import type { Branch } from "./lib/checking";
 import { keyOf } from "./lib/notes";
@@ -8,42 +8,48 @@ import { Thumbnail } from "./Thumbnail";
 
 interface Props {
   branches: Branch[];
-  /** The ones that are left. */
-  waiting: Listed[];
-  open: Listed;
+  /** In the same order, whether you've answered them or not. */
+  all: Listed[];
+  /** None at the end, where all the answers are. */
+  open: Listed | undefined;
   /** You're typing what's still wrong: an arrow would lose it. */
   still: boolean;
   onOpen: (listed: Listed) => void;
+  /** Goes to the end, once every note has an answer. */
+  onEnd?: () => void;
 }
 
-/** The arrows and how far you are, then every note to check, small, and the ones you've just done. */
-export function CheckQueue({ branches, waiting, open, still, onOpen }: Props) {
-  const at = waiting.indexOf(open);
+/** The arrows and how far you are, then every note to check, small, answered or not. */
+export function CheckQueue({ branches, all, open, still, onOpen, onEnd }: Props) {
+  const at = open ? all.indexOf(open) : all.length;
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     void current.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [open]);
 
-  const arrow = (name: string, key: string, listed: Listed | undefined, icon: ReactNode) => (
+  const arrow = (name: string, key: string, go: (() => void) | undefined, icon: ReactNode) => (
     <button
       type="button"
       title={name}
       aria-label={name}
       aria-keyshortcuts={key}
-      disabled={!listed || still}
-      onClick={() => listed && onOpen(listed)}
+      disabled={!go || still}
+      onClick={go}
     >
       {icon}
     </button>
   );
+  const [before, after] = [all[at - 1], all[at + 1]];
   return (
     <nav className="queue" aria-label="Notes to check">
       <div className="steer">
         <span>
-          {at + 1} of {waiting.length}
+          {open ? `${at + 1} of ${all.length}` : `All ${all.length}`}
         </span>
-        {arrow("Previous note", "ArrowLeft", waiting[at - 1], <LeftIcon />)}
-        {arrow("Next note", "ArrowRight", waiting[at + 1], <RightIcon />)}
+        {arrow("Previous note", "ArrowLeft", before && (() => onOpen(before)), <LeftIcon />)}
+        {after || !open || !onEnd
+          ? arrow("Next note", "ArrowRight", after && (() => onOpen(after)), <RightIcon />)
+          : arrow("All your answers", "ArrowRight", onEnd, <RightIcon />)}
       </div>
       <div className="thumbs">
         {branches.map((branch) => (
@@ -60,11 +66,12 @@ export function CheckQueue({ branches, waiting, open, still, onOpen }: Props) {
                     title={text}
                     aria-label={text}
                     aria-current={listed === open}
-                    disabled={status !== "check"}
+                    className={status === "check" ? undefined : status === "claude" ? "answered wrong" : "answered"}
                     onClick={() => onOpen(listed)}
                   >
                     <Thumbnail listed={listed} />
-                    {status !== "check" && <StatusDots status={status} />}
+                    {status === "fixed" && <TickDots />}
+                    {status === "claude" && <CrossDots />}
                   </button>
                 );
               })}

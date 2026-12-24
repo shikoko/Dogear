@@ -26,6 +26,15 @@ export function grouped(notes: Listed[]) {
   );
 }
 
+/** Each project's new notes, leaving out the ones that can't be read. */
+export function newByProject(notes: Listed[]): [string, Listed[]][] {
+  const found = new Map<string, Listed[]>();
+  for (const it of notes) {
+    if (it.note.status === "new" && !it.unreadable) found.set(it.project, [...(found.get(it.project) ?? []), it]);
+  }
+  return [...found].sort(([a], [b]) => a.localeCompare(b));
+}
+
 /** Each project, with how many of its notes aren't fixed yet. */
 export function projects(notes: Listed[]): [string, number][] {
   const open = new Map<string, number>();
