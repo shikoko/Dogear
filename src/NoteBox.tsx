@@ -1,12 +1,27 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
+import { Canvas, type Shape, SmallPicture, Tools } from "./DrawOn";
+import type { Mark, Size } from "./lib/marks";
 import { suggestedProject } from "./lib/names";
+import { resizeHidden } from "./lib/resize";
 import { Tags } from "./Tags";
 import "./styles/note.css";
+
+/** How much room the picture has in the small box, with and without the video's pictures under it. */
+const small = (strip: boolean): Size => [204, strip ? 138 : 171];
+
+/** Escape pressed again this soon after the box is small was meant for the large one. In milliseconds. */
+const TWICE = 500;
 
 /** The small window you type a note in. It's one window, hidden between notes. */
 export function NoteBox() {
   const [note, setNote] = useState<api.NoteView | null>(null);
+  /** The number of the note whose picture is large, to draw on. */
+  const [large, setLarge] = useState<number | null>(null);
+  /** Hidden while the window changes size, or the old layout would show in the new window for a moment. */
+  const [resizing, setResizing] = useState(false);
+  const smallSince = useRef(-TWICE);
+  const drawing = note !== null && note.number === large;
 
   const load = useCallback(() => void api.noteBox().then(setNote), []);
 
@@ -16,33 +31,74 @@ export function NoteBox() {
     return () => void listening.then((stop) => stop());
   }, [load]);
 
+  /** Makes the box large for this note, or small again. */
+  const resize = useCallback(async (number: number | null) => {
+    setResizing(true);
+    try {
+      await resizeHidden(
+        () => api.drawOnNote(number !== null),
+        () => setLarge(number),
+      );
+    } finally {
+      if (number === null) smallSince.current = performance.now();
+      setResizing(false);
+    }
+  }, []);
+
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
+      // Held down, or pressed twice by accident, it mustn't throw the note away.
+      if (event.repeat || resizing || performance.now() - smallSince.current < TWICE) return;
+      if (drawing) {
+        void resize(null);
+        return;
+      }
       setNote(null);
       void api.discardNote();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [drawing, resizing, resize]);
 
   if (!note) return null;
   return (
-    <main className="note" key={note.number}>
+    <main className={`note${drawing ? " large" : ""}${resizing ? " resizing" : ""}`} key={note.number}>
       <div className="fold" aria-hidden="true" />
       {note.project === null ? (
         <AddFirst note={note} onAdded={setNote} />
       ) : (
-        <Write note={note} project={note.project} onSaved={() => setNote((now) => (now?.number === note.number ? null : now))} />
+        <Write
+          note={note}
+          project={note.project}
+          drawing={drawing}
+          onDraw={() => !resizing && void resize(note.number)}
+          onSaved={() => setNote((now) => (now?.number === note.number ? null : now))}
+        />
       )}
     </main>
   );
 }
 
-function Write({ note, project, onSaved }: { note: api.NoteView; project: string; onSaved: () => void }) {
+interface Writing {
+  note: api.NoteView;
+  project: string;
+  /** The picture is large, to draw on. */
+  drawing: boolean;
+  onDraw: () => void;
+  onSaved: () => void;
+}
+
+function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
+  const [shape, setShape] = useState<Shape>("circle");
+  /** What's drawn, each with how much was typed by then. */
+  const [drawn, setDrawn] = useState<{ mark: Mark; typed: number }[]>([]);
+  const marks = drawn.map((it) => it.mark);
+  const strip = note.video && note.strip.length > 0;
+  const size = note.pictureSize;
   // While recording is paused there's neither an image nor a video.
   const something = note.picture !== "" || note.strip.length > 0;
 
@@ -50,7 +106,7 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
     if (saving) return;
     setSaving(true);
     try {
-      await api.saveNote(text);
+      await api.saveNote(text, marks);
       onSaved();
     } catch (reason) {
       setProblem(String(reason));
@@ -58,7 +114,16 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
     }
   }
 
+  const undo = () => setDrawn((before) => before.slice(0, -1));
+
   function onKey(event: KeyboardEvent) {
+    const last = drawn.at(-1);
+    // Takes back what you did last. If that was typing, the box does it by itself.
+    if (event.key.toLowerCase() === "z" && event.ctrlKey && !event.shiftKey && !event.altKey && last && text.length <= last.typed) {
+      event.preventDefault();
+      undo();
+      return;
+    }
     // While composing (Japanese, say), Enter picks a word.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
@@ -68,11 +133,22 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
   return (
     <>
       <div className="middle">
-        {something && (
+        {something && !(drawing && size) && (
           <div className="window">
-            {note.picture && <img src={note.picture} alt="The window when you pressed the shortcut" />}
-            <Tags image={note.picture !== ""} video={note.video && note.strip.length > 0} seconds={note.seconds} />
+            {note.picture && size && (
+              <SmallPicture picture={note.picture} size={size} marks={marks} box={small(strip)} onOpen={onDraw} />
+            )}
+            <Tags image={note.picture !== ""} video={strip} seconds={note.seconds} />
           </div>
+        )}
+        {drawing && size && (
+          <Canvas
+            picture={note.picture}
+            size={size}
+            marks={marks}
+            shape={shape}
+            onDrawn={(mark) => setDrawn((before) => [...before, { mark, typed: text.length }])}
+          />
         )}
         <label>
           <strong title={note.window}>{project}</strong>
@@ -85,15 +161,27 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
             onKeyDown={onKey}
           />
         </label>
+        {drawing && <Tools shape={shape} onShape={setShape} />}
       </div>
-      {note.video && note.strip.length > 0 && (
+      {strip && !drawing && (
         <div className="strip" aria-hidden="true">
           {note.strip.map((picture, index) => (
             <img key={index} src={picture} alt="" />
           ))}
         </div>
       )}
-      <Foot problem={problem || note.problem} enter="Save">
+      <Foot problem={problem || note.problem} enter="Save" escape={drawing ? "Back to the small box" : "Close"}>
+        {drawing && (
+          <button
+            type="button"
+            className="switch"
+            disabled={marks.length === 0}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={undo}
+          >
+            <kbd>Ctrl+Z</kbd> Undo
+          </button>
+        )}
         {something && <Switch note={note} />}
       </Foot>
     </>
@@ -149,7 +237,7 @@ function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.N
   );
 }
 
-function Foot({ problem, enter, children }: { problem: string; enter: string; children?: ReactNode }) {
+function Foot({ problem, enter, escape = "Close", children }: { problem: string; enter: string; escape?: string; children?: ReactNode }) {
   return (
     <footer>
       {problem && <span role="alert">{problem}</span>}
@@ -157,7 +245,7 @@ function Foot({ problem, enter, children }: { problem: string; enter: string; ch
         <kbd>Enter</kbd> {enter}
       </span>
       <span>
-        <kbd>Esc</kbd> Close
+        <kbd>Esc</kbd> {escape}
       </span>
       <span className="end">{children}</span>
     </footer>

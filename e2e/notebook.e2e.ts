@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Mark } from "../src/lib/marks";
 import { NOTES, NOTE_BOX, OVERVIEW } from "./made-up";
 import { cutOff, openPage, sent } from "./stand-in";
 
@@ -66,5 +67,35 @@ test("the note box saves what you type", async ({ page }) => {
   await page.keyboard.type("The door is stuck");
   expect(await cutOff(page)).toEqual([]);
   await page.keyboard.press("Enter");
-  await expect.poll(() => sent(page)).toContainEqual(["save_note", { text: "The door is stuck" }]);
+  await expect.poll(() => sent(page)).toContainEqual(["save_note", { text: "The door is stuck", marks: [] }]);
 });
+
+for (const [size, width, height] of [
+  [[1600, 900], 960, 672],
+  // As narrow as it gets, beside a tall picture.
+  [[500, 1000], 620, 852],
+] as const) {
+  test(`a circle is saved where it was dragged, on a picture of ${size.join(" x ")}`, async ({ page }) => {
+    await page.setViewportSize({ width: 440, height: 212 });
+    const picture = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>";
+    await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, picture, pictureSize: [...size] } });
+    await page.getByRole("button", { name: "Draw on the picture" }).click();
+    // The app makes the window this large.
+    await page.setViewportSize({ width, height });
+    const canvas = await page.getByTestId("canvas").boundingBox();
+    if (!canvas) throw new Error("There's no picture to draw on");
+    expect(canvas.width / canvas.height).toBeCloseTo(size[0] / size[1], 2);
+    await page.mouse.move(canvas.x + canvas.width / 4, canvas.y + canvas.height / 4);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2, { steps: 3 });
+    await page.mouse.up();
+    // The caret is still in the box.
+    await page.keyboard.type("Here");
+    expect(await cutOff(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    const saved = (await sent(page)).find(([command]) => command === "save_note")?.[1] as { text: string; marks: Mark[] };
+    expect([saved.text, saved.marks.length, saved.marks[0]?.shape]).toEqual(["Here", 1, "circle"]);
+    [0.25, 0.25].forEach((part, at) => expect(saved.marks[0]?.from[at]).toBeCloseTo(part, 2));
+    [0.5, 0.5].forEach((part, at) => expect(saved.marks[0]?.to[at]).toBeCloseTo(part, 2));
+  });
+}

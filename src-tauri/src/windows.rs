@@ -10,6 +10,11 @@ pub const NOTE: &str = "note";
 
 /// The note box's size, before the screen's scaling.
 const BOX: (f64, f64) = (440.0, 212.0);
+/// The most the picture measures while you draw on it, and the room for your words and the tools under it.
+const LARGEST: (f64, f64) = (960.0, 720.0);
+const UNDER: f64 = 132.0;
+/// The words and the tools need this much, beside a tall picture.
+const NARROWEST: f64 = 620.0;
 /// The gap between the note box and the edges of the window it's about.
 const GAP: f64 = 24.0;
 
@@ -56,6 +61,14 @@ fn spot(about: Edges, screen: Edges, size: (i32, i32), gap: i32) -> (i32, i32) {
     (left, top)
 }
 
+/// How large the note box is with this picture in it to draw on, on a screen with this much room.
+fn large(picture: (u32, u32), room: (f64, f64)) -> (f64, f64) {
+    let (width, height) = (f64::from(picture.0.max(1)), f64::from(picture.1.max(1)));
+    let most = (LARGEST.0.min(room.0), LARGEST.1.min(room.1 - UNDER));
+    let scale = (most.0 / width).min(most.1 / height);
+    ((width * scale).max(NARROWEST).min(room.0), height * scale + UNDER)
+}
+
 /// The part of the screen the window is on that's free of the taskbar, and its scaling.
 fn screen_of(app: &AppHandle, about: Edges) -> Option<(Edges, f64)> {
     let middle = (f64::from(about.0 + about.2) / 2.0, f64::from(about.1 + about.3) / 2.0);
@@ -67,12 +80,16 @@ fn screen_of(app: &AppHandle, about: Edges) -> Option<(Edges, f64)> {
     Some((edges, monitor.scale_factor()))
 }
 
-/// Shows the note box by the window it's about, ready to type in.
-pub fn show_note(app: &AppHandle, about: Option<Edges>) -> Result<()> {
+/// Shows the note box by the window it's about, ready to type in. It's large if there's a picture to draw on, of this
+/// size.
+pub fn show_note(app: &AppHandle, about: Option<Edges>, picture: Option<(u32, u32)>) -> Result<()> {
     let Some(window) = app.get_webview_window(NOTE) else { return Ok(()) };
     if let Some((screen, scale)) = screen_of(app, about.unwrap_or_default()) {
         let scaled = |side: f64| (side * scale).round() as i32;
-        let size = (scaled(BOX.0), scaled(BOX.1));
+        let side = |from: i32, to: i32| f64::from(to - from) / scale - 2.0 * GAP;
+        let room = (side(screen.0, screen.2), side(screen.1, screen.3));
+        let size = picture.map_or(BOX, |picture| large(picture, room));
+        let size = (scaled(size.0), scaled(size.1));
         let (left, top) = spot(about.unwrap_or(screen), screen, size, scaled(GAP));
         // Moving to a screen with other scaling resizes a window, so the size comes second.
         window.set_position(PhysicalPosition::new(left, top))?;
@@ -98,6 +115,14 @@ mod tests {
     #[test]
     fn the_box_sits_inside_the_bottom_left_corner() {
         assert_eq!(spot((100, 100, 1100, 900), SCREEN, (440, 200), 24), (124, 676));
+    }
+
+    #[test]
+    fn the_large_box_fits_the_picture_and_the_screen() {
+        assert_eq!(large((3840, 2160), (1872.0, 992.0)), (960.0, 540.0 + UNDER));
+        // A small screen, and a tall picture.
+        assert_eq!(large((1600, 900), (1232.0, 582.0)), (800.0, 582.0));
+        assert_eq!(large((500, 1000), (1872.0, 992.0)), (NARROWEST, 720.0 + UNDER));
     }
 
     #[test]

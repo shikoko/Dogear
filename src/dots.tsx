@@ -72,6 +72,18 @@ export const VideoDots = () => (
   <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} className="video" />
 );
 
+export const PencilDots = () => (
+  <Dots rows={["     ##", "    ###", "   ### ", "  ###  ", " ###   ", "###    ", "##     "]} size={13 / 7} className="pencil" />
+);
+
+export const CircleDots = () => (
+  <Dots rows={["  ###  ", " #   # ", "#     #", "#     #", "#     #", " #   # ", "  ###  "]} size={13 / 7} />
+);
+
+export const ArrowDots = () => (
+  <Dots rows={["   #   ", "    #  ", "     # ", "#######", "     # ", "    #  ", "   #   "]} size={13 / 7} />
+);
+
 const NAME = [
   "####...###...####.#####..###..####..+++",
   "#...#.#...#.#.....#.....#...#.#...#..++",

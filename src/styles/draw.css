@@ -1,0 +1,126 @@
+/* Drawing on a note's picture: the small picture you click, and the large one you draw on. */
+.marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.marks .edge {
+  stroke: var(--bg);
+}
+
+.note .small-picture,
+.note .small-picture:hover:enabled {
+  position: relative;
+  display: block;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: #000;
+  border-radius: 0;
+}
+
+.small-picture .placed {
+  position: absolute;
+}
+
+.note .small-picture img,
+.canvas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.small-picture .chip {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 7px 0 6px;
+  font: 500 12.33px/1 var(--mono);
+  text-transform: uppercase;
+  background: #0a0c11e6;
+  border-radius: 4px;
+}
+
+/* Not display or visibility: the caret has to stay in the box. */
+.note.resizing {
+  opacity: 0;
+}
+
+/* The large note box: the picture, and under it your words and the tools. */
+.note.large .fold {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.note.large .middle {
+  flex-wrap: wrap;
+}
+
+.note.large .stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  /* What's left over 132 pixels (UNDER in windows.rs), with the keys under this. */
+  height: calc(100vh - 132px);
+  background: #000;
+}
+
+.note.large .canvas {
+  position: relative;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.note.large label {
+  height: 88px;
+  padding: 13px 0 0 18px;
+}
+
+.note.large label strong {
+  padding-right: 0;
+}
+
+.note.large .tools {
+  display: flex;
+  gap: 8px;
+  padding: 17px 18px 0 0;
+}
+
+/* The font sits a little high in its line. This lowers the words, and leaves the picture beside them in the middle. */
+.note.large .tools button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 1.5px 14px 0 12px;
+}
+
+.note.large .tools .dots {
+  margin-top: -1.5px;
+}
+
+.note.large .tools button[aria-pressed="true"] .dots {
+  color: var(--accent);
+}
+
+.note.large .tools button[aria-pressed="false"] {
+  color: var(--text-secondary);
+}
+
+.note.large footer {
+  padding: 8px 18px 14px;
+}

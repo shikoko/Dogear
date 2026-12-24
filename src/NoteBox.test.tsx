@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   noteBox: vi.fn(),
   addAndNote: vi.fn(),
   switchNote: vi.fn(),
+  drawOnNote: vi.fn(),
   saveNote: vi.fn(),
   discardNote: vi.fn(),
   onNoteBox: vi.fn(),
@@ -23,6 +24,7 @@ const NOTE: NoteView = {
   shortcut: "Alt+Q",
   again: true,
   picture: "data:image/jpeg;base64,",
+  pictureSize: [1600, 900],
   strip: ["data:image/jpeg;base64,"],
   seconds: 10,
   problem: "",
@@ -49,7 +51,7 @@ describe("the note box", () => {
     const box = await field();
     expect(document.activeElement).toBe(box);
     await userEvent.keyboard("The door{Shift>}{Enter}{/Shift}is stuck{Enter}");
-    expect(api.saveNote).toHaveBeenCalledWith("The door\nis stuck");
+    expect(api.saveNote).toHaveBeenCalledWith("The door\nis stuck", []);
     await waitFor(() => expect(screen.queryByLabelText("What's wrong?")).toBeNull());
 
     api.noteBox.mockResolvedValue({ ...NOTE, number: 2 });

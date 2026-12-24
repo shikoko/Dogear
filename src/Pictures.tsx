@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Listed } from "./api";
 import { BeforeAfter } from "./BeforeAfter";
+import { HideDrawing } from "./HideDrawing";
 import { PlayIcon } from "./icons";
 import { address } from "./lib/address";
 import { secondsFrom } from "./lib/notes";
@@ -18,13 +19,14 @@ function described(seconds: number | null): string {
 
 /** The big picture, the clip, and the clip's frames to step through. */
 export function Pictures({ listed }: { listed: Listed }) {
-  const { picture, clip, frames, fixPicture, fixVideo } = listed.note;
+  const { picture, markedPicture, clip, frames, fixPicture, fixVideo } = listed.note;
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState("");
   const [broken, setBroken] = useState(false);
+  const [clean, setClean] = useState(false);
   const large = frames.includes(frame);
   const fixed = !!fixPicture || !!fixVideo;
-  const still = large ? frame : picture || frames.at(-1);
+  const still = large ? frame : (!clean && markedPicture) || picture || frames.at(-1);
 
   if (!still && !clip && !fixed) return null;
   return (
@@ -44,6 +46,7 @@ export function Pictures({ listed }: { listed: Listed }) {
               <PlayIcon /> Play the video
             </button>
           )}
+          {markedPicture && !large && !playing && <HideDrawing hidden={clean} onHide={setClean} />}
           {broken && playing && (
             <p role="alert">The video can&apos;t be played here. It&apos;s clip.mp4 in the note&apos;s folder.</p>
           )}
