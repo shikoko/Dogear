@@ -1,23 +1,23 @@
 {
-  "version": "0.1.0-beta.19",
-  "notes": "A beta of what's coming, built from develop. Dogear offers it to people who get beta versions (Settings, Updates, Betas). It may have rough edges: [tell us](https://github.com/shikoko/dogear/issues/new) if something's wrong.\n## What's Changed\n* Find the Claude Code that comes with the Claude app by @shikoko in https://github.com/shikoko/dogear/pull/17\n* Keep the steps in Check this in one row again by @shikoko in https://github.com/shikoko/dogear/pull/18\n* Show which side of a fix has a video by @shikoko in https://github.com/shikoko/dogear/pull/19\n* Give Dogear a new icon, a dog with one yellow ear by @shikoko in https://github.com/shikoko/dogear/pull/20\n* Save pictures at once, and videos of resized windows faster by @shikoko in https://github.com/shikoko/dogear/pull/15\n\n\n**Full Changelog**: https://github.com/shikoko/dogear/compare/v0.1.0-beta.14...v0.1.0-beta.19",
-  "pub_date": "2026-12-24T20:57:21.498Z",
+  "version": "0.1.0-beta.20",
+  "notes": "A beta of what's coming, built from develop. Dogear offers it to people who get beta versions (Settings, Updates, Betas). It may have rough edges: [tell us](https://github.com/shikoko/dogear/issues/new) if something's wrong.\n## What's Changed\n* Keep an AI connected while Dogear updates by @shikoko in https://github.com/shikoko/dogear/pull/21\n\n\n**Full Changelog**: https://github.com/shikoko/dogear/compare/v0.1.0-beta.19...v0.1.0-beta.20",
+  "pub_date": "2026-12-24T21:17:48.241Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.19/Dogear_0.1.0-beta.19_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDdFSUtERlV0bHdteFF2VnA3V0t4U2tWNkJGSjBUU3JWdnF1MUhQWHZ6WGFsM0pTd1Byb25KNGI3OFZ6c3JEWWhQWndOZjgrcDA4NkxoeENmdGFSRmdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ1NzQ4CWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMTlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wLWJldGEuMTkKM1VWcWpuZVk5OGVvYnRPUFc4OGpjWFpkSE1YaTlkQ1l3ZjNqU0ZrdFBoWTc4b3Z4ZDRUcSt4bEY4aTFoRlNQYnZBekpLV2U2Y29SZ3BLbkhvQW1rRGc9PQo="
+      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.20/Dogear_0.1.0-beta.20_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDF4SG1oWEFtbUxLQWwycU1rUnoxSkJYUDlZOHNUemlLQkdocDB4WWVjQnpVd0dOZytmNHY3b2hkdmtPZnpJQTIxQXJ5Vy91dS9GM1hwalZQZ3lBNHdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ2ODcxCWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wLWJldGEuMjAKVzd6UW04RHZLZXBPTHA0dzRVSHdIYmVYc1BncU81b2llTzF0SDNVTHl5MHI1RVRrQjhYRTlGWnlkUlhGMDhYSnJ5aFdUenlHaVpDbTk2c3ExME5QQlE9PQo="
     },
     "windows-x86_64-nsis": {
-      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.19/Dogear_0.1.0-beta.19_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDdFSUtERlV0bHdteFF2VnA3V0t4U2tWNkJGSjBUU3JWdnF1MUhQWHZ6WGFsM0pTd1Byb25KNGI3OFZ6c3JEWWhQWndOZjgrcDA4NkxoeENmdGFSRmdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ1NzQ4CWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMTlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wLWJldGEuMTkKM1VWcWpuZVk5OGVvYnRPUFc4OGpjWFpkSE1YaTlkQ1l3ZjNqU0ZrdFBoWTc4b3Z4ZDRUcSt4bEY4aTFoRlNQYnZBekpLV2U2Y29SZ3BLbkhvQW1rRGc9PQo="
+      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.20/Dogear_0.1.0-beta.20_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDF4SG1oWEFtbUxLQWwycU1rUnoxSkJYUDlZOHNUemlLQkdocDB4WWVjQnpVd0dOZytmNHY3b2hkdmtPZnpJQTIxQXJ5Vy91dS9GM1hwalZQZ3lBNHdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ2ODcxCWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wLWJldGEuMjAKVzd6UW04RHZLZXBPTHA0dzRVSHdIYmVYc1BncU81b2llTzF0SDNVTHl5MHI1RVRrQjhYRTlGWnlkUlhGMDhYSnJ5aFdUenlHaVpDbTk2c3ExME5QQlE9PQo="
     },
     "windows-aarch64": {
-      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.19/Dogear_0.1.0-beta.19_arm64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDlZWVloaytKUmlyYTdObjNQbTB3c29zMmdjVGxxZFZVZ1lvNjlYK0VlQzZDcC8vOEg5NTJiSFQ3c01ObkJRSjcrbHRiUXZXMmxPUVVRdll1VWtya2dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ1NjI4CWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMTlfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjAtYmV0YS4xOQpSdHMyM3VIOEkrSkhXTmxEL0lBeGVwdjhvbUxHNTFnZlZRWkFnejRJMzdJOG14b1JjVy9LYWZlSyttQmpLVmYvNkJreCt4N3E5MGl0K3ZwUUVIMlJCUT09Cg=="
+      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.20/Dogear_0.1.0-beta.20_arm64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDlCQzlDb215YmNhOG10YldoVFNVeUVRVU9RcjlYK3VIQm5waGNDU3BrS0xWbzR3NCtrY2NXWVZoczNNcHBtdWx2RForZlFudkVsdzFpakU1dmpiUHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ2NTc4CWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMjBfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjAtYmV0YS4yMApRVkRTRHh4VlF3bzd2dExLR296clVhQVVRb0E2aWtTZDhDTElDN0hOWmo4b3prWFJ6UGFFbXgrOVZGblUyUXFsalU3MUM0UDJLTHdwOFczQXZMYmNBUT09Cg=="
     },
     "windows-aarch64-nsis": {
-      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.19/Dogear_0.1.0-beta.19_arm64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDlZWVloaytKUmlyYTdObjNQbTB3c29zMmdjVGxxZFZVZ1lvNjlYK0VlQzZDcC8vOEg5NTJiSFQ3c01ObkJRSjcrbHRiUXZXMmxPUVVRdll1VWtya2dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ1NjI4CWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMTlfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjAtYmV0YS4xOQpSdHMyM3VIOEkrSkhXTmxEL0lBeGVwdjhvbUxHNTFnZlZRWkFnejRJMzdJOG14b1JjVy9LYWZlSyttQmpLVmYvNkJreCt4N3E5MGl0K3ZwUUVIMlJCUT09Cg=="
+      "url": "https://github.com/shikoko/dogear/releases/download/v0.1.0-beta.20/Dogear_0.1.0-beta.20_arm64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVROWpWMFpQdTFwTDlCQzlDb215YmNhOG10YldoVFNVeUVRVU9RcjlYK3VIQm5waGNDU3BrS0xWbzR3NCtrY2NXWVZoczNNcHBtdWx2RForZlFudkVsdzFpakU1dmpiUHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTQ2NTc4CWZpbGU6RG9nZWFyXzAuMS4wLWJldGEuMjBfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjAtYmV0YS4yMApRVkRTRHh4VlF3bzd2dExLR296clVhQVVRb0E2aWtTZDhDTElDN0hOWmo4b3prWFJ6UGFFbXgrOVZGblUyUXFsalU3MUM0UDJLTHdwOFczQXZMYmNBUT09Cg=="
     }
   }
 }
