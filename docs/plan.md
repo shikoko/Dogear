@@ -24,6 +24,9 @@ The front end is in `src`, with only a placeholder for the notebook so far. `npm
 
 ## Next: the first version
 
+**What's left is step 6,** then moving the settings beside the notes: until then, they're all the notebook window shows.
+Bogdan sees the shortcut and the note box running before step 6 is built.
+
 1. **The app's shell.** Done. The tray's menu hasn't been clicked through yet.
 2. **Following the front window.** Look about three times a second. An app on the list: record it. Dogear's own windows:
    leave the recording as it is. Anything else, or paused: stop after about two seconds, which also forgets the recording.
@@ -56,6 +59,27 @@ The front end is in `src`, with only a placeholder for the notebook so far. `npm
 - 4K windows, and how much processor and graphics card time following a window takes.
 - Memory while a clip is made: the encoder's queue has no limit, so a 10-second clip could briefly take about 450 MB.
 - Apps run as administrator.
+- The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
+- Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
+  seconds elsewhere.
+- The shortcut in a real app, changing it, and one that another app has.
+- The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
+  and the app back in front after Enter and Escape.
+- Where the note box goes with two screens, and with screens scaled differently.
+- A whole note saved from the app, with its `clip.mp4`. The cloud's tests ran without Windows' video encoder.
+- The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
+
+## Checking from Linux
+
+The code is for Windows only, but most checks run on Linux with `gcc-mingw-w64-x86-64`, `wine`, and
+`rustup target add x86_64-pc-windows-gnu`. From `src-tauri`:
+
+- `cargo clippy --all-targets --target x86_64-pc-windows-gnu -- -D warnings`
+- `cargo test --target x86_64-pc-windows-gnu`, with `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine`, a display (`xvfb-run`
+  will do), and `WebView2Loader.dll` copied from `target/x86_64-pc-windows-gnu/debug` into its `deps` folder. If Wine
+  stops with "free(): invalid pointer", start it with few environment variables (`env -i`).
+
+The app itself doesn't start there: it needs WebView2.
 
 ## Later
 
