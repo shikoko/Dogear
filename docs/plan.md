@@ -8,6 +8,7 @@ All in `src-tauri/src`, with tests:
 | --- | --- |
 | `target.rs` | Which window is in front, the apps with a window open, where a window is, putting an app back in front |
 | `capture.rs` | `Recorder` follows one window into the ring at 30 pictures a second; `still` takes one full-size picture |
+| `pace.rs` | Picks which of a window's pictures to record, for a steady 30 a second |
 | `ring.rs` | The last seconds, in memory. Windows only sends a picture when something changes, so the ring keeps the one that was showing when the clip begins |
 | `clip.rs` | Makes `clip.mp4` (H.264, Windows' own encoder), and picks up to 8 pictures from the clip for Claude |
 | `note.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
@@ -192,7 +193,9 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - An After video in the real app: both videos starting together, and an MP4 that Claude made.
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.
-- Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
+- How smooth a video of the game is while you move. On 2026-12-24 it had 11 to 27 new pictures a second. With a 4K window
+  made for the test, the recording has since gone from 28 to more than 29, also with the graphics card busy. Bogdan didn't
+  notice the game slowing down.
 - The seconds after the shortcut, in the real app.
 - A game that tells Dogear where you are. It was only tried with made-up live files.
 - How much processor and graphics card time following a window takes.
