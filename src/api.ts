@@ -33,6 +33,8 @@ export interface Overview {
   settings: Settings;
   folder: string;
   recording: Target | null;
+  /** An app on the list that's still opening, so it can't be recorded yet. */
+  waitingFor: Target | null;
   recordingProblem: string;
   settingsProblem: string;
   shortcutProblem: string;

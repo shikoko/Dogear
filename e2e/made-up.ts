@@ -17,6 +17,7 @@ export const OVERVIEW: Overview = {
   },
   folder: "C:\\Users\\someone-with-a-long-name\\Documents\\Dogear",
   recording: { exe: "gardenofforgottenthings-win64.exe", title: "Level 2" },
+  waitingFor: null,
   recordingProblem: "",
   settingsProblem: "",
   shortcutProblem: "",

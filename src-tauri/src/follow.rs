@@ -5,15 +5,22 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
-use crate::state::Dogear;
-use crate::target;
+use crate::error::Error;
+use crate::settings::Settings;
+use crate::state::{Dogear, Recording};
+use crate::target::{self, Target};
 
 const LOOK_EVERY: Duration = Duration::from_millis(333);
 /// How long you can be elsewhere before the recording is stopped and forgotten. Switching
 /// windows goes through a moment with something else in front.
 const PATIENCE: Duration = Duration::from_secs(2);
-/// How long to leave a window alone after it couldn't be recorded.
+/// How long to leave a window alone once it's clear that it can't be recorded.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
+/// How long an app is taken to be opening while Windows doesn't let its window be recorded. A big
+/// game can show a picture first that isn't a proper window.
+const OPENING: Duration = Duration::from_secs(120);
+/// The same for anything else that goes wrong, which is seldom about opening.
+const SETTLING: Duration = Duration::from_secs(5);
 
 /// What's in front, as far as recording goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,49 +53,137 @@ pub fn decide(front: Front, paused: bool, away: &mut Option<Instant>, now: Insta
     if now.duration_since(since) >= PATIENCE { Step::Stop } else { Step::Leave }
 }
 
+/// What the notebook says about an app on the list that can't be recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Say {
+    /// It's closing, or in between two windows.
+    Nothing,
+    Waiting,
+    Problem,
+}
+
+/// `refused` is whether Windows says that there's nothing to record in this window, `opened` whether the
+/// app had a window that could be recorded before, and `failing` how long it hasn't worked now.
+fn say(refused: bool, opened: bool, failing: Duration) -> Say {
+    if failing >= if refused { OPENING } else { SETTLING } {
+        Say::Problem
+    } else if opened {
+        Say::Nothing
+    } else {
+        Say::Waiting
+    }
+}
+
+/// An app on the list that came to the front and can't be recorded, or not yet.
+struct Trying {
+    window: Target,
+    since: Instant,
+    /// When the last try was, once the notebook says that there's a problem.
+    problem: Option<Instant>,
+}
+
+/// What's remembered from one look to the next.
+#[derive(Default)]
+struct Follower {
+    away: Option<Instant>,
+    trying: Option<Trying>,
+    /// The process of the app that was recorded last.
+    recorded: Option<u32>,
+}
+
 /// Starts looking, for as long as the app runs.
 pub fn start(app: AppHandle) {
     thread::spawn(move || {
-        let mut away = None;
-        let mut failed: Option<(isize, Instant)> = None;
+        let mut follower = Follower::default();
         loop {
-            look(&app, &mut away, &mut failed);
+            follower.look(&app);
             thread::sleep(LOOK_EVERY);
         }
     });
 }
 
-fn look(app: &AppHandle, away: &mut Option<Instant>, failed: &mut Option<(isize, Instant)>) {
-    let dogear = app.state::<Dogear>();
-    let settings = dogear.settings();
-    let window = target::front();
-    let front = match &window {
-        Some(window) if window.pid == std::process::id() => Front::Dogear,
-        Some(window) if settings.project(&window.exe).is_some() => Front::Listed,
-        _ => Front::Other,
-    };
-    let now = Instant::now();
-    match (decide(front, settings.paused, away, now), window) {
-        (Step::Record, Some(window)) => {
-            if failed.is_some_and(|(hwnd, at)| hwnd == window.hwnd && now.duration_since(at) < TRY_AGAIN) {
-                return;
+impl Follower {
+    fn look(&mut self, app: &AppHandle) {
+        let dogear = app.state::<Dogear>();
+        let settings = dogear.settings();
+        let window = target::front();
+        let front = match &window {
+            Some(window) if window.pid == std::process::id() => Front::Dogear,
+            Some(window) if settings.project(&window.exe).is_some() => Front::Listed,
+            _ => Front::Other,
+        };
+        let now = Instant::now();
+        match (decide(front, settings.paused, &mut self.away, now), window) {
+            (Step::Record, Some(window)) => self.record(app, &settings, window, now),
+            (Step::Leave, _) if front == Front::Dogear && !settings.paused => self.look_behind(app, &settings, now),
+            (Step::Stop, _) => {
+                self.trying = None;
+                dogear.recorder.stop();
+                dogear.set_recording(app, Recording::default());
             }
-            match dogear.recorder.follow(window.hwnd, Duration::from_secs(settings.seconds)) {
-                Ok(()) => {
-                    *failed = None;
-                    dogear.set_recording(app, Some(window), String::new());
-                }
-                Err(problem) => {
-                    *failed = Some((window.hwnd, now));
-                    dogear.set_recording(app, None, format!("{}: {problem}", window.exe));
-                }
-            }
+            _ => {}
         }
-        (Step::Stop, _) => {
+    }
+
+    /// Dogear's own windows change nothing, but the app behind them can finish opening, or close.
+    fn look_behind(&mut self, app: &AppHandle, settings: &Settings, now: Instant) {
+        let dogear = app.state::<Dogear>();
+        let trying = self.trying.as_ref().map(|trying| trying.window.clone());
+        let opening = trying.is_some();
+        let Some(window) = trying.or_else(|| dogear.recording().window) else { return };
+        let listed = settings.project(&window.exe).is_some();
+        if listed && target::there(&window) {
+            if opening {
+                self.record(app, settings, window, now);
+            }
+            return;
+        }
+        // Of an app that has closed, the last seconds stay for the note you may be writing.
+        if !listed {
             dogear.recorder.stop();
-            dogear.set_recording(app, None, String::new());
         }
-        _ => {}
+        self.trying = None;
+        dogear.set_recording(app, Recording::default());
+    }
+
+    fn record(&mut self, app: &AppHandle, settings: &Settings, window: Target, now: Instant) {
+        let before = self.trying.as_ref().filter(|trying| trying.window.pid == window.pid);
+        if before
+            .filter(|trying| trying.window.hwnd == window.hwnd)
+            .and_then(|trying| trying.problem)
+            .is_some_and(|at| now.duration_since(at) < TRY_AGAIN)
+        {
+            return;
+        }
+        let since = before.map_or(now, |trying| trying.since);
+        let dogear = app.state::<Dogear>();
+        let Err(problem) = dogear.recorder.follow(window.hwnd, Duration::from_secs(settings.seconds)) else {
+            self.trying = None;
+            self.recorded = Some(window.pid);
+            return dogear.set_recording(app, Recording { window: Some(window), ..Recording::default() });
+        };
+        let opened = self.recorded == Some(window.pid);
+        if opened && dogear.recorder.window().is_some() {
+            // A menu or a small window of the app, say. The app's other window is still being recorded.
+            self.trying = None;
+            return;
+        }
+        if !opened {
+            // You've gone to another app, so what was recorded of the last one is forgotten.
+            dogear.recorder.stop();
+        }
+        let refused = matches!(problem, Error::Refused);
+        let say = say(refused, opened || !target::there(&window), now.duration_since(since));
+        self.trying = Some(Trying { window: window.clone(), since, problem: (say == Say::Problem).then_some(now) });
+        let recording = match say {
+            Say::Nothing => Recording::default(),
+            Say::Waiting => Recording { waiting: Some(window), ..Recording::default() },
+            Say::Problem => {
+                let project = settings.project(&window.exe).unwrap_or(&window.exe);
+                Recording { problem: format!("{project}: {problem}"), ..Recording::default() }
+            }
+        };
+        dogear.set_recording(app, recording);
     }
 }
 
@@ -130,6 +225,22 @@ mod tests {
     fn pausing_stops_it_whatever_is_in_front() {
         for front in [Front::Listed, Front::Dogear, Front::Other] {
             assert_eq!(steps(&[front; 3], true), [Step::Leave, Step::Leave, Step::Stop]);
+        }
+    }
+
+    #[test]
+    fn an_app_that_opens_is_waited_for_and_one_that_closes_says_nothing() {
+        let after = |refused, opened, seconds| say(refused, opened, Duration::from_secs(seconds));
+        assert_eq!((after(true, false, 0), after(true, false, 119)), (Say::Waiting, Say::Waiting));
+        assert_eq!((after(false, false, 0), after(false, false, 4)), (Say::Waiting, Say::Waiting));
+        assert_eq!((after(true, true, 0), after(false, true, 4)), (Say::Nothing, Say::Nothing));
+    }
+
+    #[test]
+    fn what_never_works_is_said_in_the_end() {
+        for opened in [false, true] {
+            assert_eq!(say(true, opened, OPENING), Say::Problem);
+            assert_eq!(say(false, opened, SETTLING), Say::Problem);
         }
     }
 }

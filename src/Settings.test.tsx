@@ -32,6 +32,7 @@ const NOW: Overview = {
   settings: { shortcut: "Ctrl+F9", videoShortcut: "", planShortcut: "Alt+A", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], autoUpdate: true },
   folder: "C:\\Users\\you\\Dogear",
   recording: null,
+  waitingFor: null,
   recordingProblem: "",
   settingsProblem: "",
   shortcutProblem: "",
@@ -77,6 +78,14 @@ describe("settings", () => {
     expect(gear.getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(gear);
     expect(screen.queryByText("Apps Dogear may record")).toBeNull();
+  });
+
+  it("waits for an app that's opening, without calling it a problem", async () => {
+    api.overview.mockResolvedValue({ ...NOW, waitingFor: { exe: "lantern.exe", title: "" } });
+    await openSettings();
+    expect(await status()).toBe("Waiting for Lantern to open");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Recording now")).toBeNull();
   });
 
   it("says when nothing is", async () => {

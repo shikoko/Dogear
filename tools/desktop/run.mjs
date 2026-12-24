@@ -25,6 +25,7 @@ const target = join(root, "src-tauri", "target", "desktop-test");
 const binary = join(target, "debug", "dogear.exe");
 const output = join(here, "output");
 const TITLE = "Dogear test window";
+const OPENING = "Dogear opening window";
 const PORT = 4444;
 
 if (process.platform !== "win32") {
@@ -50,7 +51,11 @@ if (!process.argv.includes("--no-build")) {
 const notes = mkdtempSync(join(tmpdir(), "dogear-test-"));
 const claude = mkdtempSync(join(tmpdir(), "dogear-test-claude-"));
 const started = [];
-const start = (program, args, options = {}) => started.push(spawn(program, args, { stdio: ["ignore", "inherit", "inherit"], ...options }));
+function start(program, args, options = {}) {
+  const child = spawn(program, args, { stdio: ["ignore", "inherit", "inherit"], ...options });
+  started.push(child);
+  return child;
+}
 process.on("exit", () => {
   for (const child of started) child.kill();
   for (const made of [notes, claude]) rmSync(made, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
@@ -69,7 +74,7 @@ async function until(what, check, seconds = 20) {
 }
 
 start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude } });
-start("powershell", powershell("window.ps1"));
+const recorded = start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
 await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
 
@@ -198,6 +203,38 @@ const steps = {
     if (made.plan !== plan.name || made.step !== key || plan.answers[key]?.verdict !== "wrong") {
       throw new Error(JSON.stringify({ made, plan }, null, 2));
     }
+  },
+  "says nothing when the app closes, and waits for one that's opening": async () => {
+    /** Asks until it's so, and fails if a problem shows on the way. */
+    const calmly = (what, check, seconds) =>
+      until(
+        what,
+        async () => {
+          const now = await ask("overview");
+          if (now.recordingProblem) throw new Error(now.recordingProblem);
+          return check(now);
+        },
+        seconds,
+      );
+    press("{F15}", TITLE);
+    await calmly("Recording again", ({ recording }) => recording?.title === TITLE);
+    recorded.kill();
+    await calmly("Noticing that it closed", ({ recording, waitingFor }) => !recording && !waitingFor);
+    // For its first seconds it's a kind of window that Windows doesn't let anything record.
+    const opening = start("powershell", powershell("window.ps1", "-Title", OPENING, "-Opening", "15"));
+    const inFront = () => {
+      try {
+        press("{F15}", OPENING);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    await until("The other app showing its window", inFront, 40);
+    await calmly("Waiting for it", ({ waitingFor }) => waitingFor?.title === OPENING);
+    await calmly("Recording it", ({ recording, waitingFor }) => recording?.title === OPENING && !waitingFor, 40);
+    opening.kill();
+    await calmly("Noticing that it closed too", ({ recording, waitingFor }) => !recording && !waitingFor);
   },
   "connects Claude Code, and disconnects it": async () => {
     await app.goTo(".notebook");

@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::running::Running;
 use crate::settings::{LONGEST, SHORTEST, Settings};
 use crate::shortcut::{self, Which};
-use crate::state::Dogear;
+use crate::state::{Dogear, Recording};
 use crate::target::{self, Target};
 use crate::updates::{self, Update};
 use crate::{preview, tray};
@@ -22,6 +22,8 @@ pub struct Overview {
     /// Where the notes are.
     folder: PathBuf,
     recording: Option<Target>,
+    /// An app on the list that's still opening.
+    waiting_for: Option<Target>,
     recording_problem: String,
     settings_problem: String,
     shortcut_problem: String,
@@ -39,6 +41,7 @@ pub fn overview(app: AppHandle, dogear: State<'_, Dogear>) -> Overview {
         settings: dogear.settings(),
         folder: dogear.store.root().to_path_buf(),
         recording: recording.window,
+        waiting_for: recording.waiting,
         recording_problem: recording.problem,
         settings_problem: dogear.settings_problem.clone(),
         shortcut_problem: lock(&dogear.shortcut_problem).clone(),
@@ -72,7 +75,7 @@ pub fn remove_app(app: AppHandle, dogear: State<'_, Dogear>, exe: String) -> Res
     // Forgotten now, not once you've left the notebook.
     if dogear.recording().window.is_some_and(|window| window.exe.eq_ignore_ascii_case(&exe)) {
         dogear.recorder.stop();
-        dogear.set_recording(&app, None, String::new());
+        dogear.set_recording(&app, Recording::default());
     }
     Ok(())
 }
@@ -85,7 +88,7 @@ pub fn set_seconds(app: AppHandle, dogear: State<'_, Dogear>, seconds: u64) -> R
     })?;
     // The next recording has the new length.
     dogear.recorder.stop();
-    dogear.set_recording(&app, None, String::new());
+    dogear.set_recording(&app, Recording::default());
     Ok(())
 }
 

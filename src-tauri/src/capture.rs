@@ -9,12 +9,12 @@ use std::time::{Duration, Instant};
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use jpeg_encoder::{ColorType, Encoder};
-use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
+use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiError, GraphicsCaptureApiHandler};
 use windows_capture::frame::Frame;
 use windows_capture::graphics_capture_api::{GraphicsCaptureApi, InternalCaptureControl};
 use windows_capture::settings::{
-    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings, MinimumUpdateIntervalSettings,
-    SecondaryWindowSettings, Settings,
+    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings, GraphicsCaptureItemType,
+    MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 use windows_capture::window::Window;
 
@@ -173,7 +173,10 @@ fn watch(hwnd: isize, job: Job) -> Result<Control> {
         ColorFormat::Rgba8,
         job,
     );
-    Grabber::start_free_threaded(settings).map_err(|e| Error::Capture(e.to_string()))
+    Grabber::start_free_threaded(settings).map_err(|problem| match problem {
+        GraphicsCaptureApiError::ItemConvertFailed => Error::Refused,
+        problem => failed(problem),
+    })
 }
 
 /// A full-size picture of the window as it is now.
@@ -199,17 +202,19 @@ pub struct Recorder {
 
 impl Recorder {
     /// Records this window, instead of any other. Already recording it is fine. It keeps the
-    /// last `span`, and enough for what comes after the shortcut.
+    /// last `span`, and enough for what comes after the shortcut. If it can't, what was there stays.
     pub fn follow(&self, hwnd: isize, span: Duration) -> Result<()> {
         let mut session = lock(&self.session);
         if session.as_ref().is_some_and(|s| s.hwnd == hwnd && !s.control.is_finished()) {
             return Ok(());
         }
-        end(session.take());
+        // Asked first: it's tried again and again while an app opens, and starting a recording takes far more.
+        let window = Window::from_raw_hwnd(hwnd as *mut _);
+        TryInto::<GraphicsCaptureItemType>::try_into(window).map_err(|_| Error::Refused)?;
         let ring = Arc::new(Mutex::new(Ring::new(span + AFTER)));
         let job = Job::Follow { taken: compress(ring.clone())?, fetcher: None, pace: Pace::new(RATE) };
         let control = watch(hwnd, job)?;
-        *session = Some(Session { hwnd, control, ring });
+        end(session.replace(Session { hwnd, control, ring }));
         Ok(())
     }
 
@@ -218,6 +223,7 @@ impl Recorder {
         end(lock(&self.session).take());
     }
 
+    /// The window being recorded. None once it has closed.
     pub fn window(&self) -> Option<isize> {
         lock(&self.session).as_ref().filter(|s| !s.control.is_finished()).map(|s| s.hwnd)
     }

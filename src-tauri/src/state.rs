@@ -20,10 +20,12 @@ use crate::updates::Updates;
 /// Sent to the windows when the settings, or what's being recorded, changed.
 pub const CHANGED: &str = "changed";
 
-/// What's being recorded now, or why the window in front couldn't be.
+/// What's being recorded now, or why the window in front isn't.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Recording {
     pub window: Option<Target>,
+    /// An app on the list that's still opening.
+    pub waiting: Option<Target>,
     pub problem: String,
 }
 
@@ -77,8 +79,7 @@ impl Dogear {
     }
 
     /// Remembers what's being recorded, and tells the windows if that's news.
-    pub fn set_recording(&self, app: &AppHandle, window: Option<Target>, problem: String) {
-        let new = Recording { window, problem };
+    pub fn set_recording(&self, app: &AppHandle, new: Recording) {
         let mut recording = lock(&self.recording);
         if *recording != new {
             *recording = new;
