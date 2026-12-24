@@ -1,0 +1,161 @@
+name: Checks
+
+# Every pull request is checked, and so is each merge into develop: two pull requests can each
+# pass and still not work together. It's the same as in Tributary and Mathom, with what only
+# Dogear needs. Every job runs on GitHub's standard runners, which are free for public
+# repositories.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+# A pull request's newer push cancels the run of the one before. A merge has its own run.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    name: Pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Some scripts only run for a beta or a release. A mistake in one is found here instead.
+      - name: Workflow scripts
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pyyaml
+          python3 .github/scripts/check-workflows.py
+          for script in .github/scripts/*.sh; do bash -n "$script"; done
+      - name: File lengths
+        run: node .github/scripts/file-lengths.mjs
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: |
+          npm run build
+          npm run setup:build
+      - name: Browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Browser checks
+        run: npm run test:browser
+      - name: Keep pictures of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 7
+          name: browser-checks
+          path: test-results
+          if-no-files-found: ignore
+
+  rust:
+    name: Rust
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Format
+        run: cargo fmt --all --check
+      # The app and the setup have their pages built in, so the folders have to be there.
+      - run: mkdir ../dist, setup/dist
+      # Windows' video encoder, which Windows on a server comes without.
+      - name: Video encoder
+        run: Install-WindowsFeature Server-Media-Foundation
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+
+  # Dogear itself: it records a window, makes a note with a picture and a video, and closes it
+  # (tools/desktop/run.mjs).
+  desktop:
+    name: The real app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            src-tauri -> target/desktop-test
+      - name: tauri-driver
+        run: cargo install tauri-driver --locked
+      - name: Edge WebDriver
+        shell: bash
+        run: .github/scripts/edge-driver.sh
+      - name: Video encoder
+        run: Install-WindowsFeature Server-Media-Foundation
+      - run: npm ci
+      - name: Make a note, from the shortcut to Fixed
+        run: npm run test:desktop
+      - name: Keep pictures of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 7
+          name: real-app
+          path: tools/desktop/output
+          if-no-files-found: ignore
+
+  # The crates' licences, where they come from, and known security problems (src-tauri/deny.toml).
+  # A new problem can be found any day, so those are reported without failing a pull request that
+  # has nothing to do with them.
+  crates:
+    name: Rust crates (${{ matrix.checks }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        checks: [advisories, licenses bans sources]
+    continue-on-error: ${{ matrix.checks == 'advisories' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check ${{ matrix.checks }}
+
+  # The one check a rule on develop and main has to ask for.
+  passed:
+    name: All checks
+    needs: [pages, rust, desktop, crates]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")' <<<"$RESULTS")
+          if [ -n "$failed" ]; then
+            echo "::error::These jobs didn't pass: $failed"
+            exit 1
+          fi

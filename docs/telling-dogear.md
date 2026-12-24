@@ -1,0 +1,48 @@
+# Telling Dogear where you are
+
+Dogear works with any app as it is. An app can also tell it more, and then each note keeps what the app said at the moment
+the shortcut was pressed: the level, the position, the camera, the git branch and the end of the log.
+
+## What the app does
+
+While it runs, it keeps one small JSON file up to date:
+
+    %USERPROFILE%\Dogear\.live\<its process id>.json
+
+- **The place never changes.** It's in the signed-in user's own folder, even if the notes are kept somewhere else. Ask
+  Windows for that folder.
+- **Twice a second** is enough. Dogear ignores a file that hasn't been written for 10 seconds, so write it even when nothing
+  changed.
+- **Write it whole:** write to another name in the same folder, then move it over the old one.
+- **Write it as UTF-8.** Paths can have spaces and any letters in them.
+- **Only if `%USERPROFILE%\Dogear` exists.** Dogear makes it when it starts. Make `.live` inside it if it isn't there.
+- **Delete it** when the app closes.
+- If anything fails, carry on without it.
+
+If something in it can't be read, the note is still saved, and says what's missing and why. Dogear reads the paths again for
+every note, so the app can be moved.
+
+## What's in it
+
+Everything is optional. The file can be up to 64 KB.
+
+| Name | What it is |
+| --- | --- |
+| `log` | The full path of the log this process writes. Dogear keeps its last 300 lines in the note, as `log.txt` |
+| `folder` | The full path of the project's folder, or one inside it. Dogear reads which git branch it's on |
+| Anything else | Kept in the note as it is, under `place`, and shown to Claude |
+
+A game could say:
+
+```json
+{
+  "log": "D:\\Projects\\my-game\\Saved\\Logs\\MyGame.log",
+  "folder": "D:\\Projects\\my-game",
+  "level": "Town",
+  "position": { "x": 1204.5, "y": -310.0, "z": 92.1 },
+  "camera": { "x": 1204.5, "y": -310.0, "z": 156.1, "pitch": -4.0, "yaw": 87.5, "roll": 0.0 },
+  "goThere": "the console command that puts the player back here",
+  "timeOfDay": "18:40",
+  "weather": "rain"
+}
+```

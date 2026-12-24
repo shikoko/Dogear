@@ -1,0 +1,204 @@
+body.window-notebook,
+.window-notebook #root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.notebook {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.problem {
+  margin: 0 18px 8px;
+  padding: 9px 14px;
+  color: var(--danger-text);
+  background: #ff6b7a1f;
+  border-radius: 6px;
+}
+
+.sidebar h2 {
+  margin: 20px 10px 6px;
+}
+
+.list h2 {
+  margin: 18px 2px 10px;
+}
+
+.sidebar h2:first-child,
+.list section:first-child h2 {
+  margin-top: 4px;
+}
+
+.sidebar {
+  flex: none;
+  width: 200px;
+  padding: 4px 10px 14px;
+  overflow: auto;
+}
+
+.sidebar button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 0 11px;
+  margin-bottom: 1px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.sidebar button:hover:enabled {
+  background: var(--bg-panel);
+}
+
+.sidebar button[aria-pressed="true"],
+.sidebar button[aria-pressed="true"]:hover:enabled {
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+/* The room above and below is for letters like g, which would be cut off. */
+.sidebar b {
+  padding: 5px 0;
+  overflow: hidden;
+  text-box: trim-both cap alphabetic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: inherit;
+}
+
+.sidebar span {
+  margin-left: auto;
+  font: 500 13.7px var(--mono);
+  text-box: trim-both cap alphabetic;
+  color: var(--text-faint);
+}
+
+.sidebar button[aria-pressed="true"] span {
+  color: var(--accent);
+}
+
+.list {
+  flex: none;
+  width: 318px;
+  padding: 4px 10px 14px;
+  overflow: auto;
+}
+
+.card {
+  display: flex;
+  gap: 11px;
+  width: 100%;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 10px;
+  text-align: left;
+  background: var(--bg-panel);
+  border-radius: 6px;
+}
+
+.card:hover:enabled {
+  background: var(--bg-hover);
+}
+
+.card[aria-current="true"],
+.card[aria-current="true"]:hover:enabled {
+  background: var(--bg-raised);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.heading button {
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 10px;
+}
+
+.list [role="status"] {
+  margin: 4px 2px 0;
+  color: var(--text-secondary);
+}
+
+.thumbnail {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 66px;
+  overflow: hidden;
+  background: var(--bg-raised);
+  border-radius: 4px;
+}
+
+.card[aria-current="true"] .thumbnail,
+.card[aria-current="true"] .tags > span {
+  background: var(--bg-raised-hover);
+}
+
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.words {
+  min-width: 0;
+}
+
+.words strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.27;
+  overflow-wrap: anywhere;
+}
+
+.words .tags {
+  display: flex;
+  margin: 7px 0 4px;
+}
+
+.words small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.card[aria-current="true"] small {
+  color: var(--text-muted);
+}
+
+.nothing {
+  flex: 1;
+  align-self: center;
+  padding: 0 40px 60px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 172px;
+  }
+
+  .list {
+    width: 256px;
+  }
+
+  .thumbnail {
+    width: 64px;
+    height: 44px;
+  }
+}

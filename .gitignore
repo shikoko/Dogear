@@ -2,7 +2,9 @@
 node_modules
 dist
 src-tauri/target
-src-tauri/gen/schemas
+**/gen/schemas
+test-results
+tools/desktop/output
 
 # Logs and this computer's own files
 *.log

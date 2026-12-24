@@ -2,8 +2,6 @@
 //! directly, so the only place unsafe code is allowed.
 #![allow(unsafe_code)]
 
-use std::collections::HashSet;
-
 use serde::Serialize;
 use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
@@ -69,9 +67,9 @@ fn cloaked(hwnd: isize) -> bool {
     asked.is_ok() && cloaked != 0
 }
 
-/// The apps with a window open, one window each, for choosing which to record.
+/// The windows that are open, by app, for choosing which app to record. One program can have
+/// several: a game started from Unreal's editor has the editor's program name.
 pub fn open_apps() -> Vec<Target> {
-    let mut seen = HashSet::new();
     let windows = Window::enumerate().unwrap_or_default();
     let mut apps: Vec<Target> = windows
         .iter()
@@ -80,9 +78,10 @@ pub fn open_apps() -> Vec<Target> {
         .filter(|hwnd| !cloaked(*hwnd))
         .filter_map(describe)
         .filter(|target| target.pid != std::process::id() && !target.title.is_empty())
-        .filter(|target| target.exe != "explorer.exe" && seen.insert(target.exe.clone()))
+        .filter(|target| target.exe != "explorer.exe")
         .collect();
-    apps.sort_by(|a, b| a.exe.cmp(&b.exe));
+    apps.sort_by(|a, b| (&a.exe, &a.title).cmp(&(&b.exe, &b.title)));
+    apps.dedup_by(|a, b| (&a.exe, &a.title) == (&b.exe, &b.title));
     apps
 }
 

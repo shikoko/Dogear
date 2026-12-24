@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { suggestedProject } from "./names";
+import { placeOf, secondsFrom, when } from "./notes";
+import { shortcutFrom } from "./shortcut";
+
+const press = (code: string, held: string[] = []) =>
+  shortcutFrom({
+    code,
+    ctrlKey: held.includes("ctrl"),
+    altKey: held.includes("alt"),
+    shiftKey: held.includes("shift"),
+    metaKey: held.includes("meta"),
+  });
+
+describe("reading a shortcut", () => {
+  it("writes the keys the way the app reads them", () => {
+    expect(press("F9", ["ctrl"])).toBe("Ctrl+F9");
+    expect(press("KeyA", ["shift", "ctrl"])).toBe("Ctrl+Shift+A");
+    expect(press("Digit1", ["alt"])).toBe("Alt+1");
+    expect(press("KeyQ", ["alt"])).toBe("Alt+Q");
+    expect(press("F8")).toBe("F8");
+  });
+
+  it("waits while only Ctrl, Alt or Shift is down", () => {
+    expect(press("ControlLeft", ["ctrl"])).toBeNull();
+  });
+
+  it("refuses keys you type with", () => {
+    expect(press("KeyA")).toBeNull();
+    expect(press("KeyA", ["shift"])).toBeNull();
+    expect(press("Enter", ["ctrl"])).toBeNull();
+  });
+});
+
+it("suggests a project from the program's name", () => {
+  expect(suggestedProject("feast-of_the forgotten.exe")).toBe("Feast of the forgotten");
+});
+
+it("reads when a frame was, from the shortcut", () => {
+  expect(secondsFrom("frames/03-7.1s-before.jpg")).toBe(-7.1);
+  expect(Object.is(secondsFrom("frames/08-0.0s-before.jpg"), 0)).toBe(true);
+  expect(secondsFrom("frames/10-2.0s-after.jpg")).toBe(2);
+  expect(secondsFrom("picture.png")).toBeNull();
+});
+
+it("says when a note was made", () => {
+  const now = new Date(2026, 2, 5, 15, 0);
+  expect(when(new Date(2026, 2, 5, 9, 5).toISOString(), now)).toMatch(/9:05/);
+  expect(when(new Date(2026, 2, 4, 23, 0).toISOString(), now)).toBe("Yesterday");
+  expect(when(new Date(2026, 2, 3, 9, 0).toISOString(), now)).toMatch(/3/);
+  expect(when("", now)).toBe("");
+});
+
+it("says where you were, from whatever the app said", () => {
+  const at = (place?: Record<string, unknown>) => placeOf({ place } as Parameters<typeof placeOf>[0]);
+  expect(at({ level: "Town", position: { x: 1204.5, y: -310, z: 92.1 } })).toBe("Town, 1205 -310 92");
+  expect(at({ level: 3, position: "here" })).toBe("");
+  expect(at()).toBe("");
+});

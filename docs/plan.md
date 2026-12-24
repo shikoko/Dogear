@@ -7,28 +7,90 @@ All in `src-tauri/src`, with tests:
 | File | What it does |
 | --- | --- |
 | `target.rs` | Which window is in front, the apps with a window open, where a window is, putting an app back in front |
-| `capture.rs` | `Recorder` follows one window into the ring at 12 pictures a second; `still` takes one full-size picture |
+| `capture.rs` | `Recorder` follows one window into the ring at 30 pictures a second; `still` takes one full-size picture |
 | `ring.rs` | The last seconds, in memory. Windows only sends a picture when something changes, so the ring keeps the one that was showing when the clip begins |
 | `clip.rs` | Makes `clip.mp4` (H.264, Windows' own encoder), and picks up to 8 pictures from the clip for Claude |
 | `note.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
 | `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
+| `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
+| `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop |
+| `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
+| `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
+| `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
+| `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
+| `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
+| `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
+| `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
+| `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
+| `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
+| `preview.rs` | The pictures shown in the note box and the settings |
 
-`examples/probe.rs` records a window without the app. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
+The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
+editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
+The notebook opens there without errors, and changing the shortcut to `Alt+Q` in the settings works.
+The clips play there. Feast of the Forgotten records in full screen, run from the editor, and Bogdan noticed no slowdown;
+no frame rates were written down. "Not checked yet" lists what's left to try.
+
+`examples/probe.rs` records a window without the app, with a full-size picture before, during and after. Checked on Windows 11 with a small window (902 x 532): 12 pictures a
 second, a still in under 0.1 s, no border around the window, and an MP4 that plays the right way up in Edge.
 
-`package.json` has the front end's libraries, but **there's no front end yet**, and no `tauri.conf.json`, `build.rs`,
-`main.rs`, capabilities or icons, so `npm run dev`, `npm run build` and `npm run tauri` don't work yet.
+**The look** is the one Bogdan chose on 2026-12-24, after using the app: `docs/look.jpg`, with a made-up game. It takes
+after Mathom: blue-black, told apart by shade and not by borders, with Google Sans, and JetBrains Mono for small capitals
+and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
+status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
+What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
+grey one (`pixels.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+open note beside it, with a big picture and the clip's frames.
+
+**Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
+chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
+side by side, and the video playing in place of Before. Notes on the same branch come one after another, with what to do
+first above them: Claude writes that in `fixSteps`. **Fixed** and **Still wrong** go on to the next note, and can be undone
+for 45 seconds. A fixed note keeps its clip for a minute, so that undoing brings the clip back too. If Dogear quits within
+that minute, the clip goes at the next start.
+
+Choices made on the way:
+
+- Pressed while recording is paused, the shortcut makes a note with only the words. `problem` says why.
+- On the desktop, the taskbar and File Explorer it does nothing: they're all `explorer.exe`.
+- Pressed while a note is half written, it brings that note back instead of starting another.
+- An app added from the note box gets a picture, taken after you say yes, but no clip.
+- An app's card in the settings shows it as it is now if it's being recorded, or else the picture from its newest note, or
+  its first letter. No picture is kept just for the card.
+- Quit waits for a note's clip to be saved.
+- The shortcut once is an image, and pressed again it's a video, with the seconds before the first press. A third press goes
+  back. A video note keeps its picture. The note box, the list and the open note have the same
+  tags, for what a note has: **Image**, **Video**, both, or none for one with only words. Fixed bins the clip, so its Video
+  tag goes too.
+- A video goes on for 3 seconds after the shortcut, while you type. The game's Claude asked for that, and for 30 pictures a
+  second instead of 12, to see how a dog runs.
+- A video is short if you've only just come back to the window: recording starts again each time. The note says so.
+- An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
+  needs nothing from Dogear. It's always in `Dogear\.live` in the signed-in user's own folder, even when `DOGEAR_HOME` puts the
+  notes elsewhere, and its paths are read again for every note. What can't be read is said in the note, under `problem`. Only apps on the list are listened to, and never while recording is paused.
+- The copied message has your whole sentence. **Copy all** on the New group copies its notes together, when they're all of one
+  project: a message goes to one Claude.
+- Claude is asked for a real picture of the fix in the running app (`fixPicture`). The open note shows it beside yours, as
+  Before and After. If the note goes back, the picture is kept with that try.
+- Claude writes which branch its fix is on (`fixBranch`), and the open note shows it.
+- **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
+  you said to `note.json` (`stillWrong`) and `note.md`.
+- The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.
+- A game run from the Unreal editor is the same program as the editor, so adding one adds both.
+
+The front end is in `src`. `npm run tauri dev` runs the app, and
+`npm run tauri build -- --debug --no-bundle` builds one that runs by itself.
 
 ## Next: the first version
 
-1. **The app's shell.** `build.rs`, `main.rs`, `tauri.conf.json` (identifier `io.github.shikoko.dogear`), capabilities, a
-   single instance, and an icon: a dark blue page with its top right corner folded over in yellow, clear at 16 pixels.
-   A tray icon with Open notebook, Pause recording and Quit. Closing the notebook leaves Dogear in the tray.
+**Everything is written. What's left is trying it in the real app,** and the game check at the top of "Not checked yet".
+
+1. **The app's shell.** Done. The tray's menu hasn't been clicked through yet.
 2. **Following the front window.** Look about three times a second. An app on the list: record it. Dogear's own windows:
    leave the recording as it is. Anything else, or paused: stop after about two seconds, which also forgets the recording.
    Keep the decision itself a plain function, with tests.
-3. **The shortcut,** `Ctrl+F9` to start with, and changeable. If another app has it, say so in the notebook. When pressed:
+3. **The shortcut,** `Alt+Q` to start with, and changeable. If another app has it, say so in the notebook. When pressed:
    note the window in front, take the clip and the still *before* showing the note box, then show it.
 4. **The note box.** Small, always on top, near the bottom left of the window it's about, with the folded corner. Shows a
    small picture and the project. Enter saves, Escape throws the note away, and both put the app back in front
@@ -37,10 +99,10 @@ second, a still in under 0.1 s, no border around the window, and an MP4 that pla
 5. **Saving,** in this order, off the main thread: `Store::create` with the words, then `picture.png`, then `clip.mp4` and
    `frames/`, adding each to the note with `Store::change`. Name the frames by seconds before the shortcut
    (`01-9.6s-before.jpg`). If something fails, put why in `problem`.
-6. **The notebook window.** Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
+6. **The notebook window,** as in `docs/look.jpg`. Notes grouped into Check this, With Claude, New and Fixed, with a project filter. A note shows
    its picture, the clip, what you said, and Claude's `fix`. Buttons by status:
    - New: **Copy for Claude** (copies a message with the path of `note.md`, and moves it to With Claude)
-   - Check this: **Fixed** (also bins the clip) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
+   - Check this: **Fixed** (also bins the clip, a minute later) and **Still wrong** (asks what's still wrong, adds it to the note, and sends
      it back)
    - Any: open its folder, or delete it (to the Recycle Bin)
 
@@ -51,16 +113,45 @@ second, a still in under 0.1 s, no border around the window, and an MP4 that pla
 
 ## Not checked yet
 
-- Feast of the Forgotten in full screen, with DLSS and frame generation: whether it records at all, and whether it slows the
-  game. This matters most, so try it with the probe before building much on top.
-- 4K windows, and how much processor and graphics card time following a window takes.
-- Memory while a clip is made: the encoder's queue has no limit, so a 10-second clip could briefly take about 450 MB.
+- A real update from one published version to the next. GitHub's Windows machines install, update and uninstall the setup
+  in every build, but nothing is published yet.
+- The setup's window on a real PC, and installing for everyone, where Windows asks for an administrator.
+- The frame rate of Feast of the Forgotten in numbers, with recording paused and on, and the packaged game.
+- Pressing the shortcut twice in the real app, slowly and quickly.
+- The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
+  picture, going on to the next note, undoing Fixed and Still wrong, and binning the clip after a minute.
+- Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
+- The seconds after the shortcut, in the real app.
+- A game that tells Dogear where you are. It was only tried with made-up live files.
+- How much processor and graphics card time following a window takes.
 - Apps run as administrator.
+- The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
+- Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
+  seconds elsewhere.
+- A shortcut that another app already has.
+- The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
+  and the app back in front after Enter and Escape.
+- Where the note box goes with two screens, and with screens scaled differently.
+- The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
+- Dragging the window by Dogear's name.
+- The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
+
+## Checking from Linux
+
+The code is for Windows only, but most checks run on Linux with `gcc-mingw-w64-x86-64`, `wine`, and
+`rustup target add x86_64-pc-windows-gnu`. From `src-tauri`:
+
+- `cargo clippy --all-targets --target x86_64-pc-windows-gnu -- -D warnings`
+- `cargo test --target x86_64-pc-windows-gnu`, with `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine`, a display (`xvfb-run`
+  will do), and `WebView2Loader.dll` copied from `target/x86_64-pc-windows-gnu/debug` into its `deps` folder. If Wine
+  stops with "free(): invalid pointer", start it with few environment variables (`env -i`), and `LANG=C.UTF-8` among them.
+
+The app itself doesn't start there: it needs WebView2.
 
 ## Later
 
 - Speaking a note instead of typing it, turned into text on this computer.
-- An add-on for Feast of the Forgotten: the exact position and view, the time of day and the weather, and **Take me there**.
+- **Take me there**, from a note to the place in the game. The game tells Dogear the position.
   The game already has the commands `go`, `weather`, `night` and `townday`.
 - Add-ons for Tributary and MATHOM: the version, which screen is open, recent errors.
-- An installer and updates, like Tributary's. macOS and Linux.
+- macOS and Linux.

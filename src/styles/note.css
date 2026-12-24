@@ -1,0 +1,184 @@
+/* The note box: a page with its top right corner folded over. The window is see-through, so
+   the corner behind the fold shows the app. */
+body.window-note {
+  background: transparent;
+  overflow: hidden;
+}
+
+.note {
+  --corner: 34px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border-radius: 8px 0 8px 8px;
+  clip-path: polygon(0 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% 100%, 0 100%);
+}
+
+.fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--corner);
+  height: var(--corner);
+  background: linear-gradient(to top right, var(--accent) 50%, transparent 50%);
+  border-bottom-left-radius: 4px;
+}
+
+.note .middle {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.note .window {
+  position: relative;
+  flex: none;
+  background: none;
+}
+
+.note .window .tags {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  gap: 4px;
+}
+
+.note .window .tags > span {
+  gap: 5px;
+  padding: 0 6px 0 5px;
+  letter-spacing: 0;
+  background: #0a0c11e6;
+}
+
+.note .middle img {
+  display: block;
+  width: 204px;
+  height: 100%;
+  object-fit: cover;
+}
+
+.note label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 0 0 15px;
+}
+
+.note label strong {
+  padding-right: calc(var(--corner) + 6px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.note textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 0 14px 4px 0;
+  resize: none;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.3;
+  background: transparent;
+  border-radius: 0;
+  /* It's the only place to type, and the caret shows it's ready. */
+  outline: none;
+}
+
+.note ::placeholder {
+  color: var(--text-muted);
+}
+
+.strip {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  height: 31px;
+  margin-top: 2px;
+}
+
+.strip img {
+  flex: 1;
+  min-width: 0;
+  object-fit: cover;
+}
+
+.note form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 15px;
+}
+
+.note form > strong {
+  padding: 0 48px 0 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+}
+
+.note form p {
+  margin: 3px 40px 0 16px;
+  color: var(--text-secondary);
+}
+
+.note form input {
+  height: 42px;
+  margin: auto 16px 4px;
+  font-size: 17px;
+}
+
+.note footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  padding: 10px 16px 12px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.note footer [role="alert"] {
+  width: 100%;
+  color: var(--danger-text);
+}
+
+.note footer kbd {
+  margin-right: 2px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.note footer .end {
+  margin-left: auto;
+}
+
+.note .switch {
+  height: auto;
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.note .switch:hover:enabled {
+  color: var(--text);
+  background: transparent;
+}
+
+/* Only words, so there are no corners to mark. */
+.note .switch::after {
+  display: none;
+}

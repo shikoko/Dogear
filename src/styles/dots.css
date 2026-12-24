@@ -1,0 +1,63 @@
+.dots {
+  display: block;
+  flex: none;
+}
+
+.dots .lit {
+  fill: currentColor;
+}
+
+.dots .yellow {
+  fill: var(--accent);
+}
+
+.dots .half {
+  opacity: 0.4;
+}
+
+.dots .off {
+  fill: var(--dot-off);
+}
+
+.dots.image {
+  color: var(--image);
+}
+
+.dots.video {
+  color: var(--video);
+}
+
+.status-new {
+  color: var(--new);
+}
+
+.status-claude {
+  color: var(--claude);
+}
+
+.status-check {
+  color: var(--check);
+}
+
+.status-fixed {
+  color: var(--fixed);
+}
+
+.status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  /* Capitals 10px tall, beside a picture of 18px. */
+  font: 500 13.7px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Words beside a picture: as tall as their capitals, so both have the same middle. Fonts leave more room above than
+   below, or the other way round. */
+.caps {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}

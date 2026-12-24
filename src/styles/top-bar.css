@@ -1,0 +1,81 @@
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding-left: 18px;
+  user-select: none;
+}
+
+/* So the window can be dragged by it. */
+.wordmark {
+  pointer-events: none;
+}
+
+/* Something needs you, so it's yellow. */
+.top-bar .update {
+  height: 30px;
+  margin-left: 14px;
+  color: var(--accent);
+}
+
+.recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.recording::before {
+  width: 8px;
+  height: 8px;
+  content: "";
+  background: var(--bg-raised-hover);
+  border-radius: 1px;
+}
+
+.recording.on::before {
+  background: var(--danger);
+  box-shadow: 0 0 9px 1px #ff6b7a80;
+}
+
+.top-bar .quiet {
+  padding: 0 10px;
+}
+
+.top-bar .quiet[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.window-buttons {
+  display: flex;
+  height: 100%;
+}
+
+.window-buttons button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border-radius: 0;
+}
+
+.window-buttons button:hover:enabled {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.window-buttons .close:hover:enabled {
+  --light: #ffb3bb;
+  background: #c42b1c;
+}
+
+.window-buttons button:focus-visible {
+  outline-offset: -3px;
+}

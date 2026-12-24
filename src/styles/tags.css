@@ -1,0 +1,37 @@
+.tags {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+}
+
+/* The label, its picture and its capitals (12.33px makes them 9px tall) are all an odd number of pixels tall, so what
+   is in the middle isn't half a pixel off. */
+/* The open note has its status beside its tags, as one of them. */
+.tags > span,
+.where .status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 7px 0 6px;
+  font: 500 12.33px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+
+.tags > span {
+  color: var(--text-secondary);
+  background: var(--bg-raised);
+}
+
+.where .status {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* As tall as the tags' pictures. */
+.where .status .dots {
+  width: 13px;
+  height: 13px;
+}

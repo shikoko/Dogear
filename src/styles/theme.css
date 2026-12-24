@@ -1,0 +1,140 @@
+/* Mathom's blue-black, its fonts and its lights, with the yellow of Dogear's folded corner for what's chosen. Things
+   are told apart by shade, not by borders. */
+:root {
+  --bg: #0a0c11;
+  --bg-sunk: #0e1016;
+  --bg-panel: #12151c;
+  --bg-hover: #191d26;
+  --bg-raised: #212631;
+  --bg-raised-hover: #2f343f;
+  --bg-key-hover: #454c5b;
+  --text: #f7f9ff;
+  --text-secondary: #c4cad7;
+  --text-muted: #9ba2b3;
+  --text-faint: #8a91a3;
+  --hover-light: #6b7386;
+  --accent: #ffc93c;
+  --accent-hover: #ffd66b;
+  --accent-ink: #211700;
+  --danger: #ff6b7a;
+  --danger-ink: #2b0d0d;
+  --danger-text: #ffb3bb;
+
+  /* Where a note stands, and what it has. */
+  --new: #38d9ff;
+  --claude: #b396f8;
+  --check: var(--accent);
+  --fixed: #3ee58a;
+  --image: #31c5ae;
+  --video: #f2708d;
+  --dot-off: #1f242f;
+
+  --font: "Google Sans Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", Consolas, monospace;
+  /* How far apart small capitals sit. */
+  --caps: 0.06em;
+
+  color-scheme: dark;
+  font: 15px/1.45 var(--font);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Small capitals over a group of things. */
+/* Windows' own is light grey, with arrows. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bg-raised-hover) transparent;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font: 500 12.5px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+strong {
+  font-weight: 600;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--bg-raised);
+  border: 0;
+  border-radius: 6px;
+}
+
+button,
+input,
+select {
+  height: 36px;
+  padding: 0 13px;
+}
+
+button {
+  font-weight: 500;
+}
+
+button:hover:enabled {
+  background: var(--bg-raised-hover);
+}
+
+button.main {
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+button.main:hover:enabled {
+  background: var(--accent-hover);
+}
+
+button.quiet {
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+button.quiet:hover:enabled {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.5;
+}
+
+kbd {
+  padding: 2px 7px;
+  font: 500 0.92em var(--mono);
+  background: var(--bg-raised);
+  border-radius: 4px;
+}
+
+.icon {
+  display: block;
+  flex: none;
+}
+
+::selection {
+  background: #ffc93c52;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

@@ -1,0 +1,76 @@
+import type { Status } from "./api";
+
+// Pictures made of little lights, as in Mathom. In a row, # is lit, + is lit in yellow, o is half lit, . is off, and a
+// space is nothing. What's lit has to be in the middle of its rows: it stands beside words.
+
+interface Props {
+  rows: string[];
+  /** How wide one light and the gap after it are, in pixels. */
+  size: number;
+  className?: string;
+  /** What it says, if it isn't only decoration. */
+  label?: string;
+}
+
+const LIT: Record<string, string> = { "#": "lit", "+": "lit yellow", o: "lit half", ".": "off" };
+
+function Dots({ rows, size, className = "", label }: Props) {
+  const width = rows[0]?.length ?? 0;
+  return (
+    <svg
+      className={`dots ${className}`}
+      width={width * size}
+      height={rows.length * size}
+      viewBox={`0 0 ${width * 3} ${rows.length * 3}`}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      {rows.flatMap((row, y) =>
+        [...row].map(
+          (light, x) =>
+            LIT[light] && (
+              <rect key={`${x},${y}`} className={LIT[light]} x={x * 3 + 0.3} y={y * 3 + 0.3} width="2.4" height="2.4" rx="0.5" />
+            ),
+        ),
+      )}
+    </svg>
+  );
+}
+
+const STATUS: Record<Status, string[]> = {
+  // A spark, a turning ring, an eye and a tick.
+  new: ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."],
+  claude: ["..####.", ".....##", "o.....#", "o.....#", "o.....#", "oo...##", ".ooooo."],
+  check: [".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......."],
+  fixed: [".......", "......#", "#....##", "##..##.", ".####..", "..##...", "......."],
+};
+
+export const StatusDots = ({ status }: { status: Status }) => (
+  <Dots rows={STATUS[status]} size={18 / 7} className={`status-${status}`} />
+);
+
+export const ImageDots = () => (
+  <Dots rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]} size={13 / 7} className="image" />
+);
+
+export const VideoDots = () => (
+  <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} className="video" />
+);
+
+const NAME = [
+  "####...###...####.#####..###..####..+++",
+  "#...#.#...#.#.....#.....#...#.#...#..++",
+  "#...#.#...#.#.....#.....#...#.#...#...+",
+  "#...#.#...#.#..##.####..#####.####.....",
+  "#...#.#...#.#...#.#.....#...#.#.#......",
+  "#...#.#...#.#...#.#.....#...#.#..#.....",
+  "####...###...####.#####.#...#.#...#....",
+];
+
+/** Dogear's name, with the folded corner after it. `lit` is how much of it is lit from the left, from 0 to 1. */
+export function Wordmark({ size = 2.9, lit = 1 }: { size?: number; lit?: number }) {
+  const rows = NAME.map((row) => {
+    const until = Math.round(row.length * lit);
+    return row.slice(0, until) + ".".repeat(row.length - until);
+  });
+  return <Dots rows={rows} size={size} className="wordmark" label="Dogear" />;
+}

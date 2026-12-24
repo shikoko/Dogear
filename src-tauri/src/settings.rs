@@ -8,6 +8,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::store::{folder_name, write_whole};
 
+/// The shortest and the longest a clip can be, in seconds.
+pub const SHORTEST: u64 = 3;
+pub const LONGEST: u64 = 30;
+
 /// An app Dogear may record, and the project its notes go to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppRule {
@@ -22,11 +26,15 @@ pub struct Settings {
     pub seconds: u64,
     pub paused: bool,
     pub apps: Vec<AppRule>,
+    /// Look for new versions of Dogear by itself.
+    pub auto_update: bool,
+    /// Get betas too. Until you choose, a beta gets betas and a release doesn't.
+    pub betas: Option<bool>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { shortcut: "Ctrl+F9".into(), seconds: 10, paused: false, apps: Vec::new() }
+        Self { shortcut: "Alt+Q".into(), seconds: 10, paused: false, apps: Vec::new(), auto_update: true, betas: None }
     }
 }
 
@@ -51,17 +59,15 @@ impl Settings {
     }
 
     fn sensible(mut self) -> Self {
-        self.seconds = self.seconds.clamp(3, 30);
+        self.seconds = self.seconds.clamp(SHORTEST, LONGEST);
         self
     }
 }
 
 /// Where everything is kept: `Dogear` in your own folder, or `DOGEAR_HOME` for trying things.
 pub fn home() -> PathBuf {
-    std::env::var_os("DOGEAR_HOME").map_or_else(
-        || std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Dogear"),
-        PathBuf::from,
-    )
+    std::env::var_os("DOGEAR_HOME")
+        .map_or_else(|| std::env::home_dir().unwrap_or_default().join("Dogear"), PathBuf::from)
 }
 
 /// The settings, and what was wrong if they couldn't be read. The unreadable file is set
@@ -108,6 +114,10 @@ mod tests {
         save(folder.path(), &settings).unwrap();
         let (read, problem) = load(folder.path());
         assert_eq!((read.seconds, read.apps.len(), problem), (30, 1, None));
+        // From before Dogear updated itself.
+        fs::write(folder.path().join("settings.json"), r#"{"seconds": 5}"#).unwrap();
+        let (older, problem) = load(folder.path());
+        assert_eq!((older.seconds, older.auto_update, older.betas, problem), (5, true, None, None));
         fs::write(folder.path().join("settings.json"), "{").unwrap();
         assert!(load(folder.path()).1.is_some());
         assert!(folder.path().join("settings-unreadable.json").is_file());

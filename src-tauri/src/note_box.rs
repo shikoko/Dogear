@@ -1,0 +1,205 @@
+//! From pressing the shortcut to a saved note: what's kept at that moment, the small window
+//! you type in, and what happens on Enter and Escape.
+
+use std::sync::atomic::Ordering;
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use chrono::{DateTime, Local, TimeDelta};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::capture::{AFTER, lock};
+use crate::error::{Error, Result};
+use crate::pending::{JUST_ADDED, PAUSED, Pending, View, cut_short};
+use crate::ring::ClipFrame;
+use crate::save::{self, Kept};
+use crate::state::{CHANGED, Dogear};
+use crate::target::{self, Target};
+use crate::told::{self, Told};
+use crate::windows;
+
+/// Tells the note box that it's about something new.
+const OPENED: &str = "note-box";
+/// Pressed again this soon, it's a video, even if the note box wasn't ready yet.
+const TWICE: TimeDelta = TimeDelta::milliseconds(1500);
+
+/// The shortcut was pressed. This is the main thread, so only what can't wait happens here:
+/// which window, and when.
+pub fn press(app: &AppHandle) {
+    let (now, pressed) = (Instant::now(), Local::now());
+    let front = target::front();
+    let app = app.clone();
+    thread::spawn(move || {
+        let dogear = app.state::<Dogear>();
+        if dogear.pressing.swap(true, Ordering::AcqRel) {
+            // Pressed twice so quickly that the note box isn't open yet.
+            dogear.pressed_again.store(true, Ordering::Release);
+            return;
+        }
+        dogear.pressed_again.store(false, Ordering::Release);
+        let _ = pressed_in(&app, &dogear, front, now, pressed);
+        dogear.pressing.store(false, Ordering::Release);
+        if dogear.pressed_again.swap(false, Ordering::AcqRel) {
+            switch(&app, &dogear);
+        }
+    });
+}
+
+fn pressed_in(
+    app: &AppHandle,
+    dogear: &Dogear,
+    front: Option<Target>,
+    now: Instant,
+    pressed: DateTime<Local>,
+) -> Result<()> {
+    let ours = front.as_ref().is_some_and(|front| front.pid == std::process::id());
+    let writing = lock(&dogear.pending).as_ref().map(|pending| (pending.target.hwnd, pending.pressed));
+    if let Some((hwnd, first)) = writing {
+        // Pressed again in the note box, or before it was ready to type in.
+        if ours || pressed - first < TWICE {
+            switch(app, dogear);
+        }
+        // A note that's half written is brought back, never replaced.
+        return windows::show_note(app, target::place(hwnd));
+    }
+    // On Dogear's own windows it does nothing. Nor on the desktop and the taskbar, which
+    // aren't an app.
+    match front.filter(|front| !ours && front.exe != "explorer.exe") {
+        Some(target) => open(app, dogear, target, now, pressed),
+        None => Ok(()),
+    }
+}
+
+/// From an image to a video, and back.
+fn switch(app: &AppHandle, dogear: &Dogear) {
+    if let Some(pending) = lock(&dogear.pending).as_mut().filter(|pending| pending.project.is_some()) {
+        pending.video = !pending.video;
+    }
+    let _ = app.emit_to(windows::NOTE, OPENED, ());
+}
+
+#[tauri::command(async)]
+pub fn switch_note(app: AppHandle, dogear: State<'_, Dogear>) {
+    switch(&app, &dogear);
+}
+
+/// Keeps what's needed for either an image or a video, and opens the note box.
+fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed: DateTime<Local>) -> Result<()> {
+    let hwnd = target.hwnd;
+    let settings = dogear.settings();
+    let project = settings.project(&target.exe).map(str::to_string);
+    let mut pending = Pending {
+        number: pressed.timestamp_millis(),
+        target,
+        pressed,
+        project,
+        video: false,
+        kept: Kept::default(),
+        whole: None,
+        told: Told::default(),
+        no_clip: String::new(),
+        problem: String::new(),
+    };
+    if pending.project.is_some() {
+        if settings.paused {
+            pending.problem = PAUSED.into();
+        } else {
+            let pid = pending.target.pid;
+            let told = thread::spawn(move || told::live_folder().map(|live| told::by(&live, pid)));
+            let wanted = Duration::from_secs(settings.seconds);
+            (pending.kept.frames, pending.kept.length) = dogear.recorder.clip(hwnd, now, wanted);
+            pending.whole = Some(whole(app.clone(), hwnd, now, wanted));
+            let recorded = if pending.kept.frames.is_empty() { Duration::ZERO } else { pending.kept.length };
+            pending.no_clip = cut_short(recorded, wanted);
+            pending.take_still();
+            pending.told = told.join().ok().flatten().unwrap_or_default();
+        }
+    }
+    *lock(&dogear.pending) = Some(pending);
+    app.emit_to(windows::NOTE, OPENED, ())?;
+    windows::show_note(app, target::place(hwnd))
+}
+
+/// The clip with the seconds after the shortcut too. What happens next is often the point, and
+/// the app goes on being recorded while you type.
+fn whole(app: AppHandle, hwnd: isize, pressed: Instant, before: Duration) -> JoinHandle<(Vec<ClipFrame>, Duration)> {
+    thread::spawn(move || {
+        let end = pressed + AFTER;
+        thread::sleep(end.saturating_duration_since(Instant::now()));
+        app.state::<Dogear>().recorder.clip(hwnd, end, before + AFTER)
+    })
+}
+
+#[tauri::command(async)]
+pub fn note_box(dogear: State<'_, Dogear>) -> Option<View> {
+    let shortcut = dogear.settings().shortcut;
+    lock(&dogear.pending).as_ref().map(|pending| pending.view(shortcut))
+}
+
+/// You said yes to recording this app: adds it to the list, and only then takes a picture.
+#[tauri::command(async)]
+pub fn add_and_note(app: AppHandle, dogear: State<'_, Dogear>, project: String) -> Result<Option<View>> {
+    let Some(exe) = lock(&dogear.pending).as_ref().map(|pending| pending.target.exe.clone()) else {
+        return Ok(None);
+    };
+    dogear.change_settings(&app, |settings| settings.add(&exe, &project))?;
+    let settings = dogear.settings();
+    let mut writing = lock(&dogear.pending);
+    let Some(pending) = writing.as_mut() else { return Ok(None) };
+    pending.project = settings.project(&exe).map(str::to_string);
+    if settings.paused {
+        pending.problem = PAUSED.into();
+    } else {
+        pending.no_clip = JUST_ADDED.into();
+        pending.take_still();
+    }
+    Ok(Some(pending.view(settings.shortcut)))
+}
+
+/// Saves the words, puts the app back in front, and then saves the picture, and the clip if
+/// it's wanted.
+#[tauri::command(async)]
+pub fn save_note(app: AppHandle, dogear: State<'_, Dogear>, text: String) -> Result<()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(Error::said("Type what's wrong first."));
+    }
+    let mut writing = lock(&dogear.pending);
+    let Some(pending) = writing.as_ref() else { return Err(Error::said("That note was already closed.")) };
+    let Some(project) = &pending.project else { return Err(Error::said("Add the app first.")) };
+    // If this fails, the note box stays open with what you typed.
+    let made = dogear.store.create(project, &pending.note(text), pending.pressed)?;
+    let saved = writing.take();
+    drop(writing);
+    let Some(saved) = saved else { return Ok(()) };
+    close(&app, saved.target.hwnd);
+    let _ = app.emit(CHANGED, ());
+    thread::spawn(move || {
+        let dogear = app.state::<Dogear>();
+        let _one = lock(&dogear.saving);
+        // The words are safe. If the rest can't even be written down, the note was deleted.
+        let _ = save::finish(&dogear.store, &made, &saved.finished());
+        let _ = app.emit(CHANGED, ());
+    });
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn discard_note(app: AppHandle) {
+    discard(&app);
+}
+
+/// Throws the note away, with everything kept for it.
+pub fn discard(app: &AppHandle) {
+    let thrown = lock(&app.state::<Dogear>().pending).take();
+    match thrown {
+        Some(pending) => close(app, pending.target.hwnd),
+        None => windows::hide_note(app),
+    }
+}
+
+/// The app comes back first: Windows only lets the program in front choose what's next.
+fn close(app: &AppHandle, hwnd: isize) {
+    target::bring_back(hwnd);
+    windows::hide_note(app);
+}

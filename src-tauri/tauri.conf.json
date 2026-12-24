@@ -1,0 +1,73 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Dogear",
+  "version": "0.1.0",
+  "identifier": "io.github.shikoko.dogear",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "notebook",
+        "title": "Dogear",
+        "visible": false,
+        "width": 1100,
+        "height": 740,
+        "minWidth": 760,
+        "minHeight": 480,
+        "decorations": false,
+        "theme": "Dark",
+        "backgroundColor": "#0b0b0c"
+      },
+      {
+        "label": "note",
+        "title": "Dogear note",
+        "visible": false,
+        "width": 440,
+        "height": 212,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost",
+      "devCsp": null,
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "category": "DeveloperTool",
+    "publisher": "Bogdan Roatis",
+    "copyright": "Copyright © 2026 Bogdan Roatis",
+    "shortDescription": "Mark what's wrong in any app",
+    "longDescription": "Press a shortcut, say what's wrong, and carry on. Dogear keeps a picture and the last few seconds of video.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/shikoko/dogear/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJGNjlFRDNFMTk1RDhEM0QKUldROWpWMFpQdTFwTHhiR29XM2dTdWdocEJIM0tDdzdMZmVmUmJzejJxNmtpcjZJRVprK0gva0EK",
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

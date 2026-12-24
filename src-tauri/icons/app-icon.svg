@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Dogear's icon: a dark blue page with its top right corner folded over in yellow. The other
+       icons are made from this one: npx tauri icon src-tauri/icons/app-icon.svg -->
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f56a8"/><stop offset="1" stop-color="#1c3670"/>
+    </linearGradient>
+  </defs>
+  <path d="M232 32H560L896 368V904Q896 992 808 992H232Q144 992 144 904V120Q144 32 232 32Z" fill="url(#page)"/>
+  <path d="M560 32L896 368H640Q560 368 560 288Z" fill="#ffc93c"/>
+</svg>
