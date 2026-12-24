@@ -10,6 +10,7 @@ use crate::error::Result;
 use crate::settings::{LONGEST, SHORTEST, Settings};
 use crate::state::Dogear;
 use crate::target::{self, Target};
+use crate::updates::{self, Update};
 use crate::{preview, shortcut, tray};
 
 #[derive(Serialize)]
@@ -24,10 +25,11 @@ pub struct Overview {
     shortcut_problem: String,
     /// The shortest and the longest a clip can be, in seconds.
     seconds_range: (u64, u64),
+    update: Update,
 }
 
 #[tauri::command]
-pub fn overview(dogear: State<'_, Dogear>) -> Overview {
+pub fn overview(app: AppHandle, dogear: State<'_, Dogear>) -> Overview {
     let recording = dogear.recording();
     Overview {
         settings: dogear.settings(),
@@ -37,6 +39,7 @@ pub fn overview(dogear: State<'_, Dogear>) -> Overview {
         settings_problem: dogear.settings_problem.clone(),
         shortcut_problem: lock(&dogear.shortcut_problem).clone(),
         seconds_range: (SHORTEST, LONGEST),
+        update: updates::now(&app),
     }
 }
 

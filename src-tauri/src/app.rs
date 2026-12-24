@@ -3,7 +3,7 @@
 use tauri::Manager;
 
 use crate::state::Dogear;
-use crate::{commands, follow, note_box, notes, settings, shortcut, told, tray, windows};
+use crate::{commands, follow, note_box, notes, settings, shortcut, told, tray, updates, windows};
 
 pub fn run() {
     let app = tauri::Builder::default()
@@ -11,6 +11,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_notebook(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Dogear::open(settings::home()))
         .on_window_event(windows::on_event)
         .invoke_handler(tauri::generate_handler![
@@ -33,6 +34,10 @@ pub fn run() {
             note_box::switch_note,
             note_box::save_note,
             note_box::discard_note,
+            updates::check_for_update,
+            updates::restart_to_update,
+            updates::set_auto_update,
+            updates::set_betas,
         ])
         .setup(|app| {
             tray::add(app.handle())?;
@@ -44,6 +49,7 @@ pub fn run() {
             }
             follow::start(app.handle().clone());
             notes::watch(app.handle().clone());
+            updates::start(app.handle().clone());
             windows::show_notebook(app.handle());
             Ok(())
         })

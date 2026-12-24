@@ -26,11 +26,15 @@ pub struct Settings {
     pub seconds: u64,
     pub paused: bool,
     pub apps: Vec<AppRule>,
+    /// Look for new versions of Dogear by itself.
+    pub auto_update: bool,
+    /// Get betas too. Until you choose, a beta gets betas and a release doesn't.
+    pub betas: Option<bool>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { shortcut: "Alt+Q".into(), seconds: 10, paused: false, apps: Vec::new() }
+        Self { shortcut: "Alt+Q".into(), seconds: 10, paused: false, apps: Vec::new(), auto_update: true, betas: None }
     }
 }
 
@@ -110,6 +114,10 @@ mod tests {
         save(folder.path(), &settings).unwrap();
         let (read, problem) = load(folder.path());
         assert_eq!((read.seconds, read.apps.len(), problem), (30, 1, None));
+        // From before Dogear updated itself.
+        fs::write(folder.path().join("settings.json"), r#"{"seconds": 5}"#).unwrap();
+        let (older, problem) = load(folder.path());
+        assert_eq!((older.seconds, older.auto_update, older.betas, problem), (5, true, None, None));
         fs::write(folder.path().join("settings.json"), "{").unwrap();
         assert!(load(folder.path()).1.is_some());
         assert!(folder.path().join("settings-unreadable.json").is_file());

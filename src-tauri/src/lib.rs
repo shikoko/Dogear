@@ -20,4 +20,5 @@ pub mod store;
 pub mod target;
 mod told;
 mod tray;
+mod updates;
 mod windows;

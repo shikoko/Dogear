@@ -12,6 +12,8 @@ export interface Settings {
   seconds: number;
   paused: boolean;
   apps: AppRule[];
+  /** Look for new versions of Dogear by itself. */
+  autoUpdate: boolean;
 }
 
 /** A window of some app. `exe` is the program's file name. */
@@ -28,6 +30,19 @@ export interface Overview {
   settingsProblem: string;
   shortcutProblem: string;
   secondsRange: [number, number];
+  update: Update;
+}
+
+/** The version of Dogear that's running, and a newer one if there is one (updates.rs). */
+export interface Update {
+  version: string;
+  /** False for a copy built from the source, which doesn't update itself. */
+  supported: boolean;
+  betas: boolean;
+  stage: "idle" | "checking" | "downloading" | "ready" | "installing";
+  found: string;
+  checked: string | null;
+  problem: string;
 }
 
 export interface NoteView {
@@ -98,6 +113,12 @@ export const removeApp = (exe: string) => invoke<void>("remove_app", { exe });
 export const setSeconds = (seconds: number) => invoke<void>("set_seconds", { seconds });
 export const setPaused = (paused: boolean) => invoke<void>("set_paused", { paused });
 export const setShortcut = (shortcut: string) => invoke<void>("set_shortcut", { shortcut });
+
+export const checkForUpdate = () => invoke<void>("check_for_update");
+/** Only comes back if it didn't work: Dogear closes and opens again. */
+export const restartToUpdate = () => invoke<void>("restart_to_update");
+export const setAutoUpdate = (on: boolean) => invoke<void>("set_auto_update", { on });
+export const setBetas = (on: boolean) => invoke<void>("set_betas", { on });
 
 export const noteBox = () => invoke<NoteView | null>("note_box");
 export const addAndNote = (project: string) => invoke<NoteView | null>("add_and_note", { project });
