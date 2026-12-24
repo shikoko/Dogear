@@ -1,0 +1,69 @@
+// A made-up notebook, with the kind of words that take the most room.
+import type { Listed, NoteView, Overview, Status } from "../src/api";
+
+export const OVERVIEW: Overview = {
+  settings: {
+    shortcut: "Ctrl+Shift+F12",
+    seconds: 10,
+    paused: false,
+    autoUpdate: true,
+    apps: [
+      { exe: "lantern.exe", project: "Lantern" },
+      { exe: "gardenofforgottenthings-win64.exe", project: "The Garden of Forgotten Things" },
+    ],
+  },
+  folder: "C:\\Users\\someone-with-a-long-name\\Documents\\Dogear",
+  recording: { exe: "gardenofforgottenthings-win64.exe", title: "Level 2" },
+  recordingProblem: "",
+  settingsProblem: "",
+  shortcutProblem: "",
+  secondsRange: [3, 30],
+  update: { version: "0.2.0-beta.12", supported: true, betas: true, stage: "idle", found: "", checked: null, problem: "" },
+};
+
+export function note(id: string, status: Status, text: string, project = "Lantern", rest: Partial<Listed["note"]> = {}): Listed {
+  return {
+    project,
+    id,
+    folder: `C:\\Users\\you\\Dogear\\${project}\\${id}`,
+    unreadable: "",
+    note: {
+      text,
+      status,
+      fix: "",
+      app: "lantern.exe",
+      window: "Lantern",
+      at: "2026-12-24T10:00:00+00:00",
+      picture: "picture.png",
+      clip: "clip.mp4",
+      frames: ["frames/01-9.6s-before.jpg", "frames/02-4.0s-before.jpg", "frames/03-0.0s-before.jpg"],
+      clipSeconds: 10,
+      problem: "",
+      ...rest,
+    },
+  };
+}
+
+export const NOTES: Listed[] = [
+  note("1", "new", "The bench blocks the door"),
+  note("2", "new", "The lamp flickers when you walk past it with the lantern held up, and then it stays off until you leave the room"),
+  note("3", "check", "Too dark by the well", "The Garden of Forgotten Things", {
+    fix: "Added a lamp by the well.",
+    fixBranch: "fix/a-lamp-by-the-well-in-the-garden",
+  }),
+  note("4", "claude", "Donaudampfschifffahrtsgesellschaftskapitän can't be selected"),
+  note("5", "fixed", "No sound", "Lantern", { picture: "", clip: "", frames: [], clipSeconds: 0 }),
+];
+
+export const NOTE_BOX: NoteView = {
+  number: 1,
+  exe: "lantern.exe",
+  window: "Lantern",
+  project: "The Garden of Forgotten Things",
+  video: false,
+  shortcut: "Ctrl+Shift+F12",
+  picture: "",
+  strip: [],
+  seconds: 10,
+  problem: "",
+};

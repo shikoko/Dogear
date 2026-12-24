@@ -7,5 +7,8 @@ export default defineConfig({
   clearScreen: false,
   // Not Tributary's port (1420), so both can be worked on at once.
   server: { port: 1430, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
-  test: { environment: "happy-dom" },
+  test: {
+    environment: "happy-dom",
+    include: ["src/**/*.test.{ts,tsx}", "src-tauri/setup/ui/*.test.tsx", ".github/scripts/*.test.mjs"],
+  },
 });

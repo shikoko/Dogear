@@ -1,0 +1,351 @@
+name: Build
+
+# Dogear's setup for Windows, signed for automatic updates:
+# - every merge into develop is a beta of the next version, like 0.2.0-beta.4. It's a GitHub
+#   pre-release, offered to the copies of Dogear that get betas (.github/scripts/beta-channel.sh).
+#   A merge of only documentation isn't built;
+# - every merge into main is a release. It's the latest GitHub release, offered to everyone;
+# - any branch can be built by hand, to try it (Actions, Build, Run workflow; then the run's
+#   Artifacts), and so is a pull request that changes how the setup is made. These aren't signed
+#   or published.
+# The next version comes from the labels of the pull requests merged since the last release
+# (.github/scripts/next-version.mjs). It's the same as in Tributary and Mathom.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    paths:
+      - .github/workflows/build.yml
+      - .github/scripts/build-setup.sh
+      - .github/scripts/mark-installed.mjs
+      - .github/scripts/setup-works.ps1
+      - src-tauri/tauri.conf.json
+      - src-tauri/setup/**
+      - src-tauri/windows/**
+      - src-tauri/src/updates.rs
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer build of a branch replaces one still going, but a release always finishes.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    # Every job stops after about twice its longest run, so one that hangs frees its runner
+    # instead of holding it for GitHub's six hours.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.changes.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, every branch and the tags: the last release, and what's been
+          # merged since. main is there as origin/main, for a release that's still being
+          # published (below).
+          fetch-depth: 0
+
+      # A merge into develop of only words and pictures (Markdown, docs/, the licence, the
+      # pull request template) would be a beta just like the one before: it isn't built. What
+      # changed is counted since the last beta or release that was published, not since the
+      # push before: each merge cancels the build of the one before, so a merge of only
+      # documentation right after merges of code would otherwise build nothing, and the code
+      # would have no beta.
+      - name: Anything to build?
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          DEVELOP: ${{ github.ref == 'refs/heads/develop' && github.event_name == 'push' }}
+        run: |
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '[.[] | select((.draft | not) and (.tag_name | test("^v[0-9]")))][0].target_commitish // empty' 2>/dev/null || true)
+          since=$BEFORE
+          if [ -n "$published" ] && git cat-file -e "$published^{commit}" 2>/dev/null; then
+            since=$published
+          fi
+          changed=$(git diff --name-only "$since" "$GITHUB_SHA" 2>/dev/null || true)
+          if [ "$DEVELOP" = true ] && [ -n "$changed" ] && ! grep -qvE '(\.md$|^docs/|^LICENSE$|^\.github/pull_request_template\.md$)' <<<"$changed"; then
+            echo "::notice::Only documentation changed: no beta."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A beta counts from the last release, or from a release that's been merged into main
+      # and is still being built: its tag only appears when it's published, and what's merged
+      # into develop in that time comes after it (next-version.mjs says how).
+      - name: Next version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          if [ "$RELEASE" = true ]; then
+            version=$(node .github/scripts/next-version.mjs)
+          else
+            version=$(node .github/scripts/next-version.mjs --beta)
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: ${{ matrix.os }}
+    # A build without its cache can take twice as long as one with it.
+    timeout-minutes: 60
+    # Betas and releases get the signing key from the "release" environment, which only develop
+    # and main can use. Other builds use "test-build", which has no secrets.
+    environment: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') && 'release' || 'test-build' }}
+    # To attest where the setup came from (below).
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            arch: x64
+          # Snapdragon laptops, and Windows on a Mac.
+          - name: Windows ARM
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            arch: arm64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      # Without both halves of the key, no copy of Dogear could install what this makes.
+      - name: Is there a key to sign with?
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          pubkey=$(node -p 'require("./src-tauri/tauri.conf.json").plugins.updater.pubkey')
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$pubkey" ]; then
+            echo "::error::Betas and releases need the update key: docs/releasing.md says how to make it."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+
+      - run: npm ci
+
+      - name: Build the setup
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: .github/scripts/build-setup.sh ${{ matrix.target }} ${{ matrix.arch }}
+
+      # Kept even if the next step fails, to look at what's wrong with it.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dogear-${{ matrix.arch }}
+          path: installers/*
+          if-no-files-found: error
+
+      - name: Install it, open it, update it and uninstall it
+        shell: pwsh
+        timeout-minutes: 15
+        run: .github/scripts/setup-works.ps1 (Get-Item installers/*-setup.exe).FullName
+
+      # A signed statement that this workflow built it, from this commit, which anyone can check:
+      #   gh attestation verify Dogear_0.2.0_x64-setup.exe -R shikoko/Dogear
+      - name: Attest where the setup came from
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+        uses: actions/attest@v4
+        with:
+          subject-path: installers/*
+
+  # Builds of develop: a beta. It's published as a pre-release (which GitHub's "latest"
+  # skips, so only the copies that get betas are offered it), with what was merged since the
+  # beta before, and the beta channel points at it. The newest few betas are kept. Like a
+  # release, it's made as a draft with all its files, then published: a published release's
+  # files can't change once releases are immutable.
+  beta:
+    name: Beta
+    if: github.ref == 'refs/heads/develop'
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: dogear-*
+          merge-multiple: true
+
+      - name: Gather the installers
+        run: |
+          mkdir installers
+          find artifacts -type f -exec mv -t installers {} +
+          ls -l installers
+
+      - name: Publish the beta
+        run: |
+          if ! ls installers/*.sig >/dev/null 2>&1; then
+            echo "::error::The installers aren't signed for updates (is the TAURI_SIGNING_PRIVATE_KEY secret in the release environment, and may develop use it?), so they can't be a beta."
+            exit 1
+          fi
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$TAG\") | {id, draft}]")
+          if [ "$(jq '[.[] | select(.draft | not)] | length' <<<"$existing")" != 0 ]; then
+            echo "::notice::$TAG is out already: this build was run again."
+            echo "AGAIN=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # A draft left by an earlier try is replaced (drafts aren't public and have no tag yet).
+          for id in $(jq -r '.[].id' <<<"$existing"); do
+            echo "Replacing the earlier draft of $TAG"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          # What's in it: what was merged since the beta before (or the last release).
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select((.draft | not) and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-beta\\.[0-9]+)?$")))] | sort_by(.created_at) | last | .tag_name // empty')
+          since=()
+          if [ -n "$previous" ]; then since=(--notes-start-tag "$previous"); fi
+          gh release create "$TAG" installers/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --draft \
+            --title "Dogear $TAG" \
+            --notes "A beta of what's coming, built from develop. Dogear offers it to people who get beta versions (Settings, Updates, Betas). It may have rough edges: [tell us](https://github.com/$GITHUB_REPOSITORY/issues/new) if something's wrong." \
+            --generate-notes "${since[@]}"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+      - name: Point the beta channel at it
+        if: env.AGAIN != 'true'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '{body, assets: [.assets[] | {name}]}' > release.json
+          node .github/scripts/latest-json.mjs "$GITHUB_REPOSITORY" "$TAG" release.json installers latest.json
+          .github/scripts/beta-channel.sh latest.json
+
+      - name: Keep the newest betas
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.prerelease and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-beta\\.[0-9]+$")))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' |
+            while read -r old; do
+              echo "Removing $old"
+              gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            done
+
+  # Builds of main: the GitHub release of the next version, with the installers attached.
+  # It's made as a draft, given its latest.json, then published: publishing it is what offers
+  # the update to everyone, so they never see it without its latest.json. The beta channel
+  # points at it too.
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main'
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: dogear-*
+          merge-multiple: true
+
+      - name: Gather the installers
+        run: |
+          mkdir installers
+          find artifacts -type f -exec mv -t installers {} +
+          ls -l installers
+
+      # A draft left by an earlier try at this version is replaced (drafts aren't public and
+      # have no tag yet). A version that's already been published is left alone.
+      - name: Create draft release
+        run: |
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$TAG\") | {id, draft}]")
+          if [ "$(jq '[.[] | select(.draft | not)] | length' <<<"$existing")" != 0 ]; then
+            echo "::error::$TAG has already been released."
+            exit 1
+          fi
+          for id in $(jq -r '.[].id' <<<"$existing"); do
+            echo "Replacing the earlier draft of $TAG"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          # The notes written for this version, or else GitHub's list of what was merged.
+          notes=(--generate-notes)
+          if [ -f "docs/release-notes/$TAG.md" ]; then
+            notes=(--notes-file "docs/release-notes/$TAG.md")
+          fi
+          gh release create "$TAG" installers/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --draft \
+            "${notes[@]}" \
+            --title "Dogear $TAG"
+
+      # latest.json tells Dogear about the new version once the draft is published.
+      - name: Add the update manifest
+        run: |
+          # The draft's notes and the names GitHub gave its files.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq "[.[] | select(.tag_name == \"$TAG\")][0] | {body, assets: [.assets[] | {name}]}" \
+            > release.json
+          node .github/scripts/latest-json.mjs "$GITHUB_REPOSITORY" "$TAG" release.json installers latest.json "docs/release-notes/$TAG.md"
+          if [ ! -f latest.json ]; then
+            echo "::error::No latest.json (the installers aren't signed for updates): $TAG is left as a draft."
+            exit 1
+          fi
+          gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY"
+
+      # Published with its latest.json in place: from now on, everyone is offered it.
+      - name: Publish the release
+        run: |
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          echo "::notice::$TAG is released."
+
+      # A release is newer than its betas: the copies that get betas are offered it too.
+      - name: Point the beta channel at it
+        run: .github/scripts/beta-channel.sh latest.json
+
+      # What everyone is offered now, read back the way Dogear reads it: the latest release is
+      # this one, its latest.json is this version's, and every platform's file downloads.
+      - name: Check what was published
+        run: .github/scripts/check-release.sh "$TAG"
