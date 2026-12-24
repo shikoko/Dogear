@@ -55,6 +55,10 @@ export const CrossDots = () => (
   <Dots rows={["#     #", "##   ##", " ## ## ", "  ###  ", " ## ## ", "##   ##", "#     #"]} size={18 / 7} />
 );
 
+export const CopyDots = () => (
+  <Dots rows={["#####  ", "#      ", "# #####", "# #   #", "# #   #", "  #   #", "  #####"]} size={18 / 7} />
+);
+
 export const ImageDots = () => (
   <Dots rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]} size={13 / 7} className="image" />
 );

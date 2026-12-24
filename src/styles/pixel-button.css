@@ -1,0 +1,59 @@
+/* A button with stepped corners: the ones that copy for Claude, and Fixed and Still wrong, which also crumble on the left
+   (verdict.css). The colour is behind the button, so that cutting its corners leaves the outline whole. The three parts of
+   its shape overlap by a pixel of theirs, or a thin line shows between them at some screen scales. */
+.pixel {
+  --left: url("./steps-left.svg") left / 12px 40px no-repeat;
+  --from: 8px;
+  --fill: var(--bg-raised);
+  --ink: var(--text);
+}
+
+.pixel,
+.pixel:hover:enabled {
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+  background: transparent;
+}
+
+.pixel:hover:enabled {
+  --fill: var(--bg-raised-hover);
+}
+
+.pixel.accent {
+  --fill: var(--accent);
+  --ink: var(--accent-ink);
+}
+
+.pixel.accent:hover:enabled {
+  --fill: var(--accent-hover);
+}
+
+.pixel::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: var(--fill);
+  mask:
+    var(--left),
+    linear-gradient(#000 0 0) var(--from) 0 / calc(100% - var(--from) - 8px) 100% no-repeat,
+    url("./steps.svg") right / 12px 40px no-repeat;
+}
+
+/* Its own pixels are enough. */
+.pixel:hover:enabled::after {
+  content: none;
+}
+
+/* `.caps` puts the words in the middle by their capitals. */
+.pixel .caps {
+  line-height: 1;
+  color: inherit;
+}

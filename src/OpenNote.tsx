@@ -1,6 +1,7 @@
 import { useState } from "react";
 import * as api from "./api";
-import { BinIcon, CopyIcon, FolderIcon } from "./icons";
+import { CopyDots } from "./dots";
+import { BinIcon, FolderIcon } from "./icons";
 import { copyText } from "./lib/clipboard";
 import { forClaude, placeOf, when } from "./lib/notes";
 import { Pictures } from "./Pictures";
@@ -10,6 +11,7 @@ import { Tags } from "./Tags";
 import { Tries } from "./Tries";
 import { Verdict } from "./Verdict";
 import "./styles/open-note.css";
+import "./styles/pixel-button.css";
 
 interface Props {
   listed: api.Listed;
@@ -69,10 +71,10 @@ export function OpenNote({ listed, change }: Props) {
             {!unreadable && (note.status === "new" || note.status === "claude") && (
               <button
                 type="button"
-                className={note.status === "new" ? "main" : undefined}
+                className={note.status === "new" ? "pixel accent" : "pixel"}
                 onClick={() => void copy(() => api.givenToClaude(listed))}
               >
-                <CopyIcon /> {note.status === "new" ? "Copy for Claude" : "Copy again"}
+                <CopyDots /> <span className="caps">{note.status === "new" ? "Copy for Claude" : "Copy again"}</span>
               </button>
             )}
             {copied && note.status === "claude" && <span role="status">Copied. Paste it to Claude.</span>}

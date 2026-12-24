@@ -1,4 +1,5 @@
 import { CrossDots, TickDots } from "./dots";
+import "./styles/pixel-button.css";
 import "./styles/verdict.css";
 
 interface Props {
@@ -14,13 +15,13 @@ export const Verdict = ({ keys = false, onFixed, onWrong }: Props) => (
     {/* After the first click of a double click, the button can be on the next note. */}
     <button
       type="button"
-      className="verdict fixed"
+      className="pixel verdict fixed"
       aria-keyshortcuts={keys ? "F" : undefined}
       onClick={(event) => event.detail < 2 && onFixed()}
     >
       <TickDots /> <span className="caps">Fixed</span> {keys && <kbd aria-hidden="true">F</kbd>}
     </button>
-    <button type="button" className="verdict wrong" aria-keyshortcuts={keys ? "W" : undefined} onClick={onWrong}>
+    <button type="button" className="pixel verdict wrong" aria-keyshortcuts={keys ? "W" : undefined} onClick={onWrong}>
       <CrossDots /> <span className="caps">Still wrong</span> {keys && <kbd aria-hidden="true">W</kbd>}
     </button>
   </>
