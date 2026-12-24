@@ -153,8 +153,12 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
   each version to a folder of its own, so Dogear looks for the newest one each time (`find_claude.rs`). It reads the same
   settings, `.claude.json` in the user's folder.
 - `.asked.json` has which AIs used Dogear and when, so that the settings can show it.
-- Updating or uninstalling Dogear closes the server too, as it's the same program. In Claude Code, `/mcp` connects it again,
-  and so does a new session.
+- An update leaves a connected AI alone. Claude Code doesn't start a server again that was closed, so the installer moves the
+  running program to `in-use`, in Dogear's folder, and puts the new one in its place (`windows/hooks.nsh`). The AI goes on
+  with the old one until its session ends, and the next session starts the new one. The next update deletes the old one.
+  Notes keep what an older version doesn't know, so both can work on them.
+- Running the setup by hand, or uninstalling Dogear, does close the server. In Claude Code, `/mcp` connects it again after the
+  setup, and so does a new session.
 
 Choices made on the way:
 

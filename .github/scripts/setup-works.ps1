@@ -10,8 +10,9 @@ $entry = "Software\Microsoft\Windows\CurrentVersion\Uninstall\Dogear"
 $log = "$env:LOCALAPPDATA\io.github.shikoko.dogear\logs\setup.log"
 
 function Stop-Check([string]$Why) {
-  Write-Output "::error::$Why"
-  if (Test-Path $log) { Get-Content $log }
+  # Straight to the log, also from a function whose answer is kept.
+  Write-Host "::error::$Why"
+  if (Test-Path $log) { Get-Content $log | Write-Host }
   exit 1
 }
 function Wait-Until([int]$Seconds, [scriptblock]$Condition) {
@@ -44,9 +45,34 @@ function Test-Opens([string]$When) {
   if (-not (Test-Window "Dogear")) { Stop-Check "$When, Dogear's window opened and was gone 5 seconds later." }
   Write-Output "$When, Dogear's window opens."
 }
+# Not the ones that an AI works through.
+function Get-Dogear { Get-Process dogear -ErrorAction SilentlyContinue | Where-Object Id -NotIn $ais.Id }
 function Stop-Dogear {
-  Get-Process dogear -ErrorAction SilentlyContinue | Stop-Process -Force
-  if (-not (Wait-Until 20 { -not (Get-Process dogear -ErrorAction SilentlyContinue) })) { Stop-Check "Dogear didn't stop." }
+  Get-Dogear | Stop-Process -Force
+  if (-not (Wait-Until 20 { -not (Get-Dogear) })) { Stop-Check "Dogear didn't stop." }
+}
+# An AI that works with the notes, as Claude Code starts it (src-tauri/src/mcp.rs).
+function Connect-AI {
+  $start = [Diagnostics.ProcessStartInfo]::new("$folder\dogear.exe", "mcp")
+  $start.RedirectStandardInput = $start.RedirectStandardOutput = $true
+  $ai = [Diagnostics.Process]::Start($start)
+  $hello = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},' +
+    '"clientInfo":{"name":"setup-works","version":"1"}}}'
+  Read-Answer $ai "Just connected" $hello | Out-Null
+  $ai.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+  return $ai
+}
+function Read-Answer($AI, [string]$When, [string]$Question) {
+  if ($AI.HasExited) { Stop-Check "$When, the AI had lost Dogear." }
+  $AI.StandardInput.WriteLine($Question)
+  $answer = $AI.StandardOutput.ReadLineAsync()
+  if (-not $answer.Wait(20000) -or $answer.Result -notlike '*"result"*') { Stop-Check "$When, the AI got no answer from Dogear: $($answer.Result)" }
+  return $answer.Result
+}
+function Test-AIs([string]$When) {
+  $question = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_notes","arguments":{}}}'
+  foreach ($ai in $ais) { Read-Answer $ai $When $question | Out-Null }
+  Write-Output "$When, Dogear still answers $($ais.Count) connected AI(s)."
 }
 
 $notes = "$env:USERPROFILE\Dogear"
@@ -55,6 +81,7 @@ Set-Content "$notes\Lantern\kept.txt" "A note"
 
 foreach ($kind in "just me", "everyone") {
   $everyone = $kind -eq "everyone"
+  $ais = @()
   $registry = if ($everyone) { "HKLM:\$entry" } else { "HKCU:\$entry" }
   $menu = if ($everyone) { $env:ProgramData } else { $env:APPDATA }
   $shortcut = "$menu\Microsoft\Windows\Start Menu\Programs\Dogear.lnk"
@@ -74,16 +101,27 @@ foreach ($kind in "just me", "everyone") {
   Stop-Dogear
 
   # As the updater starts it when you press Restart to update: with a window, then Dogear opens again.
+  # Meanwhile an AI is connected, and stays connected.
+  $ais += Connect-AI
   Remove-Item "$folder\dogear-uninstall.exe"
   $update = Start-Process $Setup -ArgumentList "/P", "/UPDATE", "/R", "`"/INSTALLED=$folder`"" -PassThru
   if (-not (Wait-Until 30 { $update.HasExited -or (Test-Window "Updating Dogear") }) -or $update.HasExited) { Stop-Check "The update's window didn't open." }
   if (-not $update.WaitForExit(180000)) { Stop-Check "The update didn't finish in 3 minutes." }
   if (-not (Test-Path "$folder\dogear-uninstall.exe")) { Stop-Check "The update didn't install its files in $folder." }
   Test-Opens "Updated for $kind"
+  Test-AIs "Updated for $kind"
   Stop-Dogear
 
+  # As Dogear installs an update when you quit it, which it only does if it's installed just for you.
+  if (-not $everyone) {
+    $ais += Connect-AI
+    Invoke-Setup "/S", "/UPDATE", "`"/INSTALLED=$folder`""
+    Test-AIs "Updated again for $kind"
+  }
+
+  # With the AIs still connected.
   Start-Process "$folder\uninstall.exe" -ArgumentList "/S" -Wait
-  if (-not (Wait-Until 60 { -not (Test-Path $registry) -and -not (Test-Path "$folder\dogear.exe") })) { Stop-Check "Uninstalling left Dogear in $folder." }
+  if (-not (Wait-Until 60 { -not (Test-Path $registry) -and -not (Test-Path $folder) })) { Stop-Check "Uninstalling left Dogear in $folder." }
   if (Test-Path $shortcut) { Stop-Check "Uninstalling left $shortcut." }
   Write-Output "Uninstalled for $kind."
 }

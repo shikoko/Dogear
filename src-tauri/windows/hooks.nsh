@@ -5,6 +5,44 @@
 ; there), not NSIS's: Windows shows it when it asks an administrator to let one run, for an
 ; install for everyone.
 
+; An AI's program keeps its own Dogear running for as long as its session lasts (`dogear.exe
+; mcp`), and doesn't start it again when it's closed. Windows can't replace a program that's
+; running, but it can move it. So an update moves it to `in-use`, where it goes on, and puts the
+; new one in its place, for the next session. Dogear itself has quit before an update starts.
+; The installer only closes what runs from `dogear.exe`, so it leaves the moved one alone.
+!macro NSIS_HOOK_PREINSTALL
+  ; From the updates before. The ones still running can't be deleted, and stay.
+  Delete "$INSTDIR\in-use\dogear-*.exe"
+  ${If} $UpdateMode = 1
+  ${AndIf} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+    CreateDirectory "$INSTDIR\in-use"
+    StrCpy $0 1
+    ${DoWhile} ${FileExists} "$INSTDIR\in-use\dogear-$0.exe"
+      IntOp $0 $0 + 1
+    ${Loop}
+    Rename "$INSTDIR\${MAINBINARYNAME}.exe" "$INSTDIR\in-use\dogear-$0.exe"
+    ; It only stays if it's running.
+    Delete "$INSTDIR\in-use\dogear-$0.exe"
+  ${EndIf}
+  RMDir "$INSTDIR\in-use"
+  ClearErrors
+!macroend
+
+; Uninstalling closes those too, as it closes Dogear.
+Var InUseSearch
+Var InUseName
+!macro NSIS_HOOK_PREUNINSTALL
+  FindFirst $InUseSearch $InUseName "$INSTDIR\in-use\dogear-*.exe"
+  ${DoWhile} $InUseName != ""
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\in-use\$InUseName" "${PRODUCTNAME}"
+    Delete "$INSTDIR\in-use\$InUseName"
+    FindNext $InUseSearch $InUseName
+  ${Loop}
+  FindClose $InUseSearch
+  RMDir "$INSTDIR\in-use"
+  ClearErrors
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   ; Uninstalling opens Dogear's own uninstall window (dogear-uninstall.exe, the setup
   ; without the installers in it, installed with the app by the Build workflow), which runs
