@@ -30,10 +30,10 @@ export function positionOf({ place }: Listed["note"]): string {
 
 export const levelOf = ({ place }: Listed["note"]) => words(place?.level);
 
-/** The version, and the commit it was made from, or when it was made. */
+/** The version, or else the commit it was made from, or when it was made. More than one takes too much room. */
 export function buildOf(note: Listed["note"], now?: Date): string {
   const { commit, builtAt } = note.place ?? {};
   const version = versionOf(note);
   const made = words(commit).slice(0, 7) || (words(builtAt) && dayAndTime(words(builtAt), now));
-  return version && made ? `${version} (${made})` : version || made;
+  return version || made;
 }

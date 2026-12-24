@@ -28,8 +28,8 @@ it("says the level, the position and the build, from whatever the app said", () 
   }
 });
 
-it("says the version first, if the app has one", () => {
-  expect(buildOf(at({ version: " 0.4.12-dev ", commit: "3f9c2b7e1d4a5068" }))).toBe("0.4.12-dev (3f9c2b7)");
+it("says only the version, if the app has one", () => {
+  expect(buildOf(at({ version: " 0.4.12-dev ", commit: "3f9c2b7e1d4a5068" }))).toBe("0.4.12-dev");
   expect([buildOf(at({ version: 12 })), buildOf(at({ version: { major: 1 } }))]).toEqual(["12", ""]);
 });
 
