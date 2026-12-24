@@ -198,6 +198,16 @@ impl Store {
         bin(&self.folder(project, id)?)
     }
 
+    /// Fixed notes that still have their clip, because Dogear closed before the minute was over.
+    pub fn bin_clips_left_behind(&self) {
+        for listed in self.list() {
+            if listed.note.status == Status::Fixed && !listed.note.clip.is_empty() {
+                // If it can't be, the clip stays and the note still shows it.
+                let _ = self.bin_clip_if_fixed(&listed.project, &listed.id);
+            }
+        }
+    }
+
     /// The clip takes the most room, and isn't needed once the note is fixed.
     pub fn bin_clip_if_fixed(&self, project: &str, id: &str) -> Result<()> {
         let folder = self.folder(project, id)?;

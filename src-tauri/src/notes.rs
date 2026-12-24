@@ -18,9 +18,10 @@ const LOOK_EVERY: Duration = Duration::from_millis(1500);
 /// less long (UNDO_FOR in Checking.tsx).
 const KEEP_CLIP: Duration = Duration::from_secs(60);
 
-/// While the notebook is showing, tells it when a note changed: Claude edits the files.
+/// Tidies up after last time. Then, while the notebook is showing, tells it when a note changed: Claude edits the files.
 pub fn watch(app: AppHandle) {
     thread::spawn(move || {
+        app.state::<Dogear>().store.bin_clips_left_behind();
         let mut seen = None;
         loop {
             thread::sleep(LOOK_EVERY);
