@@ -112,6 +112,9 @@ jobs:
       - name: Video encoder
         run: Install-WindowsFeature Server-Media-Foundation
       - run: npm ci
+      # Dogear connects it with its own command, which needs no account.
+      - name: Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.358
       - name: Make a note, from the shortcut to Fixed
         run: npm run test:desktop
       - name: Keep pictures of what failed

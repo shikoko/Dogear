@@ -187,6 +187,26 @@ export const setVideoShortcut = (shortcut: string) => invoke<void>("set_video_sh
 /** Empty for none. */
 export const setPlanShortcut = (shortcut: string) => invoke<void>("set_plan_shortcut", { shortcut });
 
+/** Whether an AI can use Dogear by itself (connect.rs). */
+export interface Connection {
+  /** `other`: Claude Code uses another copy of Dogear. */
+  claude: "missing" | "off" | "on" | "other";
+  /** The program of that other copy. */
+  other: string;
+  /** When Claude Code last used Dogear, or empty. */
+  claudeUsed: string;
+  /** The last time another AI did. */
+  another: { name: string; at: string } | null;
+  /** What other AI tools take in their settings. */
+  settings: string;
+  /** What to paste to Claude, so that it connects itself. */
+  message: string;
+}
+
+export const connection = () => invoke<Connection>("connection");
+export const connectClaude = () => invoke<void>("connect_claude");
+export const disconnectClaude = () => invoke<void>("disconnect_claude");
+
 export const checkForUpdate = () => invoke<void>("check_for_update");
 /** Only comes back if it didn't work: Dogear closes and opens again. */
 export const restartToUpdate = () => invoke<void>("restart_to_update");

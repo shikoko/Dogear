@@ -92,6 +92,12 @@ pub fn home() -> PathBuf {
         .map_or_else(|| std::env::home_dir().unwrap_or_default().join("Dogear"), PathBuf::from)
 }
 
+/// The settings, for another program than the app. A file that can't be read is left for the app to deal with.
+pub fn look(root: &Path) -> Settings {
+    let text = fs::read_to_string(root.join("settings.json")).unwrap_or_default();
+    serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_default()
+}
+
 /// The settings, and what was wrong if they couldn't be read. The unreadable file is set
 /// aside rather than written over.
 pub fn load(root: &Path) -> (Settings, Option<String>) {

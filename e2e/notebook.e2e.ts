@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Mark } from "../src/lib/marks";
-import { NOTES, NOTE_BOX, OVERVIEW } from "./made-up";
+import { CONNECTION, NOTES, NOTE_BOX, OVERVIEW } from "./made-up";
 import { cutOff, openPage, sent } from "./stand-in";
 
 const notebook = { label: "notebook" as const, overview: OVERVIEW, notes: NOTES };
@@ -50,15 +50,26 @@ test("a new version is offered at the top, and why it couldn't be installed is s
   await expect(page.getByRole("alert")).toHaveText(why);
 });
 
+test("an AI is connected with one button, and another one with what's copied", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openPage(page, { ...notebook, others: { connection: { ...CONNECTION, claude: "off", other: "" } } });
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Connect Claude Code" }).click();
+  await expect.poll(() => commands(page)).toContain("connect_claude");
+  await page.getByRole("button", { name: "Copy the settings" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CONNECTION.settings);
+});
+
 for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) {
   test(`nothing is cut off at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const update = { ...OVERVIEW.update, stage: "ready" as const, found: "0.2.0-beta.13" };
-    await openPage(page, { ...notebook, overview: { ...OVERVIEW, update } });
+    await openPage(page, { ...notebook, overview: { ...OVERVIEW, update }, others: { connection: CONNECTION } });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
     await page.getByRole("button", { name: "Settings" }).click();
-    await expect(page.getByRole("heading", { name: "Updates" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your AI" })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
   });
 }

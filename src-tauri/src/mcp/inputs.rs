@@ -1,0 +1,112 @@
+//! What each tool takes. The words here are what an AI reads about it, so they say all it needs.
+
+use rmcp::schemars;
+use serde::Deserialize;
+
+use crate::note::Status;
+
+/// Which notes to show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars", inline)]
+pub enum Show {
+    #[default]
+    ToDo,
+    ToCheck,
+    Fixed,
+    All,
+}
+
+impl Show {
+    pub fn has(self, status: Status) -> bool {
+        match self {
+            Self::ToDo => matches!(status, Status::New | Status::Claude),
+            Self::ToCheck => status == Status::Check,
+            Self::Fixed => status == Status::Fixed,
+            Self::All => true,
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ListNotes {
+    /// Only this project's notes, by its name in Dogear. Leave it out for every project.
+    pub project: Option<String>,
+    /// `to_do`, unless you ask for others: new ones, ones you have, and ones that came back as still
+    /// wrong. `to_check`: waiting for the person to check your fix.
+    pub show: Show,
+    /// How many to pass over, to see older ones.
+    pub skip: usize,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ReadNote {
+    /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
+    pub note: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct SeePictures {
+    /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
+    pub note: String,
+    /// Up to 8 of the picture names that `read_note` gives. Leave it out for the note's main picture.
+    #[serde(default)]
+    pub pictures: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct SendPlan {
+    /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
+    pub project: String,
+    /// The whole plan, in Markdown, as this tool's description says.
+    pub plan: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ReadResults {
+    /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
+    pub project: String,
+    /// The plan's name, as `send_plan` gives it. Leave it out for the newest.
+    #[serde(default)]
+    pub plan: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ReadyToCheck {
+    /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
+    pub note: String,
+    /// What changed, in a sentence or two of plain words, for the person who wrote the note.
+    pub fix: String,
+    /// The git branch the fix is on, if there is one.
+    #[serde(default)]
+    pub branch: String,
+    /// What the person has to do before the fix shows, in order, in a few words each, like "Pull",
+    /// "Build", "Restart the game". Write the same step the same way in every note, as fixes on the same
+    /// branch are checked together. Leave it out if there's nothing to do.
+    #[serde(default)]
+    pub steps: Vec<String>,
+    /// The app's first version that has the fix, written the way the app writes it, so that the person knows
+    /// when to look. Only if the app has version numbers, and you know it.
+    #[serde(default)]
+    pub version: String,
+    /// The full path of a video of the fix: H.264 in yuv420p as MP4, or VP9 as WebM. Dogear copies it.
+    /// Needed if the note has a video, unless `why_no_after` says why there isn't one.
+    #[serde(default)]
+    pub after_video: String,
+    /// The full path of a picture of the fix: PNG, JPEG or WebP. Dogear copies it.
+    #[serde(default)]
+    pub after_picture: String,
+    /// The picture or video shows the fix in a preview, not in the running app. Dogear labels it as one.
+    #[serde(default)]
+    pub is_preview: bool,
+    /// Why there's no video or picture of the fix, in one short sentence.
+    #[serde(default)]
+    pub why_no_after: String,
+}

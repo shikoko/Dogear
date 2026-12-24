@@ -11,7 +11,6 @@ use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Plan, Step};
@@ -280,7 +279,7 @@ impl Store {
 
     /// Changes your answers to a plan, and gives it as it is after.
     fn change_answers(&self, plan: &ListedPlan, change: impl FnOnce(&mut Answers)) -> Result<()> {
-        let _one = lock(&self.answering);
+        let _turn = self.turn_to_answer();
         let kept = plan.file.with_extension("json");
         // A file that's there and can't be read is never written over.
         let mut answers = if kept.exists() { read_answers(&kept)? } else { Answers::default() };

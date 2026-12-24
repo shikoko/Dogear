@@ -1,0 +1,65 @@
+/* Claude Code's part is the wide one: it has more to say. */
+.connect {
+  min-height: 180px;
+}
+
+.connect.wide {
+  grid-column: span 2;
+}
+
+/* In a narrow window there's only one column. */
+@media (max-width: 800px) {
+  .connect.wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.connect .pixel,
+.connect .both {
+  margin-top: auto;
+}
+
+.connect .both {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings .connect .state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 11px 9px;
+  min-height: 22px;
+  font-size: 15px;
+}
+
+/* The words are in the middle by their capitals, beside the tick. */
+.connect .state b,
+.connect .state span {
+  text-box: trim-both cap alphabetic;
+}
+
+.connect .state span {
+  color: var(--text-muted);
+}
+
+.connect q {
+  font-weight: 600;
+  color: var(--text);
+  quotes: "“" "”";
+}
+
+.connect .path {
+  overflow-wrap: anywhere;
+}
+
+.settings .connect .wrong {
+  color: var(--danger-text);
+}
+
+.settings .about-ai {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13.5px;
+}

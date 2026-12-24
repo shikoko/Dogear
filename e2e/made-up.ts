@@ -1,5 +1,5 @@
 // A made-up notebook, with the kind of words that take the most room.
-import type { Listed, NoteView, Overview, Status } from "../src/api";
+import type { Connection, Listed, NoteView, Overview, Status } from "../src/api";
 import type { Plan, Step } from "../src/planApi";
 
 export const OVERVIEW: Overview = {
@@ -26,6 +26,16 @@ export const OVERVIEW: Overview = {
     { project: "The Garden of Forgotten Things", version: "2026.12.24.1735" },
     { project: "Lantern", version: "0.4.11" },
   ],
+};
+
+/** Claude Code is connected to another copy of Dogear, and another AI has used this one. */
+export const CONNECTION: Connection = {
+  claude: "other",
+  other: "C:\\Users\\someone-with-a-long-name\\Documents\\Projects\\dogear-builds\\3f9c2b7e1d4a\\dogear.exe",
+  claudeUsed: "",
+  another: { name: "Some AI with a long name", at: "2026-12-24T10:00:00+00:00" },
+  settings: '{ "mcpServers": { "dogear": { "command": "dogear.exe", "args": ["mcp"] } } }',
+  message: "Please connect yourself to Dogear.",
 };
 
 export function note(id: string, status: Status, text: string, project = "Lantern", rest: Partial<Listed["note"]> = {}): Listed {

@@ -1,13 +1,17 @@
 //! Dogear: mark what's wrong in any app, with a picture and the last few seconds of video.
 
+mod after;
+mod answer;
 pub mod app;
 pub mod capture;
 pub mod clip;
 mod commands;
+mod connect;
 pub mod error;
 mod fix_files;
 mod follow;
 pub mod marks;
+pub mod mcp;
 pub mod note;
 mod note_box;
 mod notes;
@@ -30,5 +34,6 @@ pub mod store;
 pub mod target;
 mod told;
 mod tray;
+mod turns;
 mod updates;
 mod windows;

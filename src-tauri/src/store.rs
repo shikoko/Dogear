@@ -10,11 +10,11 @@ use std::sync::Mutex;
 use chrono::{DateTime, Local};
 use serde::Serialize;
 
-use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::fix_files::{set_aside, stamp_of};
 use crate::note::{Again, Note, Status, for_claude};
 use crate::plans::write_guide_beside;
+use crate::turns::{self, Turn};
 
 /// A note and where it is. A note whose file can't be read is still listed, saying why.
 #[derive(Clone, Debug, Serialize)]
@@ -29,12 +29,14 @@ pub struct Listed {
     pub fix_stamp: u32,
 }
 
+const GONE: &str = "That note isn't there any more.";
+
 pub struct Store {
     root: PathBuf,
     /// One change at a time: the clip is added to a note while you may be changing it.
-    pub(crate) changing: Mutex<()>,
+    changing: Mutex<()>,
     /// The same, for the answers to a test plan (plans.rs).
-    pub(crate) answering: Mutex<()>,
+    answering: Mutex<()>,
 }
 
 /// A name Windows takes for a folder.
@@ -82,6 +84,14 @@ fn write_page(folder: &Path, note: &Note) -> Result<()> {
     write_whole(&folder.join("note.md"), for_claude(note).as_bytes())
 }
 
+/// While it's your turn.
+pub(crate) fn change_in(folder: &Path, change: impl FnOnce(&mut Note)) -> Result<Note> {
+    let mut note = read(folder)?;
+    change(&mut note);
+    write(folder, &note)?;
+    Ok(note)
+}
+
 /// It's Claude's now, and note.md asks for what this version of Dogear asks for.
 fn to_claude(note: &mut Note) {
     note.status = Status::Claude;
@@ -95,6 +105,16 @@ impl Store {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Hold it for the whole of a change, with the files that belong to it.
+    pub(crate) fn turn(&self) -> Turn<'_> {
+        turns::wait(&self.root, turns::NOTES, &self.changing)
+    }
+
+    /// The same, for the answers to a test plan (plans.rs).
+    pub(crate) fn turn_to_answer(&self) -> Turn<'_> {
+        turns::wait(&self.root, turns::ANSWERS, &self.answering)
     }
 
     /// Starts a note with your words, before its picture and clip are made: whatever happens
@@ -125,17 +145,13 @@ impl Store {
         if is_plain(project) && is_plain(id) && folder.join("note.json").is_file() {
             Ok(folder)
         } else {
-            Err(Error::said("That note isn't there any more."))
+            Err(Error::said(GONE))
         }
     }
 
     pub fn change(&self, project: &str, id: &str, change: impl FnOnce(&mut Note)) -> Result<Note> {
-        let _one = lock(&self.changing);
-        let folder = self.folder(project, id)?;
-        let mut note = read(&folder)?;
-        change(&mut note);
-        write(&folder, &note)?;
-        Ok(note)
+        let _turn = self.turn();
+        change_in(&self.folder(project, id)?, change)
     }
 
     /// The same, for something that note.md says too.
@@ -146,7 +162,9 @@ impl Store {
 
     /// It was copied for Claude. An older version of Dogear may have written its note.md.
     pub fn give(&self, project: &str, id: &str) -> Result<()> {
-        self.change_page(project, id, to_claude)
+        let _turn = self.turn();
+        let folder = self.folder(project, id)?;
+        write_page(&folder, &change_in(&folder, to_claude)?)
     }
 
     /// It's fixed. Its videos are kept for a while from now (old_videos.rs).
@@ -160,8 +178,9 @@ impl Store {
 
     /// The fix didn't do it: adds what you said about it, and gives the note back to Claude.
     pub fn send_back(&self, project: &str, id: &str, text: &str) -> Result<()> {
+        let _turn = self.turn();
         let folder = self.folder(project, id)?;
-        let note = self.change(project, id, |note| {
+        let note = change_in(&folder, |note| {
             let fix = std::mem::take(&mut note.fix);
             let picture = std::mem::take(&mut note.fix_picture);
             let fix_branch = std::mem::take(&mut note.fix_branch);
@@ -188,9 +207,10 @@ impl Store {
 
     /// Takes back Fixed or Still wrong, so the note is there to check again.
     pub fn check_again(&self, project: &str, id: &str) -> Result<()> {
+        let _turn = self.turn();
         let folder = self.folder(project, id)?;
         let mut taken_back = true;
-        let note = self.change(project, id, |note| match note.status {
+        let note = change_in(&folder, |note| match note.status {
             Status::Fixed => {
                 note.status = Status::Check;
                 note.fixed_at.clear();
@@ -233,30 +253,18 @@ impl Store {
         hasher.finish()
     }
 
-    fn listed(&self, project: String, id: String, folder: PathBuf) -> Option<Listed> {
-        let (note, unreadable) = match read(&folder) {
-            Ok(note) => (note, String::new()),
-            Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => return None,
-            Err(problem) => (Note::default(), problem.to_string()),
-        };
-        let fix_stamp = stamp_of(&folder);
-        Some(Listed { project, id, folder, note, unreadable, fix_stamp })
-    }
-
-    /// One note, if it's there.
-    pub fn one(&self, project: &str, id: &str) -> Option<Listed> {
-        let folder = self.folder(project, id).ok()?;
-        self.listed(project.to_string(), id.to_string(), folder)
+    /// One note, as `list` gives it.
+    pub fn one(&self, project: &str, id: &str) -> Result<Listed> {
+        let folder = self.folder(project, id)?;
+        listed(project, id.to_string(), folder).ok_or_else(|| Error::said(GONE))
     }
 
     /// Every note, the newest first.
     pub fn list(&self) -> Vec<Listed> {
-        let mut notes: Vec<_> = folders(&self.root)
-            .into_iter()
-            .flat_map(|(project, parent)| {
-                folders(&parent).into_iter().filter_map(move |(id, folder)| self.listed(project.clone(), id, folder))
-            })
-            .collect();
+        let mut notes = Vec::new();
+        for (project, parent) in folders(&self.root) {
+            notes.extend(folders(&parent).into_iter().filter_map(|(id, folder)| listed(&project, id, folder)));
+        }
         // The names start with the date and time.
         notes.sort_by(|a, b| b.id.cmp(&a.id));
         notes
@@ -266,6 +274,17 @@ impl Store {
     pub fn bin(&self, project: &str, id: &str) -> Result<()> {
         bin(&self.folder(project, id)?)
     }
+}
+
+/// None if there's no note in the folder.
+fn listed(project: &str, id: String, folder: PathBuf) -> Option<Listed> {
+    let (note, unreadable) = match read(&folder) {
+        Ok(note) => (note, String::new()),
+        Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => return None,
+        Err(problem) => (Note::default(), problem.to_string()),
+    };
+    let fix_stamp = stamp_of(&folder);
+    Some(Listed { project: project.to_string(), id, folder, note, unreadable, fix_stamp })
 }
 
 pub(crate) fn bin(path: &Path) -> Result<()> {

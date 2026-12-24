@@ -110,6 +110,21 @@ Paste it to a Claude that can open files on your PC, like Claude Code. In the no
 | `clip.mp4` | The video: the 10 seconds before, and the 3 after |
 | `frames` | Pictures from the video, because Claude can't watch it |
 
+### Let your AI read the notes itself
+
+Connect your AI once, and there's nothing left to copy. Open Dogear's settings, go to **Your AI** and choose **Connect
+Claude Code**. Then start a new session and say "check Dogear". Claude reads your new notes, and each fix comes back to you
+under **Check this**. It can also send you a test plan, and read how it went.
+
+- **It works with other AI tools too,** if they take MCP servers. **Copy the settings** gives you what to paste into theirs.
+  Dogear explains itself to them.
+- **It costs nothing extra.** Your AI reads the notes on the plan you already have, and Dogear needs no key.
+- **Dogear itself sends nothing.** Your AI starts it on your PC, even while its window is closed. What your AI reads becomes
+  part of your conversation with it.
+- **Only you can mark a note as fixed.**
+
+### Tell Claude more
+
 An app can also tell Dogear where you were in it, its git branch and the end of its log, and Claude gets those too.
 [Telling Dogear where you are](docs/telling-dogear.md) says how. No app has to.
 
