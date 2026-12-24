@@ -16,6 +16,7 @@ pub mod note;
 mod note_box;
 mod notes;
 mod old_videos;
+mod pace;
 mod pending;
 pub mod plan;
 pub mod plan_check;

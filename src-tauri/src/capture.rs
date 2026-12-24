@@ -1,8 +1,9 @@
 //! Records one window at a time: a small picture several times a second into the ring, and a
 //! full-size one when asked.
 
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use fast_image_resize::images::{Image, ImageRef};
@@ -18,15 +19,22 @@ use windows_capture::settings::{
 use windows_capture::window::Window;
 
 use crate::error::{Error, Result};
+use crate::pace::Pace;
 use crate::ring::{ClipFrame, Ring};
 
 /// Pictures a second in a clip: enough to see how something moved.
 pub const RATE: u32 = 30;
+/// Windows holds back pictures that come sooner than this after the last. It's well under what
+/// `RATE` needs, as a window seldom changes exactly on time. `Pace` chooses from what's left.
+const SOONEST: Duration = Duration::from_millis(10);
 /// How long a clip goes on after the shortcut.
 pub const AFTER: Duration = Duration::from_secs(3);
 /// The most a clip's picture measures. Text in an app stays readable at this size.
 const WIDEST: u32 = 1280;
 const TALLEST: u32 = 960;
+
+/// How many small pictures can wait to be compressed. Each is about 4 MB.
+const WAITING: usize = 4;
 
 /// A full-size picture of the window.
 pub struct Still {
@@ -43,23 +51,51 @@ pub fn clip_size(width: u32, height: u32) -> (u32, u32) {
     (even(width), even(height))
 }
 
-pub fn small_jpeg(resizer: &mut Resizer, rgba: &[u8], width: u32, height: u32) -> Result<Arc<[u8]>> {
-    let failed = |problem: String| Error::Capture(problem);
+fn failed(problem: impl ToString) -> Error {
+    Error::Capture(problem.to_string())
+}
+
+fn small(resizer: &mut Resizer, rgba: &[u8], width: u32, height: u32) -> Result<Image<'static>> {
     let (small_width, small_height) = clip_size(width, height);
-    let from = ImageRef::new(width, height, rgba, PixelType::U8x4).map_err(|e| failed(e.to_string()))?;
+    let from = ImageRef::new(width, height, rgba, PixelType::U8x4).map_err(failed)?;
     let mut to = Image::new(small_width, small_height, PixelType::U8x4);
     let how = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear)).use_alpha(false);
-    resizer.resize(&from, &mut to, &how).map_err(|e| failed(e.to_string()))?;
+    resizer.resize(&from, &mut to, &how).map_err(failed)?;
+    Ok(to)
+}
+
+fn jpeg(picture: &Image) -> Result<Arc<[u8]>> {
     let mut jpeg = Vec::with_capacity(160 * 1024);
     Encoder::new(&mut jpeg, 80)
-        .encode(to.buffer(), small_width as u16, small_height as u16, ColorType::Rgba)
-        .map_err(|e| failed(e.to_string()))?;
+        .encode(picture.buffer(), picture.width() as u16, picture.height() as u16, ColorType::Rgba)
+        .map_err(failed)?;
     Ok(Arc::from(jpeg))
+}
+
+pub fn small_jpeg(resizer: &mut Resizer, rgba: &[u8], width: u32, height: u32) -> Result<Arc<[u8]>> {
+    jpeg(&small(resizer, rgba, width, height)?)
+}
+
+type Taken = (Instant, Image<'static>);
+
+/// Compresses the pictures on a thread of its own: Windows only gives the next picture once
+/// the last one is let go.
+fn compress(ring: Arc<Mutex<Ring>>) -> Result<SyncSender<Taken>> {
+    let (send, receive): (_, Receiver<Taken>) = sync_channel(WAITING);
+    thread::Builder::new().name("compress".into()).spawn(move || {
+        // It ends when the recording does. A picture that can't be compressed is left out.
+        for (at, picture) in receive {
+            if let Ok(jpeg) = jpeg(&picture) {
+                lock(&ring).push(at, jpeg);
+            }
+        }
+    })?;
+    Ok(send)
 }
 
 enum Job {
     /// Keep the last few seconds.
-    Follow { ring: Arc<Mutex<Ring>>, resizer: Box<Resizer>, last: Option<Instant> },
+    Follow { taken: SyncSender<Taken>, resizer: Box<Resizer>, pace: Pace },
     /// Send one full-size picture, then stop.
     Once(SyncSender<Still>),
 }
@@ -80,22 +116,21 @@ impl GraphicsCaptureApiHandler for Grabber {
 
     fn on_frame_arrived(&mut self, frame: &mut Frame, control: InternalCaptureControl) -> Result<()> {
         let now = Instant::now();
-        if let Job::Follow { last, .. } = &mut self.job {
-            // Windows holds pictures back to the rate asked for (see `watch`). This is for
-            // versions that can't, with some slack so that the two don't fight.
-            let soonest = Duration::from_secs(1) / RATE * 7 / 10;
-            if last.is_some_and(|last| now.duration_since(last) < soonest) {
-                return Ok(());
-            }
-            *last = Some(now);
+        if let Job::Follow { pace, .. } = &mut self.job
+            && !pace.take(now)
+        {
+            return Ok(());
         }
         let (width, height) = (frame.width(), frame.height());
         let buffer = frame.buffer().map_err(|e| Error::Capture(e.to_string()))?;
         let rgba = buffer.as_nopadding_buffer(&mut self.pixels);
         match &mut self.job {
-            Job::Follow { ring, resizer, .. } => {
-                let jpeg = small_jpeg(resizer, rgba, width, height)?;
-                lock(ring).push(now, jpeg);
+            Job::Follow { taken, resizer, .. } => {
+                // With too many waiting, this one is left out.
+                if let Err(TrySendError::Disconnected(_)) = taken.try_send((now, small(resizer, rgba, width, height)?))
+                {
+                    return Err(failed("the pictures couldn't be kept"));
+                }
             }
             Job::Once(send) => {
                 // Nobody waiting any more is fine: it took too long.
@@ -118,7 +153,7 @@ fn watch(hwnd: isize, job: Job) -> Result<Control> {
     };
     let rate = match job {
         Job::Follow { .. } if GraphicsCaptureApi::is_minimum_update_interval_supported().unwrap_or(false) => {
-            MinimumUpdateIntervalSettings::Custom(Duration::from_secs(1) / RATE)
+            MinimumUpdateIntervalSettings::Custom(SOONEST)
         }
         _ => MinimumUpdateIntervalSettings::Default,
     };
@@ -166,7 +201,8 @@ impl Recorder {
         }
         end(session.take());
         let ring = Arc::new(Mutex::new(Ring::new(span + AFTER)));
-        let job = Job::Follow { ring: ring.clone(), resizer: Box::new(Resizer::new()), last: None };
+        let job =
+            Job::Follow { taken: compress(ring.clone())?, resizer: Box::new(Resizer::new()), pace: Pace::new(RATE) };
         let control = watch(hwnd, job)?;
         *session = Some(Session { hwnd, control, ring });
         Ok(())
