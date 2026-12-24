@@ -8,7 +8,7 @@ use std::time::Duration;
 use fast_image_resize::Resizer;
 
 use crate::capture::{Still, small_jpeg};
-use crate::clip;
+use crate::clip::{self, Moment};
 use crate::error::Result;
 use crate::ring::ClipFrame;
 use crate::store::{Listed, Store};
@@ -19,11 +19,23 @@ pub struct Kept {
     pub still: Option<Still>,
     pub frames: Vec<ClipFrame>,
     pub length: Duration,
+    /// How much of that came after the shortcut.
+    pub after: Duration,
+    /// The end of the app's log.
+    pub log: String,
 }
+
+/// The file with the end of the app's log.
+pub const LOG: &str = "log.txt";
 
 /// Saves everything there is, and writes what went wrong into the note.
 pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
     let mut problems = Vec::new();
+    if !kept.log.is_empty()
+        && let Err(problem) = fs::write(made.folder.join(LOG), &kept.log)
+    {
+        problems.push(format!("The app's log couldn't be saved: {problem}"));
+    }
     if let Some(still) = &kept.still {
         match picture(&made.folder, still) {
             Ok(name) => drop(store.change(&made.project, &made.id, |note| note.picture = name)?),
@@ -36,7 +48,10 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
     }
     if !kept.frames.is_empty() {
         match clip::write(&kept.frames, kept.length, &made.folder.join("clip.mp4")) {
-            Ok(()) => drop(store.change(&made.project, &made.id, |note| note.clip = "clip.mp4".into())?),
+            Ok(()) => drop(store.change(&made.project, &made.id, |note| {
+                note.clip = "clip.mp4".into();
+                note.clip_seconds_after = kept.after.as_secs_f64();
+            })?),
             Err(problem) => {
                 // Half a video doesn't play.
                 let _ = fs::remove_file(made.folder.join("clip.mp4"));
@@ -70,12 +85,16 @@ fn thumbnail(folder: &Path, still: &Still) -> Result<String> {
     Ok(name.into())
 }
 
-/// Pictures from the clip, named by how long before the shortcut they were showing.
+/// Pictures from the clip, named by how long before or after the shortcut they were showing.
 fn pictures(folder: &Path, kept: &Kept) -> Result<Vec<String>> {
     fs::create_dir_all(folder.join("frames"))?;
     let mut names = Vec::new();
-    for (index, (before, jpeg)) in clip::pictures(&kept.frames, kept.length).iter().enumerate() {
-        let name = format!("frames/{:02}-{:.1}s-before.jpg", index + 1, before.as_secs_f64());
+    for (index, (moment, jpeg)) in clip::pictures(&kept.frames, kept.length, kept.after).iter().enumerate() {
+        let when = match moment {
+            Moment::Before(time) => format!("{:.1}s-before", time.as_secs_f64()),
+            Moment::After(time) => format!("{:.1}s-after", time.as_secs_f64()),
+        };
+        let name = format!("frames/{:02}-{when}.jpg", index + 1);
         fs::write(folder.join(&name), jpeg)?;
         names.push(name);
     }
@@ -106,6 +125,8 @@ mod tests {
             still: Some(Still { width: 320, height: 200, rgba }),
             frames: (0..20).map(|n| frame(n * 100)).collect(),
             length: Duration::from_secs(2),
+            after: Duration::from_secs(1),
+            ..Kept::default()
         };
         finish(&store, &made, &kept).unwrap();
 
@@ -113,7 +134,8 @@ mod tests {
         assert_eq!(note.text, "The door is stuck");
         assert_eq!(image::open(made.folder.join(&note.picture)).unwrap().width(), 320);
         assert!(made.folder.join(&note.thumbnail).is_file() && !note.thumbnail.is_empty());
-        assert_eq!((note.frames.len(), note.frames[0].as_str()), (8, "frames/01-2.0s-before.jpg"));
+        assert_eq!((note.frames.len(), note.frames[0].as_str()), (9, "frames/01-1.0s-before.jpg"));
+        assert_eq!(note.frames[8], "frames/09-1.0s-after.jpg");
         assert!(note.frames.iter().all(|name| made.folder.join(name).is_file()));
         // A computer without Windows' video encoder still gets all the rest, and is told why.
         assert_eq!(made.folder.join("clip.mp4").is_file(), !note.clip.is_empty());

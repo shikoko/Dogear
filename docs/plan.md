@@ -7,7 +7,7 @@ All in `src-tauri/src`, with tests:
 | File | What it does |
 | --- | --- |
 | `target.rs` | Which window is in front, the apps with a window open, where a window is, putting an app back in front |
-| `capture.rs` | `Recorder` follows one window into the ring at 12 pictures a second; `still` takes one full-size picture |
+| `capture.rs` | `Recorder` follows one window into the ring at 30 pictures a second; `still` takes one full-size picture |
 | `ring.rs` | The last seconds, in memory. Windows only sends a picture when something changes, so the ring keeps the one that was showing when the clip begins |
 | `clip.rs` | Makes `clip.mp4` (H.264, Windows' own encoder), and picks up to 8 pictures from the clip for Claude |
 | `note.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
@@ -20,6 +20,8 @@ All in `src-tauri/src`, with tests:
 | `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
 | `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
+| `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
+| `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `preview.rs` | The pictures shown in the note box and the settings |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
@@ -47,6 +49,11 @@ Choices made on the way:
   back. A video note keeps its picture. The note box, the list and the open note have the same
   tags, for what a note has: **Image**, **Video**, both, or none for one with only words. Fixed bins the clip, so its Video
   tag goes too.
+- A video goes on for 3 seconds after the shortcut, while you type. The game's Claude asked for that, and for 30 pictures a
+  second instead of 12, to see how a dog runs.
+- A video is short if you've only just come back to the window: recording starts again each time. The note says so.
+- An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
+  needs nothing from Dogear. Only apps on the list are listened to, and never while recording is paused.
 - **Still wrong** copies the note for Claude again, moves it back to With Claude, and adds the fix that didn't do it and what
   you said to `note.json` (`stillWrong`) and `note.md`.
 - The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.
@@ -90,6 +97,9 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Pressing the shortcut twice in the real app, slowly and quickly.
 - The notebook in the real app: the pictures and the clip show, copying works, Claude's changes appear by themselves, and
   Fixed, Still wrong, opening the folder and deleting do what they say.
+- Recording at 30 pictures a second: whether Dogear keeps up with a 4K window, and whether the game slows.
+- The seconds after the shortcut, in the real app.
+- A game that tells Dogear where you are: Feast of the Forgotten's own side isn't written yet.
 - How much processor and graphics card time following a window takes.
 - Memory while a clip is made: the encoder's queue has no limit, so a 10-second clip could briefly take about 450 MB.
 - Apps run as administrator.
@@ -118,7 +128,7 @@ The app itself doesn't start there: it needs WebView2.
 ## Later
 
 - Speaking a note instead of typing it, turned into text on this computer.
-- An add-on for Feast of the Forgotten: the exact position and view, the time of day and the weather, and **Take me there**.
+- **Take me there**, from a note to the place in the game. The game tells Dogear the position.
   The game already has the commands `go`, `weather`, `night` and `townday`.
 - Add-ons for Tributary and MATHOM: the version, which screen is open, recent errors.
 - An installer and updates, like Tributary's. macOS and Linux.

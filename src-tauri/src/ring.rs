@@ -44,9 +44,9 @@ impl Ring {
         self.shots.back().map(|shot| shot.jpeg.clone())
     }
 
-    /// The clip that ends at `now`, and how long it is.
-    pub fn clip(&self, now: Instant) -> (Vec<ClipFrame>, Duration) {
-        let begins = now.checked_sub(self.span);
+    /// The clip that ends at `now`, at most `span` long, and how long it is.
+    pub fn clip(&self, now: Instant, span: Duration) -> (Vec<ClipFrame>, Duration) {
+        let begins = now.checked_sub(span);
         let held = |shot: &Shot| begins.is_some_and(|begins| shot.at <= begins);
         // Of the pictures from before the span, only the newest was still showing.
         let first = self.shots.iter().rposition(held).unwrap_or(0);
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn a_short_recording_is_kept_whole() {
         let (ring, zero) = ring(10, &[0, 500, 1000]);
-        let (frames, length) = ring.clip(zero + Duration::from_millis(1500));
+        let (frames, length) = ring.clip(zero + Duration::from_millis(1500), ring.span);
         assert_eq!(names(&frames), [(0, "0".into()), (500, "500".into()), (1000, "1000".into())]);
         assert_eq!(length.as_millis(), 1500);
     }
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn old_pictures_go_but_the_one_showing_when_the_clip_begins_stays() {
         let (ring, zero) = ring(2, &[0, 1000, 2500, 4000]);
-        let (frames, length) = ring.clip(zero + Duration::from_millis(4000));
+        let (frames, length) = ring.clip(zero + Duration::from_millis(4000), ring.span);
         assert_eq!(names(&frames), [(0, "1000".into()), (500, "2500".into()), (2000, "4000".into())]);
         assert_eq!(length.as_millis(), 2000);
     }
@@ -97,7 +97,7 @@ mod tests {
     #[test]
     fn a_window_that_stopped_changing_still_gives_a_full_clip() {
         let (ring, zero) = ring(2, &[0, 100]);
-        let (frames, length) = ring.clip(zero + Duration::from_secs(60));
+        let (frames, length) = ring.clip(zero + Duration::from_secs(60), ring.span);
         assert_eq!(names(&frames), [(0, "100".into())]);
         assert_eq!(length.as_millis(), 2000);
     }
@@ -112,6 +112,6 @@ mod tests {
     #[test]
     fn nothing_recorded_gives_no_clip() {
         let (ring, zero) = ring(10, &[]);
-        assert!(ring.clip(zero).0.is_empty());
+        assert!(ring.clip(zero, ring.span).0.is_empty());
     }
 }

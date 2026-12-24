@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::capture::{Recorder, lock};
 use crate::error::Result;
-use crate::note_box::Pending;
+use crate::pending::Pending;
 use crate::settings::{self, Settings};
 use crate::store::Store;
 use crate::target::Target;

@@ -14,27 +14,39 @@ use crate::capture::RATE;
 use crate::error::{Error, Result};
 use crate::ring::ClipFrame;
 
-/// How many pictures Claude gets.
+/// How many pictures Claude gets from before the shortcut. After it, there's one a second.
 const PICTURES: usize = 8;
+
+/// When a picture was showing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Moment {
+    Before(Duration),
+    After(Duration),
+}
 
 /// The picture showing at a moment: the last one that came before it.
 fn showing(frames: &[ClipFrame], at: Duration) -> usize {
     frames.iter().rposition(|frame| frame.offset <= at).unwrap_or(0)
 }
 
-/// Pictures spread evenly over the clip, each with how long before its end it was showing.
+/// Pictures spread evenly over the clip, whose last `after` came after the shortcut.
 /// A window that didn't change gives fewer, as the same picture isn't given twice.
-pub fn pictures(frames: &[ClipFrame], length: Duration) -> Vec<(Duration, Arc<[u8]>)> {
-    let mut chosen: Vec<(Duration, Arc<[u8]>)> = Vec::new();
+pub fn pictures(frames: &[ClipFrame], length: Duration, after: Duration) -> Vec<(Moment, Arc<[u8]>)> {
+    let mut chosen = Vec::new();
     let mut previous = None;
     if frames.is_empty() {
         return chosen;
     }
-    for step in 0..PICTURES {
-        let at = length * step as u32 / (PICTURES as u32 - 1);
+    let before = length.saturating_sub(after);
+    let earlier = (0..PICTURES as u32).map(|step| before * step / (PICTURES as u32 - 1));
+    let later = (1..=after.as_secs()).map(Duration::from_secs);
+    let moments = earlier
+        .map(|at| (at, Moment::Before(before.saturating_sub(at))))
+        .chain(later.map(|since| (before + since, Moment::After(since))));
+    for (at, moment) in moments {
         let index = showing(frames, at);
         if previous != Some(index) {
-            chosen.push((length.saturating_sub(at), frames[index].jpeg.clone()));
+            chosen.push((moment, frames[index].jpeg.clone()));
             previous = Some(index);
         }
     }
@@ -75,7 +87,7 @@ pub fn write(frames: &[ClipFrame], length: Duration, path: &Path) -> Result<()> 
     let (width, height) = (size.width(), size.height());
     let video = VideoSettingsBuilder::new(width, height)
         .sub_type(VideoSettingsSubType::H264)
-        .bitrate(5_000_000)
+        .bitrate(8_000_000)
         .frame_rate(RATE);
     let mut encoder = VideoEncoder::new(
         video,
@@ -114,17 +126,22 @@ mod tests {
     #[test]
     fn claude_gets_pictures_from_the_whole_clip() {
         let frames: Vec<ClipFrame> = (0..100).map(|n| frame(n * 100, &n.to_string())).collect();
-        let chosen = pictures(&frames, Duration::from_secs(10));
+        let chosen = pictures(&frames, Duration::from_secs(10), Duration::ZERO);
         assert_eq!(chosen.len(), PICTURES);
-        assert_eq!(chosen[0].0, Duration::from_secs(10));
-        assert_eq!(chosen[PICTURES - 1].0, Duration::ZERO);
+        assert_eq!(chosen[0].0, Moment::Before(Duration::from_secs(10)));
+        assert_eq!(chosen[PICTURES - 1].0, Moment::Before(Duration::ZERO));
         assert_eq!(&*chosen[PICTURES - 1].1, b"99");
+
+        let chosen = pictures(&frames, Duration::from_secs(10), Duration::from_secs(3));
+        assert_eq!(chosen.len(), PICTURES + 3);
+        assert_eq!((chosen[PICTURES - 1].0, &*chosen[PICTURES - 1].1), (Moment::Before(Duration::ZERO), &b"70"[..]));
+        assert_eq!((chosen[PICTURES].0, &*chosen[PICTURES].1), (Moment::After(Duration::from_secs(1)), &b"80"[..]));
     }
 
     #[test]
     fn a_still_window_gives_one_picture() {
-        assert_eq!(pictures(&[frame(0, "a")], Duration::from_secs(10)).len(), 1);
-        assert!(pictures(&[], Duration::ZERO).is_empty());
+        assert_eq!(pictures(&[frame(0, "a")], Duration::from_secs(10), Duration::from_secs(3)).len(), 1);
+        assert!(pictures(&[], Duration::ZERO, Duration::ZERO).is_empty());
         assert_eq!(strip(&[frame(0, "a")], Duration::from_secs(10)).len(), PICTURES);
         assert!(strip(&[], Duration::ZERO).is_empty());
     }

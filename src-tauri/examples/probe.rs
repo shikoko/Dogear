@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let recorder = capture::Recorder::default();
     recorder.follow(hwnd, Duration::from_secs(seconds))?;
     sleep(Duration::from_secs(seconds + 1));
-    let (frames, length) = recorder.clip(hwnd, Instant::now());
+    let (frames, length) = recorder.clip(hwnd, Instant::now(), Duration::from_secs(seconds));
     let bytes: usize = frames.iter().map(|f| f.jpeg.len()).sum();
     println!("{} pictures over {length:?}, {} KB in memory", frames.len(), bytes / 1024);
     still(hwnd, &folder.join("during.png"))?;
@@ -68,8 +68,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let began = Instant::now();
     clip::write(&frames, length, &folder.join("clip.mp4"))?;
     println!("clip made in {:?}", began.elapsed());
-    for (number, (before, jpeg)) in clip::pictures(&frames, length).iter().enumerate() {
-        std::fs::write(folder.join(format!("{number}-{:.1}s.jpg", before.as_secs_f64())), jpeg)?;
+    for (number, (_, jpeg)) in clip::pictures(&frames, length, Duration::ZERO).iter().enumerate() {
+        std::fs::write(folder.join(format!("{number}.jpg")), jpeg)?;
     }
     Ok(())
 }

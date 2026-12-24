@@ -21,7 +21,9 @@ use crate::error::{Error, Result};
 use crate::ring::{ClipFrame, Ring};
 
 /// Pictures a second in a clip: enough to see how something moved.
-pub const RATE: u32 = 12;
+pub const RATE: u32 = 30;
+/// How long a clip goes on after the shortcut.
+pub const AFTER: Duration = Duration::from_secs(3);
 /// The most a clip's picture measures. Text in an app stays readable at this size.
 const WIDEST: u32 = 1280;
 const TALLEST: u32 = 960;
@@ -155,14 +157,15 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    /// Records this window, instead of any other. Already recording it is fine.
+    /// Records this window, instead of any other. Already recording it is fine. It keeps the
+    /// last `span`, and enough for what comes after the shortcut.
     pub fn follow(&self, hwnd: isize, span: Duration) -> Result<()> {
         let mut session = lock(&self.session);
         if session.as_ref().is_some_and(|s| s.hwnd == hwnd && !s.control.is_finished()) {
             return Ok(());
         }
         end(session.take());
-        let ring = Arc::new(Mutex::new(Ring::new(span)));
+        let ring = Arc::new(Mutex::new(Ring::new(span + AFTER)));
         let job = Job::Follow { ring: ring.clone(), resizer: Box::new(Resizer::new()), last: None };
         let control = watch(hwnd, job)?;
         *session = Some(Session { hwnd, control, ring });
@@ -184,9 +187,9 @@ impl Recorder {
     }
 
     /// The last seconds of this window, up to `now`.
-    pub fn clip(&self, hwnd: isize, now: Instant) -> (Vec<ClipFrame>, Duration) {
+    pub fn clip(&self, hwnd: isize, now: Instant, span: Duration) -> (Vec<ClipFrame>, Duration) {
         match lock(&self.session).as_ref() {
-            Some(session) if session.hwnd == hwnd => lock(&session.ring).clip(now),
+            Some(session) if session.hwnd == hwnd => lock(&session.ring).clip(now, span),
             _ => (Vec::new(), Duration::ZERO),
         }
     }

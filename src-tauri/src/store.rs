@@ -135,6 +135,7 @@ impl Store {
         let note = self.change(project, id, |note| {
             let fix = std::mem::take(&mut note.fix);
             note.still_wrong.push(Again { fix, text: text.to_string() });
+            note.fix_branch.clear();
             note.status = Status::Claude;
         })?;
         write_whole(&self.folder(project, id)?.join("note.md"), for_claude(&note).as_bytes())
