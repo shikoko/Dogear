@@ -36,7 +36,11 @@ Version: 0.4.12
 - Start the game. The menu shows the town at dusk
 
 ## Try it on a copy
-- Look only at the rain. The shops are closed in the copy
+- Fill the puddles in the square
+  Menu: Tools > Lantern Town > Weather > Fill the Puddles
+  Wait: a few minutes
+  See: A window says how many puddles it filled
+  See: The square opens, and the stones are wet
 - Stop: Tell me it's done, so I can read the copy's report
 
 ## Your notes
@@ -54,13 +58,19 @@ Version: 0.4.12
 - **`Version:` is the version of the app to test,** exactly as the app says it in its live file (`telling-dogear.md`).
   Dogear says so if another one is running, and keeps the version with each answer. Leave it out if there are none.
 - **`##` starts a section.** Keep to a few, in the order they're done.
-- **Each list item is one step:** one thing to do or to look at, in one or two short sentences. Say what they should see.
+- **Each list item is one step:** one thing to do or to look at, in one short sentence.
+- **What else there is to say goes on lines under the step,** each only if it's needed. They start with two spaces:
+  - `Menu:` is the way through a menu, with `>` between the parts.
+  - `Wait:` is how long it takes, in a few words.
+  - `See:` is one thing they should see. Write one line for each.
 - **Commands go between backticks at the end of the step,** after a colon, with a comma between two. Each one gets a button
   and a key that copies it. A step can have as many as nine, but one or two are easier.
 - **`Stop:` starts a step where they must report back** before they go on. Say why you need it.
 - **`[note: …]` ties a step to a note of theirs that it checks.** Write the name of the note's folder. The step then shows
   their picture and yours, and their answer closes the note or sends it back. Set the note's `status` to `"check"` first,
   as its `note.md` says.
+- **Every note that this build fixes belongs in a step,** the one where they can see it. If a step checks several, write
+  `[note: …, …]` with a comma between them. They come one after another, and each gets its own answer.
 - **A section called `Questions` has what you want to know.** Each item gets a box for the answer.
 - Any other sentence under a heading is shown with that section's steps.
 
@@ -96,7 +106,8 @@ You can also look for yourself. Dogear keeps the answers beside the plan, in `<n
 }
 ```
 
-- Each step is under its own words, in small letters and without its commands.
+- Each step is under its own words, in small letters and without its commands and the lines under it. If it checks several
+  notes, there's one for each, with the note's name after the words: `walk up to the bakery [2026-12-24 184210 the-bench]`.
 - `verdict` is `done`, `wrong` or `skipped`. A step that isn't there hasn't been answered.
 - `text` is what they typed, `note` is the folder of the note they made there, and `told` means it was in results they
   copied for you.

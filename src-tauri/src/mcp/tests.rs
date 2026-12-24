@@ -185,6 +185,44 @@ fn a_test_plan_goes_to_the_person_and_its_results_come_back() {
 }
 
 #[test]
+fn a_plan_is_told_which_notes_it_leaves_out() {
+    let mut agent = Agent::new();
+    let [bench, lamp, sky, dog] = ["The bench", "The lamp", "The sky", "The dog"].map(|text| {
+        let name = agent.note("Town", text, 0.0);
+        name.strip_prefix("Town/").unwrap().to_string()
+    });
+    let fixed = |id: &str, branch: &str| {
+        let with =
+            json!({ "note": format!("Town/{id}"), "fix": "Moved.", "branch": branch, "why_no_after": "It's a sound." });
+        let (worked, said) = agent.call("ready_to_check", with);
+        assert!(worked, "{said}");
+        said
+    };
+    assert!(!fixed(&bench, "feature/rain").contains("test plan"));
+    fixed(&sky, "feature/snow");
+    let plan = format!("# Rain\nBranch: feature/rain\n\n- Run Tools > Town > Walk\n- Look at the dog [note: {dog}]\n");
+    let (_, said) = agent.call("send_plan", json!({ "project": "Town", "plan": plan }));
+    assert!(
+        said.contains(&format!("- `{bench}`: The bench")) && !said.contains(&sky) && !said.contains(&lamp),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!("what you changed for `{dog}` yet")) && said.contains("in \"Run Tools > Town"),
+        "{said}"
+    );
+
+    let said = fixed(&lamp, "feature/rain");
+    assert!(said.contains("`feature-rain`") && said.contains(&format!("`[note: {lamp}]`")), "{said}");
+    fixed(&dog, "feature/rain");
+    let plan = format!(
+        "# Rain\nBranch: feature/rain\n\n- Look around [note: {bench}, {lamp}]\n  Menu: Tools > Town > Walk\n\
+         - Look at the dog [note: {dog}]\n"
+    );
+    let (_, said) = agent.call("send_plan", json!({ "project": "Town", "plan": plan }));
+    assert!(said.contains("3 of 3") && said.ends_with("how it went."), "{said}");
+}
+
+#[test]
 fn a_copied_message_has_a_path_and_that_works_too() {
     let mut agent = Agent::new();
     let name = agent.note("Town", "Hi", 10.0);

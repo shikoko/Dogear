@@ -1,0 +1,137 @@
+/* What a step takes, from top to bottom, with a line of dots from one part to the next. */
+.step-parts {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-parts > li {
+  position: relative;
+  padding: 0 0 24px 34px;
+}
+
+.step-parts > li:last-child {
+  padding-bottom: 0;
+}
+
+.step-parts > li > .dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* As the pictures' own lights: 2.57px apart. */
+.step-parts > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 25px;
+  bottom: 6px;
+  left: 8px;
+  width: 2px;
+  background: repeating-linear-gradient(var(--dot-off) 0 2px, transparent 2px 5.14px);
+}
+
+.body .step-parts h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 18px;
+  margin: 0 0 8px;
+}
+
+.step-parts h2 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.step-parts p + p {
+  margin-top: 4px;
+}
+
+.step-parts code {
+  font: 500 0.88em var(--mono);
+}
+
+.part-menu {
+  color: var(--accent);
+}
+
+.part-wait {
+  color: var(--claude);
+}
+
+.part-see {
+  color: var(--new);
+}
+
+.body .note-at-step .said {
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--text);
+}
+
+/* The words and the other notes stay in sight. */
+.note-at-step .pair {
+  max-width: 960px;
+  margin-top: 10px;
+  border-radius: 6px;
+}
+
+.plan .note-at-step .side {
+  max-height: max(110px, 100vh - 560px);
+}
+
+.plan .note-at-step .pair.alone .side {
+  max-height: max(110px, 100vh - 420px);
+}
+
+.body .note-at-step .fix {
+  margin-top: 10px;
+  color: var(--text-secondary);
+}
+
+.body .note-at-step section h2 {
+  margin-top: 16px;
+}
+
+.other-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  margin-top: 12px;
+  padding: 7px 14px 7px 7px;
+  text-align: left;
+  background: var(--bg-hover);
+}
+
+.other-note + .other-note {
+  margin-top: 6px;
+}
+
+.other-note .thumbnail {
+  width: 71px;
+  height: 40px;
+  border-radius: 3px;
+}
+
+.other-note .words {
+  display: grid;
+  min-width: 0;
+}
+
+.other-note strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body .other-note small {
+  font-size: 12.33px;
+  line-height: 18px;
+}

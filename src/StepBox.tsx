@@ -1,11 +1,14 @@
 import { useState } from "react";
 import * as api from "./api";
+import { PartDots } from "./dots";
 import { address } from "./lib/address";
 import { copyText } from "./lib/clipboard";
-import { answerable, copyResults, inParts, placeOf, stateOf, stepsOf } from "./lib/plans";
+import { answerable, copyResults, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
+import { StepBoxParts } from "./StepBoxParts";
 import { useKeys } from "./useKeys";
+import { Words } from "./Words";
 import "./styles/step-box.css";
 
 interface Props {
@@ -32,7 +35,10 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
   const back = steps[at - 1];
   const after = at < steps.length - 1 ? steps[at + 1]?.key : steps.every((it) => stateOf(plan, it) !== "open") ? "" : undefined;
   const fix = checks && answerable(checks);
-  const picture = checks && (checks.note.markedPicture || checks.note.picture);
+  const file = checks && (checks.note.markedPicture || checks.note.picture);
+  const picture = checks && file ? address(checks, file) : "";
+  // The way through a menu takes the box's whole width, so the picture is small then.
+  const large = picture && !step?.menu.length;
   const reply = draft ?? plan.answers[plan.on]?.text ?? "";
 
   function attempt(asked: Promise<unknown>) {
@@ -61,14 +67,14 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
   useKeys(keys);
 
   const place = !step ? "Test plan" : step.kind === "stop" ? "Stop" : placeOf(plan, step);
-  const words = step ? step.text : "That's the whole plan";
+  const words = step ? titleOf(step) : "That's the whole plan";
   const version = otherVersion && `This is ${otherVersion}, and the plan is for ${plan.version}.`;
   return (
     <>
       <div className="middle">
-        {checks && picture && (
+        {large && (
           <div className="window">
-            <img src={address(checks, picture)} alt="The window when you made this note" />
+            <img src={picture} alt="The window when you made this note" />
             <em>
               <span className="caps">{fix ? "Before" : "Your note"}</span>
             </em>
@@ -76,14 +82,32 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
         )}
         <div className={step?.kind === "stop" ? "now is-stop" : "now"}>
           <strong>
-            {place}
-            {step && plan.before[step.key] && <b>, again</b>}
+            <span>
+              {place}
+              {step && plan.before[step.key] && <b>, again</b>}
+            </span>
+            {step && step.of > 1 && (
+              <b className="turn">
+                Note {step.turn} of {step.of}
+              </b>
+            )}
+            {step?.wait && (
+              <span className="takes">
+                <PartDots kind="wait" small />
+                <span>
+                  <Words text={step.wait} />
+                </span>
+              </span>
+            )}
           </strong>
-          <p className={words.length > (picture ? 60 : 110) ? "what long" : "what"}>
-            {inParts(words).map(({ words, code }, index) => (code ? <code key={index}>{words}</code> : words))}
+          <div className={words.length > (large ? 60 : 110) ? "what long" : "what"}>
+            <p>
+              <Words text={words} />
+            </p>
             {step?.again && <small>{step.again}</small>}
             {copied && <small role="status">Copied. Paste it to Claude.</small>}
-          </p>
+            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} />}
+          </div>
           {step?.kind === "ask" && <Reply key={step.key} text={reply} onText={onDraft} onSend={said} />}
           {step && step.commands.length > 0 && (
             <div className={step.commands.length > 3 ? "commands many" : "commands"}>

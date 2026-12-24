@@ -5,6 +5,9 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use crate::plan_parts::{Part, part};
+use crate::plan_step::understood;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -24,10 +27,22 @@ pub struct Step {
     pub kind: Kind,
     /// Commands in the middle of a sentence are still in it, between backticks.
     pub text: String,
+    /// What to call it, if the way through a menu was found in its words. Empty if its words are fine as they are.
+    pub title: String,
+    /// The way through a menu, from the first one to what to choose.
+    pub menu: Vec<String>,
+    /// How long it takes, in the agent's words.
+    pub wait: String,
+    /// What you should see.
+    pub see: Vec<String>,
     /// What there is to copy, in order.
     pub commands: Vec<String>,
     /// The folder of the note it checks.
     pub note: String,
+    /// A step that checks several notes is one step for each. Which of them this is, from 1, and how many there are. Both
+    /// are 0 for any other step.
+    pub turn: usize,
+    pub of: usize,
     /// Why it has to be tested again, as the agent wrote it. New words open the step again.
     pub again: String,
 }
@@ -117,10 +132,25 @@ struct Reading {
     plan: Plan,
     /// The line before belongs to a step, so words right after it do too.
     joined: bool,
+    /// The part of the step that the line before is in. None for the step's own words.
+    part: Option<Part>,
 }
 
 impl Reading {
     fn line(&mut self, line: Line, indented: bool, after: &[&str]) {
+        if let Line::Bullet(words) | Line::Words(words) = line
+            && let Some((part, said)) = part(words)
+            && (indented || (self.joined && matches!(line, Line::Words(_))))
+            && let Some(step) = self.last_step()
+        {
+            match part {
+                Part::Menu => step.menu.push(said.to_string()),
+                Part::Wait => step.wait = said.to_string(),
+                Part::See => step.see.push(said.to_string()),
+            }
+            (self.joined, self.part) = (true, Some(part));
+            return;
+        }
         match line {
             // The title, unless something came before it.
             Line::Heading(1, words) if self.plan.title.is_empty() && self.plan.sections.is_empty() => {
@@ -156,15 +186,28 @@ impl Reading {
         let goes_on = self.joined || indented;
         if self.is_about_the_build(words) {
             self.joined = false;
-        } else if let Some(step) = self.last_step().filter(|_| goes_on) {
-            step.text += &format!(" {words}");
-            self.joined = true;
+        } else if goes_on && self.last_step().is_some() {
+            self.go_on(words);
         } else if !words.ends_with(['.', '!']) && has_items(after) {
             self.section(words);
         } else {
             let section = self.last_section();
             section.about = format!("{}\n{}", section.about, plain(words)).trim().to_string();
         }
+    }
+
+    /// The step's last line goes on.
+    fn go_on(&mut self, words: &str) {
+        let part = self.part;
+        let Some(step) = self.last_step() else { return };
+        let line = match part {
+            None => Some(&mut step.text),
+            Some(Part::Menu) => step.menu.last_mut(),
+            Some(Part::Wait) => Some(&mut step.wait),
+            Some(Part::See) => step.see.last_mut(),
+        };
+        line.into_iter().for_each(|line| *line += &format!(" {words}"));
+        self.joined = true;
     }
 
     fn section(&mut self, words: &str) {
@@ -175,7 +218,7 @@ impl Reading {
 
     fn step(&mut self, words: &str) {
         self.last_section().steps.push(Step { text: words.to_string(), ..Step::default() });
-        self.joined = true;
+        (self.joined, self.part) = (true, None);
     }
 
     /// A block of code belongs to the step before it.
@@ -212,6 +255,8 @@ impl Reading {
             for step in &mut section.steps {
                 let words = step.text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
                 let words = if words.is_empty() { step.commands.join(" ") } else { words };
+                let words = if words.is_empty() { step.menu.join(" > ") } else { words };
+                let words = if step.of > 1 { format!("{words} [{}]", step.note) } else { words };
                 let times = seen.entry(words.clone()).or_default();
                 *times += 1;
                 step.key = if *times == 1 { words } else { format!("{words} ({times})") };
@@ -258,81 +303,8 @@ fn is_questions(name: &str) -> bool {
     ["question", "hear from you", "your answer", "your opinion", "what you think"].iter().any(|it| name.contains(it))
 }
 
-/// Phrases that mean "wait for me", for a plan that doesn't mark its stops.
-const WAITS: [&str; 6] =
-    ["tell me it's done", "tell me when", "before you go on", "before going on", "wait for me", "wait for my"];
-
-/// A step with its commands, its note and its kind taken out of its words. A sentence at its end that asks you to stop
-/// becomes a stop of its own.
-fn understood(step: Step, asks: bool) -> Vec<Step> {
-    let (words, note) = linked(&step.text);
-    let (words, again) = said_aside(&words, "again");
-    let words = plain(&words);
-    let marked = ["Stop:", "STOP:", "stop:", "Stop.", "STOP."].iter().find_map(|mark| words.strip_prefix(mark));
-    let mut made = Vec::new();
-    let mut add = |text: &str, kind: Kind, commands: Vec<String>, note: &str| {
-        let (text, mut found) = commands_in(text);
-        found.extend(commands);
-        if !text.is_empty() || !found.is_empty() {
-            let (note, again) = (note.to_string(), again.clone());
-            made.push(Step { key: String::new(), kind, text, commands: found, note, again });
-        }
-    };
-    if asks {
-        add(&words, Kind::Ask, step.commands, &note);
-    } else if let Some(rest) = marked.filter(|rest| !rest.trim().is_empty()) {
-        add(rest, Kind::Stop, step.commands, &note);
-    } else if words.starts_with("Stop here") {
-        add(&words, Kind::Stop, step.commands, &note);
-    } else if let Some(at) = last_sentence(&words).filter(|at| waits(&words[*at..])) {
-        add(&words[..at], Kind::Step, step.commands, &note);
-        add(&words[at..], Kind::Stop, Vec::new(), "");
-    } else {
-        add(&words, Kind::Step, step.commands, &note);
-    }
-    made
-}
-
-fn waits(sentence: &str) -> bool {
-    let sentence = sentence.to_lowercase().replace('’', "'");
-    // "If it fails, tell me before you go on" only stops you if it fails.
-    !sentence.trim_start().starts_with("if ") && WAITS.iter().any(|it| sentence.contains(it))
-}
-
-/// Where the last sentence starts.
-fn last_sentence(words: &str) -> Option<usize> {
-    if words.is_empty() {
-        return None;
-    }
-    let ends = |mark: &str| words.trim_end().rfind(mark).map(|at| at + mark.len());
-    Some([". ", "! ", "? "].iter().filter_map(|mark| ends(mark)).max().unwrap_or(0))
-}
-
-/// "The bench [note: 2026-12-24 184210 the-bench]" is about that note. A path to it will do too.
-pub(crate) fn linked(words: &str) -> (String, String) {
-    let (rest, name) = said_aside(words, "note");
-    let name = name.replace('`', "").replace('\\', "/");
-    let name = name.trim().trim_end_matches("/note.md").trim_end_matches("/note.json").trim_end_matches('/');
-    (rest, name.rsplit('/').next().unwrap_or_default().trim().to_string())
-}
-
-/// Takes "[name: something]" out of the words. Empty if it isn't there.
-pub(crate) fn said_aside(words: &str, name: &str) -> (String, String) {
-    let lower = words.to_ascii_lowercase();
-    for (open, close) in [(format!("[{name}:"), ']'), (format!("({name}:"), ')')] {
-        if let Some(from) = lower.find(&open)
-            && let Some(length) = words[from..].find(close)
-        {
-            let said = words[from + open.len()..from + length].trim().to_string();
-            let rest = format!("{} {}", words[..from].trim_end(), words[from + length + 1..].trim_start());
-            return (rest.trim().to_string(), said);
-        }
-    }
-    (words.to_string(), String::new())
-}
-
 /// Without Markdown's marks for bold and links. What's between backticks stays as it is.
-fn plain(words: &str) -> String {
+pub(crate) fn plain(words: &str) -> String {
     let mut parts: Vec<String> = words.trim().split('`').map(str::to_string).collect();
     for part in parts.iter_mut().step_by(2) {
         *part = without_links(&part.replace("**", "").replace("__", ""));
@@ -347,41 +319,6 @@ fn without_links(words: &str) -> String {
         return words.to_string();
     };
     format!("{}{}{}", &words[..open], &words[open + 1..middle], without_links(&words[middle + close + 1..]))
-}
-
-/// Takes the commands out of a step's words. One in the middle of a sentence is also left in it, or the sentence
-/// wouldn't make sense.
-fn commands_in(words: &str) -> (String, Vec<String>) {
-    let parts: Vec<&str> = words.split('`').collect();
-    // An odd one out isn't a command.
-    if parts.len() < 3 || parts.len().is_multiple_of(2) {
-        return (words.trim().to_string(), Vec::new());
-    }
-    let commands: Vec<String> =
-        parts.iter().skip(1).step_by(2).map(|it| it.trim().to_string()).filter(|it| !it.is_empty()).collect();
-    let (first, last) = (parts[0].trim(), parts[parts.len() - 1].trim());
-    let joins = |part: &&str| ["", ",", "and", "or", "then", ", and", ", then", "/"].contains(&part.trim());
-    let together = parts[2..parts.len() - 1].iter().step_by(2).all(joins);
-    // "`weather rain`: The lamps come on"
-    if first.is_empty()
-        && together
-        && let Some(rest) = last.strip_prefix([':', '-', '–', '—'])
-    {
-        return (capital(rest.trim()), commands);
-    }
-    // "The lamps come on: `weather rain`"
-    if together && last.trim_matches(['.', ')']).is_empty() && (first.is_empty() || first.ends_with(END)) {
-        return (first.trim_end_matches([':', '-', '–', '—', '(', ' ']).to_string(), commands);
-    }
-    (words.trim().to_string(), commands)
-}
-
-/// What a sentence can end in, before the commands that go with it.
-const END: [char; 9] = [':', '.', '!', '?', '-', '–', '—', '(', ')'];
-
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
 #[cfg(test)]

@@ -4,6 +4,8 @@
 use serde::Serialize;
 
 use crate::plan::{self, Line, line};
+use crate::plan_parts::{Part, part};
+use crate::plan_step;
 use crate::store::{Store, folder_name};
 
 /// What's wrong in a plan, in plain words, and in which line, from 1.
@@ -15,6 +17,8 @@ pub struct Mistake {
 
 /// A step longer than this doesn't fit in the small box over the app.
 const LONGEST: usize = 300;
+/// How long to wait has to fit beside the step's number there.
+const LONGEST_WAIT: usize = 30;
 /// Each command has a key, from 1 to 9.
 const MOST_COMMANDS: usize = 9;
 
@@ -44,6 +48,8 @@ fn mistakes(text: &str) -> Vec<Mistake> {
     }
     let mut fence = None;
     let mut heading: Option<(usize, &str)> = None;
+    // There's a step in this section, for a line under it to be about.
+    let mut step = false;
     for (at, raw) in text.lines().enumerate().map(|(at, raw)| (at + 1, raw)).filter(|(_, raw)| !raw.trim().is_empty()) {
         if raw.trim_start().starts_with("```") {
             fence = if fence.is_some() { None } else { Some(at) };
@@ -58,10 +64,15 @@ fn mistakes(text: &str) -> Vec<Mistake> {
                     add(line, nothing_under(name));
                 }
                 // The first one is the title.
-                heading = (level > 1).then_some((at, words));
+                (heading, step) = ((level > 1).then_some((at, words)), false);
+            }
+            Line::Bullet(said) | Line::Words(said) if part(said).is_some() => {
+                heading = None;
+                let under_a_step = step && (raw.starts_with([' ', '\t']) || matches!(line(raw), Line::Words(_)));
+                in_part(said, under_a_step).into_iter().for_each(|words| add(at, words));
             }
             Line::Bullet(words) | Line::Numbered(words) => {
-                heading = None;
+                (heading, step) = (None, true);
                 in_step(words).into_iter().for_each(|words| add(at, words));
             }
             Line::Words(words) => {
@@ -89,14 +100,40 @@ fn nothing_under(name: &str) -> String {
     format!("There's nothing under \"{name}\".")
 }
 
+/// In a line like "Menu: Tools > Rain".
+fn in_part(words: &str, under_a_step: bool) -> Vec<String> {
+    let mut found = in_words(words);
+    let Some((which, said)) = part(words) else { return found };
+    let name = words.split(':').next().unwrap_or_default().trim_matches('*');
+    if !under_a_step {
+        found.push(format!("Put \"{name}:\" under the step it's about, on a line that starts with two spaces."));
+    }
+    let length = said.chars().count();
+    if said.is_empty() {
+        found.push(format!("There's nothing after \"{name}:\"."));
+    } else if which == Part::Wait && length > LONGEST_WAIT {
+        found.push(format!("Write only how long after \"{name}:\", in {LONGEST_WAIT} letters or fewer."));
+    }
+    found
+}
+
 fn in_step(words: &str) -> Vec<String> {
+    let mut found = in_words(words);
+    if words.is_empty() {
+        found.push("This step is empty.".into());
+    }
+    if ["stop", "stop:", "**stop:**"].contains(&words.to_lowercase().trim()) {
+        found.push("Say after \"Stop:\" what you need to hear, and why.".into());
+    }
+    found
+}
+
+/// In any line of a step.
+fn in_words(words: &str) -> Vec<String> {
     let mut found = Vec::new();
     let marks = words.matches('`').count();
     let length = words.chars().count();
     let lower = words.to_lowercase();
-    if words.is_empty() {
-        found.push("This step is empty.".into());
-    }
     if !marks.is_multiple_of(2) {
         found.push("A backtick is missing, so the command can't be copied.".into());
     }
@@ -108,15 +145,14 @@ fn in_step(words: &str) -> Vec<String> {
             "This step is {length} letters long, and {LONGEST} is the most that fits over the app. Split it."
         ));
     }
-    if ["stop", "stop:", "**stop:**"].contains(&lower.trim()) {
-        found.push("Say after \"Stop:\" what you need to hear, and why.".into());
-    }
-    if lower.contains("[again]") || (lower.contains("[again:") && plan::said_aside(words, "again").1.is_empty()) {
+    if lower.contains("[again]") || (lower.contains("[again:") && plan_step::said_aside(words, "again").1.is_empty()) {
         found.push(
             "Say after \"again:\" what changed, in other words than the last time, and close the bracket.".into(),
         );
     }
-    if ["[note:", "(note:"].iter().any(|it| lower.contains(it)) && plan::linked(words).1.is_empty() {
+    if ["[note:", "(note:", "[notes:", "(notes:"].iter().any(|it| lower.contains(it))
+        && plan_step::linked(words).1.is_empty()
+    {
         found.push("Write the name of the note's folder after \"note:\", and close the bracket.".into());
     }
     found
@@ -142,6 +178,18 @@ mod tests {
         assert_eq!(lines, [2, 4, 7, 8, 9, 10, 10, 11, 13], "{found:#?}");
         assert_eq!(found[1].1, "There's nothing under \"Empty\".");
         assert_eq!(found[4].1, "There's no note called \"missing\" in Town.");
+    }
+
+    #[test]
+    fn the_parts_of_a_step_are_looked_at_too() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let text = "## Walk\nSee: nothing yet\n- Fill the puddles\n  Menu: Tools > Rain\n  Wait:\n  - Wait: until the bar at the \
+                    bottom is full\n  See: `go 1 is wrong\n  See: it rains [note: missing]\n- See: alone";
+        let found: Vec<_> = store.check_plan("Town", text).into_iter().map(|it| (it.line, it.words)).collect();
+        let lines: Vec<_> = found.iter().map(|(line, _)| *line).collect();
+        assert_eq!(lines, [2, 5, 6, 7, 8, 9], "{found:#?}");
+        assert_eq!(found[1].1, "There's nothing after \"Wait:\".");
     }
 
     #[test]

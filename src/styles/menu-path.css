@@ -1,0 +1,49 @@
+/* The way through a menu, as a row of keys. */
+.menu-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-path li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.menu-path b {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 30px;
+  padding: 0 11px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  background: var(--bg-raised);
+  border-radius: 5px;
+}
+
+/* The room above and below is for letters like g, which would be cut off. */
+.menu-path span {
+  padding: 5px 0;
+  overflow: hidden;
+  text-box: trim-both cap alphabetic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-path li:last-child b {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg-panel));
+}
+
+.menu-path .then {
+  color: var(--text-faint);
+}

@@ -31,3 +31,12 @@
     display: none;
   }
 }
+
+@container (max-width: 290px) {
+  .side .drawing {
+    right: 8px;
+    bottom: 8px;
+    height: 23px;
+    padding: 1.5px 8px 0;
+  }
+}

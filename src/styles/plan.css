@@ -236,11 +236,6 @@
 
 .plan .side {
   width: 100%;
-  max-height: max(110px, 100vh - 420px);
-}
-
-.plan .pair.alone .side {
-  max-height: max(110px, 100vh - 370px);
 }
 
 .body h1 code {
@@ -298,6 +293,15 @@
 
 .body .lead {
   margin-top: 10px;
+}
+
+/* It's the same for each step of the section, so it stands back. */
+.body .about {
+  margin-top: 26px;
+}
+
+.body .about p {
+  color: var(--text-muted);
 }
 
 .so-far {

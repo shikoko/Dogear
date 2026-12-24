@@ -61,6 +61,23 @@ const STEP = {
 
 export const StepDots = ({ kind }: { kind: keyof typeof STEP }) => <Dots rows={STEP[kind]} size={18 / 7} />;
 
+/** The parts of a step: a pointer for the menu, an hourglass for the wait, and an eye for what you should see. */
+const PART = {
+  menu: [".#.....", ".##....", ".###...", ".####..", ".#####.", ".#.##..", "....##."],
+  wait: ["#######", ".#...#.", "..###..", "...#...", "..#.#..", ".#.#.#.", "#######"],
+  see: STATUS.check,
+};
+
+export const PartDots = ({ kind, small = false }: { kind: keyof typeof PART; small?: boolean }) =>
+  small ? (
+    <Dots rows={PART[kind].map((row) => row.replaceAll(".", " "))} size={13 / 7} className={`part-${kind}`} />
+  ) : (
+    <Dots rows={PART[kind]} size={18 / 7} className={`part-${kind}`} />
+  );
+
+/** Between two menus. */
+export const ThenDots = () => <Dots rows={["#  ", " # ", "  #", " # ", "#  "]} size={13 / 7} className="then" />;
+
 export const PlanDots = ({ small = false }: { small?: boolean }) => (
   <Dots
     rows={["#.#####", ".......", "#.#####", ".......", "#.###..", ".......", "#.#####"]}

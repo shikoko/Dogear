@@ -1,51 +1,52 @@
 import type { Listed, Running } from "./api";
 import { Command } from "./Command";
 import { StepDots } from "./dots";
-import { UpdateFirst, WhereFixed } from "./FixVersion";
-import { answerable, inParts, placeOf, sectionOf } from "./lib/plans";
+import { answerable, placeOf, sectionOf, titleOf } from "./lib/plans";
 import { runningFor } from "./lib/version";
-import type { Plan, Step } from "./planApi";
 import { NoteCards } from "./NoteCards";
-import { StatusLabel } from "./StatusLabel";
-import { Tries } from "./Tries";
+import type { Plan, Step } from "./planApi";
+import { StepParts } from "./StepParts";
+import { Words } from "./Words";
 
 interface Props {
   plan: Plan;
   step: Step;
   /** The note the step checks. */
   checks: Listed | undefined;
-  /** The ones you made while testing the plan. */
+  /** The project's. */
   notes: Listed[];
+  /** The ones you made while testing the plan. */
+  made: Listed[];
   /** The versions of the apps that are running. */
   running: Running[];
+  /** Space plays the videos. */
+  keys: boolean;
   onNote: (note: Listed) => void;
+  onStep: (key: string) => void;
 }
 
 /** What a step says, and everything there is to know about it. */
-export function StepWords({ plan, step, checks, notes, running, onNote }: Props) {
+export function StepWords(props: Props) {
+  const { plan, step, checks, made, running, onNote } = props;
   const section = sectionOf(plan, step);
   const last = plan.before[step.key];
-  const fix = checks && answerable(checks) ? checks : undefined;
-  // What it checks is shown in full if there's a fix, and as one of these if there isn't.
-  const cards = [...notes.filter((it) => it.note.step === step.key), ...(checks ? [checks] : [])].filter(
-    (it, index, all) => it.id !== fix?.id && all.findIndex((other) => other.id === it.id) === index,
-  );
+  const words = titleOf(step);
+  const cards = made.filter((it) => it.note.step === step.key && it.id !== checks?.id);
   const yours = runningFor(plan.project, plan.version, running);
   return (
     <>
       <div className="where">
         {step.kind === "stop" && <Label kind="stop" words="Stop" />}
         {step.kind === "ask" && <Label kind="ask" words="Claude asks" />}
-        {step.kind === "step" && last && !fix && <Label kind="again" words="Test again" />}
-        {fix && <StatusLabel status={fix.note.status} />}
+        {step.kind === "step" && last && !(checks && answerable(checks)) && <Label kind="again" words="Test again" />}
         <small>
           {placeOf(plan, step)}
           {step.kind !== "ask" && section?.name && `, ${section.name}`}
         </small>
       </div>
-      {step.text && (
-        <h1 className={step.text.length > 90 ? "long" : undefined}>
-          {inParts(step.text).map(({ words, code }, index) => (code ? <code key={index}>{words}</code> : words))}
+      {words && (
+        <h1 className={words.length > 90 ? "long" : undefined}>
+          <Words text={words} />
         </h1>
       )}
       {step.commands.length > 0 && (
@@ -60,25 +61,14 @@ export function StepWords({ plan, step, checks, notes, running, onNote }: Props)
           This plan is for {plan.version}, and you&apos;re running {yours.versions}.
         </p>
       )}
-      {fix && !yours.older && <UpdateFirst listed={fix} apps={running} />}
       {step.kind === "stop" && <p className="lead">Claude wants to hear from you before you go on.</p>}
-      {section?.about && step.kind !== "ask" && <p className="lead">{section.about}</p>}
       {step.again && (
         <section>
           <h2>Why again</h2>
           <p>{step.again}</p>
         </section>
       )}
-      {fix && (
-        <>
-          <Tries listed={fix} />
-          <section>
-            <h2>What Claude changed</h2>
-            <p>{fix.note.fix}</p>
-            <WhereFixed listed={fix} apps={running} />
-          </section>
-        </>
-      )}
+      <StepParts {...props} />
       {last && (
         <section>
           <h2>What you said last time{last.version && last.version !== plan.version && `, in ${last.version}`}</h2>
@@ -87,8 +77,14 @@ export function StepWords({ plan, step, checks, notes, running, onNote }: Props)
       )}
       {cards.length > 0 && (
         <section>
-          <h2>{cards.length === 1 ? "Your note" : "Your notes"}</h2>
+          <h2>{cards.length === 1 ? "A note you made here" : "Notes you made here"}</h2>
           <NoteCards notes={cards} onNote={onNote} />
+        </section>
+      )}
+      {section?.about && step.kind !== "ask" && (
+        <section className="about">
+          <h2>About this part</h2>
+          <p>{section.about}</p>
         </section>
       )}
     </>

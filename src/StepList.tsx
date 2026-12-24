@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Listed } from "./api";
 import { CopyDots, StepDots } from "./dots";
-import { left, keyOf, nameOf, stateOf, stepsOf } from "./lib/plans";
+import { left, keyOf, nameOf, stateOf, stepsOf, titleOf } from "./lib/plans";
 import { when } from "./lib/notes";
 import type { Plan, Step } from "./planApi";
 import { Thumbnail } from "./Thumbnail";
@@ -93,7 +93,8 @@ function Row({ plan, step, checks, open, waits, onOpen, onTick }: RowProps) {
   }, [open]);
   const again = state === "open" && step.kind === "step" && plan.before[step.key];
   const kind = state !== "open" ? state : step.kind !== "step" ? step.kind : again ? "again" : "open";
-  const words = step.text.replaceAll("`", "") || step.commands.join(", ");
+  // A step for each of several notes is told by its note.
+  const words = (step.of > 1 && checks?.note.text) || titleOf(step).replaceAll("`", "") || step.commands.join(", ");
   const said = { done: "Done", wrong: "Wrong", skipped: "Skipped", stop: "Stop", ask: "Question", again: "Test again", open: "" };
   return (
     <div className="row" ref={row}>
@@ -102,7 +103,7 @@ function Row({ plan, step, checks, open, waits, onOpen, onTick }: RowProps) {
         className={`step is-${kind}${waits && !open ? " waits" : ""}`}
         aria-current={open}
         aria-label={said[kind] ? `${said[kind]}: ${words}` : words}
-        title={words}
+        title={step.title ? step.text : words}
         onClick={onOpen}
       >
         <StepDots kind={kind} /> <span>{words}</span>

@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   toldResults: vi.fn(),
 }));
 vi.mock("./planApi", () => api);
+vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => `asset:${path}` }));
 
 let view: NoteView;
 const writeText = vi.fn<(text: string) => Promise<void>>();
@@ -115,6 +116,18 @@ describe("the step you're on, over the app", () => {
     expect(api.goToStep).toHaveBeenCalledWith(expect.anything(), "The bench");
     await user.keyboard("{ArrowLeft}");
     expect(api.goToStep).toHaveBeenLastCalledWith(expect.anything(), "Tell Claude");
+  });
+
+  it("shows the menu, the wait, what you should see and your note", async () => {
+    const walk = step("Walk", { menu: ["Tools", "Go To", "Bakery"], wait: "a minute", see: ["the door opens"], note: "bench", turn: 1, of: 2 });
+    const note = { text: "The bench blocks the door", status: "check", fix: "Moved the bench", picture: "picture.png" };
+    const checks = { project: "Lantern", id: "bench", folder: "C:\\bench", unreadable: "", note } as NoteView["checks"];
+    await open({ on: "Walk", sections: [{ name: "", about: "", steps: [walk] }] }, { checks });
+    for (const words of ["Bakery", "a minute", "The door opens", "Note 1 of 2", "The bench blocks the door", "Moved the bench"]) {
+      expect(screen.getByText(words)).toBeTruthy();
+    }
+    expect(screen.getByText("Still wrong")).toBeTruthy();
+    expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 
   it("says when the plan is for another version of the app", async () => {

@@ -6,10 +6,21 @@ export interface Step {
   kind: "step" | "stop" | "ask";
   /** Commands in the middle of a sentence are between backticks. */
   text: string;
+  /** What to call it, if the way through a menu was found in its words. */
+  title: string;
+  /** The way through a menu, from the first one to what to choose. */
+  menu: string[];
+  /** How long it takes, in Claude's words. */
+  wait: string;
+  /** What you should see. */
+  see: string[];
   /** What there is to copy, in order. */
   commands: string[];
   /** The id of the note it checks. */
   note: string;
+  /** A step that checks several notes is one step for each: which of them this is, from 1, and how many there are. */
+  turn: number;
+  of: number;
   /** Why it has to be tested again. */
   again: string;
 }
