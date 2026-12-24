@@ -37,7 +37,8 @@ second, a still in under 0.1 s, no border around the window, and an MP4 that pla
 after Mathom: blue-black, told apart by shade and not by borders, with Google Sans, and JetBrains Mono for small capitals
 and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
 status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
-Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
+What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
+grey one (`pixels.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
 Choices made on the way:

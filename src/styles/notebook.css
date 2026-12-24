@@ -40,7 +40,6 @@ body.window-notebook,
 }
 
 .sidebar button {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -52,12 +51,12 @@ body.window-notebook,
   background: transparent;
 }
 
-.sidebar button:hover {
+.sidebar button:hover:enabled {
   background: var(--bg-panel);
 }
 
 .sidebar button[aria-pressed="true"],
-.sidebar button[aria-pressed="true"]:hover {
+.sidebar button[aria-pressed="true"]:hover:enabled {
   font-weight: 500;
   color: var(--text);
   background: var(--bg-hover);
@@ -70,13 +69,13 @@ body.window-notebook,
   font-weight: inherit;
 }
 
-.sidebar span:not(.corners) {
+.sidebar span {
   margin-left: auto;
   font: 500 13px var(--mono);
   color: var(--text-faint);
 }
 
-.sidebar button[aria-pressed="true"] span:not(.corners) {
+.sidebar button[aria-pressed="true"] span {
   color: var(--accent);
 }
 
@@ -88,7 +87,6 @@ body.window-notebook,
 }
 
 .card {
-  position: relative;
   display: flex;
   gap: 11px;
   width: 100%;
@@ -100,12 +98,12 @@ body.window-notebook,
   border-radius: 6px;
 }
 
-.card:hover {
+.card:hover:enabled {
   background: var(--bg-hover);
 }
 
 .card[aria-current="true"],
-.card[aria-current="true"]:hover {
+.card[aria-current="true"]:hover:enabled {
   background: var(--bg-raised);
 }
 

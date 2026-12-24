@@ -7,10 +7,12 @@
   --bg-hover: #191d26;
   --bg-raised: #212631;
   --bg-raised-hover: #2f343f;
+  --bg-key-hover: #454c5b;
   --text: #f7f9ff;
   --text-secondary: #c4cad7;
   --text-muted: #9ba2b3;
   --text-faint: #8a91a3;
+  --hover-light: #6b7386;
   --accent: #ffc93c;
   --accent-hover: #ffd66b;
   --accent-ink: #211700;

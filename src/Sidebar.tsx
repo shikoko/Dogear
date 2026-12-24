@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Listed } from "./api";
-import { Corners, StatusDots } from "./dots";
+import { StatusDots } from "./dots";
 import { AllIcon, GearIcon } from "./icons";
 import { type Filter, GROUPS, projects, shown } from "./lib/notes";
 
@@ -54,7 +54,6 @@ function Item({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return (
     <button type="button" aria-pressed={on} onClick={onClick}>
       {children}
-      {on && <Corners />}
     </button>
   );
 }

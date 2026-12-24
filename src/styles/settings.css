@@ -91,7 +91,7 @@ button.app.add {
   gap: 8px;
 }
 
-button.app.add:hover {
+button.app.add:hover:enabled {
   color: var(--text);
   background: var(--bg-panel);
 }
@@ -161,6 +161,10 @@ form.app.add input {
 
 .shortcut kbd {
   background: var(--bg-raised-hover);
+}
+
+.shortcut:hover kbd {
+  background: var(--bg-key-hover);
 }
 
 .shortcut.listening {

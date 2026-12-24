@@ -73,13 +73,3 @@ export const Wordmark = () => (
     label="Dogear"
   />
 );
-
-/** Marks what's chosen: a bracket of lights in each corner of what holds it, which needs `position: relative`. */
-export const Corners = () => (
-  <span className="corners" aria-hidden="true">
-    <i />
-    <i />
-    <i />
-    <i />
-  </span>
-);

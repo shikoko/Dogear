@@ -54,12 +54,13 @@
   border-radius: 0;
 }
 
-.window-buttons button:hover {
+.window-buttons button:hover:enabled {
   color: var(--text);
   background: var(--bg-raised);
 }
 
-.window-buttons .close:hover {
+.window-buttons .close:hover:enabled {
+  --light: #ffb3bb;
   background: #c42b1c;
 }
 

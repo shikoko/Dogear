@@ -1,7 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useState } from "react";
 import type { Listed } from "./api";
-import { Corners } from "./dots";
 import { type grouped, inFolder, keyOf, when } from "./lib/notes";
 import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
@@ -53,7 +52,6 @@ export function NoteList({ groups, open, onOpen, onCopy }: Props) {
                 <Tags image={!!listed.note.picture} video={!!listed.note.clip} />
                 <small>{[listed.project, when(listed.note.at)].filter(Boolean).join(", ")}</small>
               </span>
-              {keyOf(listed) === open && <Corners />}
             </button>
           ))}
         </section>

@@ -1,0 +1,54 @@
+/* A bracket of lights in each corner: yellow on what's chosen, and grey under the pointer. */
+button,
+select {
+  --light: var(--hover-light);
+  --arm: 8px;
+  --across: repeating-linear-gradient(90deg, var(--light) 0 3px, transparent 3px 5px);
+  --down: repeating-linear-gradient(180deg, var(--light) 0 3px, transparent 3px 5px);
+  --pixels:
+    var(--across) left top / var(--arm) 3px no-repeat, var(--down) left top / 3px var(--arm) no-repeat,
+    var(--across) right top / var(--arm) 3px no-repeat, var(--down) right top / 3px var(--arm) no-repeat,
+    var(--across) left bottom / var(--arm) 3px no-repeat, var(--down) left bottom / 3px var(--arm) no-repeat,
+    var(--across) right bottom / var(--arm) 3px no-repeat, var(--down) right bottom / 3px var(--arm) no-repeat;
+}
+
+button {
+  position: relative;
+}
+
+button:hover:enabled::after,
+button[aria-pressed="true"]::after,
+button[aria-current="true"]::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--pixels);
+  pointer-events: none;
+}
+
+button:hover:enabled,
+select:hover:enabled,
+button[aria-pressed="true"],
+button[aria-current="true"] {
+  border-radius: 0;
+}
+
+/* A list can't have an ::after. */
+select:hover:enabled {
+  background: var(--pixels), var(--bg-raised);
+}
+
+button[aria-pressed="true"],
+button[aria-current="true"] {
+  --light: var(--accent);
+}
+
+button.main {
+  --light: var(--accent-ink);
+}
+
+.sidebar button,
+.card,
+.app.add {
+  --arm: 13px;
+}

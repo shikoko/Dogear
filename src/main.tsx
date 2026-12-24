@@ -7,6 +7,7 @@ import { NoteBox } from "./NoteBox";
 import { Notebook } from "./Notebook";
 import "./styles/theme.css";
 import "./styles/dots.css";
+import "./styles/pixels.css";
 
 // Both of Dogear's windows open this page.
 const name = getCurrentWindow().label;

@@ -174,6 +174,12 @@ body.window-note {
   background: transparent;
 }
 
-.note .switch:hover {
+.note .switch:hover:enabled {
   color: var(--text);
+  background: transparent;
+}
+
+/* Only words, so there are no corners to mark. */
+.note .switch::after {
+  display: none;
 }
