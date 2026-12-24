@@ -106,10 +106,12 @@
 
 .branch .step {
   display: flex;
-  align-items: center;
+  /* The number stands on the same line as the words. */
+  align-items: baseline;
   gap: 7px;
   min-width: 0;
   height: 27px;
+  line-height: 27px;
   padding: 0 10px 0 8px;
   color: var(--text);
   background: var(--bg-raised);
@@ -119,7 +121,7 @@
 .branch .step::before {
   counter-increment: step;
   content: counter(step);
-  font: 500 12.33px/1 var(--mono);
+  font: 500 12.33px/27px var(--mono);
   color: var(--accent);
 }
 
