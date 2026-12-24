@@ -12,7 +12,7 @@ export function BranchBar({ branch }: { branch: Branch }) {
         <ol aria-label="Do this first">
           <li>First</li>
           {branch.steps.map((step) => (
-            <li key={step} className={step.length < 12 ? "step short" : "step"} title={step}>
+            <li key={step} className={step.length < 12 ? "to-do short" : "to-do"} title={step}>
               <span>{step}</span>
             </li>
           ))}

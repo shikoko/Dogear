@@ -56,7 +56,7 @@
 
 .branch b,
 .branch small,
-.branch .step span {
+.branch .to-do span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -104,7 +104,7 @@
   color: var(--text-muted);
 }
 
-.branch .step {
+.branch .to-do {
   display: flex;
   /* The number stands on the same line as the words. */
   align-items: baseline;
@@ -118,7 +118,7 @@
   border-radius: 4px;
 }
 
-.branch .step::before {
+.branch .to-do::before {
   counter-increment: step;
   content: counter(step);
   font: 500 12.33px/27px var(--mono);
