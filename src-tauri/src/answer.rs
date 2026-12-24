@@ -179,7 +179,8 @@ mod tests {
         let (_folder, store, id) = noted(0.0);
         let there = store.folder("Town", &id).unwrap().join("fix.png");
         fs::write(&there, PNG).unwrap();
-        let note = store.ready_to_check("Town", &id, Answer { picture: there.display().to_string(), ..fixed_it() }).unwrap();
+        let note =
+            store.ready_to_check("Town", &id, Answer { picture: there.display().to_string(), ..fixed_it() }).unwrap();
         assert_eq!((note.fix_picture.as_str(), fs::read(there).unwrap().as_slice()), ("fix.png", PNG));
     }
 
@@ -195,7 +196,9 @@ mod tests {
         let listed = store.list().remove(0);
         assert_eq!((listed.note.status, listed.note.fix.as_str()), (Status::New, ""));
         assert_eq!(fs::read_dir(&listed.folder).unwrap().count(), 2, "only note.json and note.md");
-        store.ready_to_check("Town", &id, Answer { picture, why_no_after: "No recorder".into(), ..fixed_it() }).unwrap();
+        store
+            .ready_to_check("Town", &id, Answer { picture, why_no_after: "No recorder".into(), ..fixed_it() })
+            .unwrap();
         assert_eq!(store.list()[0].note.fix_picture, "fix.png");
     }
 

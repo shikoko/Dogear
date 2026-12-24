@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   restartToUpdate: vi.fn(),
   setAutoUpdate: vi.fn(),
   setBetas: vi.fn(),
+  connection: vi.fn(),
   onChanged: vi.fn(),
 }));
 vi.mock("./api", () => api);
@@ -45,6 +46,7 @@ beforeEach(() => {
   api.onChanged.mockResolvedValue(() => {});
   api.onShortcut.mockResolvedValue(() => {});
   api.notes.mockResolvedValue([]);
+  api.connection.mockResolvedValue({ claude: "off", other: "", claudeUsed: "", another: null, settings: "", message: "" });
   api.openApps.mockResolvedValue([
     { exe: "lantern.exe", title: "Lantern" },
     { exe: "paint.exe", title: "Untitled" },

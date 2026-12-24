@@ -1,6 +1,7 @@
 import * as api from "./api";
 import { AddApp } from "./AddApp";
 import { AppCard } from "./AppCard";
+import { Connect } from "./Connect";
 import { PlanShortcut } from "./PlanShortcut";
 import { Shortcuts } from "./Shortcuts";
 import { Updates } from "./Updates";
@@ -56,6 +57,8 @@ export function Settings({ now, change }: Props) {
           <strong className="folder">{now.folder}</strong>
         </div>
       </div>
+
+      <Connect />
 
       <Updates update={now.update} auto={settings.autoUpdate} change={change} />
     </main>

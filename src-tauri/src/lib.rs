@@ -6,6 +6,7 @@ pub mod app;
 pub mod capture;
 pub mod clip;
 mod commands;
+mod connect;
 pub mod error;
 mod fix_files;
 mod follow;

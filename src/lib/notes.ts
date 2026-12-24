@@ -84,3 +84,12 @@ export function when(at: string, now = new Date()): string {
   const year = made.getFullYear() === now.getFullYear() ? undefined : "numeric";
   return made.toLocaleDateString([], { day: "numeric", month: "short", year });
 }
+
+/** When something was last used: "5 minutes ago" within the hour, or else as `when` says it. */
+export function ago(at: string, now = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
+  const said = when(at, now);
+  return said === "Yesterday" ? "yesterday" : /:/.test(said) ? `at ${said}` : `on ${said}`;
+}

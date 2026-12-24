@@ -13,7 +13,7 @@ import { clip } from "./clip.mjs";
 import { draw } from "./draw.mjs";
 import { hero } from "./hero.mjs";
 import { drawing } from "./drawing.mjs";
-import { FRAMES, NOW, fixed, notListed, noteBox, noting, overview } from "./made-up.mjs";
+import { FRAMES, NOW, connection, fixed, notListed, noteBox, noting, overview } from "./made-up.mjs";
 
 const images = fileURLToPath(new URL("../", import.meta.url));
 const { address, close } = await serve();
@@ -31,7 +31,7 @@ async function open(path, width, height, { notes = noting, box = small, scale = 
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await context.clock.setFixedTime(NOW);
-  await context.addInitScript(standIn, { notes, overview, noteBox: box, pictures, frames: FRAMES });
+  await context.addInitScript(standIn, { notes, overview, connection, noteBox: box, pictures, frames: FRAMES });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error));
   await page.goto(`${address}${path}`);
