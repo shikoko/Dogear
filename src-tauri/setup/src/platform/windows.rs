@@ -44,11 +44,26 @@ pub fn installs() -> Vec<Installed> {
 }
 
 pub fn running() -> bool {
-    Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq dogear.exe", "/FO", "CSV", "/NH"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).to_ascii_lowercase().contains("\"dogear.exe\""))
+    is_open("dogear.exe")
+}
+
+/// Whether a program is open. The one an AI works through (`dogear.exe mcp`) doesn't count: it has
+/// no window or icon to quit it from, and the installer and the uninstaller close it themselves.
+pub(crate) fn is_open(program: &str) -> bool {
+    let said = |command: &mut Command| {
+        let output = command.creation_flags(CREATE_NO_WINDOW).output();
+        output.map(|output| String::from_utf8_lossy(&output.stdout).to_ascii_lowercase()).unwrap_or_default()
+    };
+    let filter = format!("IMAGENAME eq {program}");
+    if !said(Command::new("tasklist").args(["/FI", &filter, "/FO", "CSV", "/NH"])).contains(&format!("\"{program}\"")) {
+        return false;
+    }
+    let script = format!(
+        "$all = @(Get-CimInstance Win32_Process -Filter \"Name = '{program}'\"); \
+         if ($all -and -not ($all | Where-Object {{ $_.CommandLine -notmatch ' mcp\\s*$' }})) {{ 'only for an AI' }}"
+    );
+    !said(Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]))
+        .contains("only for an ai")
 }
 
 /// The installer, written where it can run from.
