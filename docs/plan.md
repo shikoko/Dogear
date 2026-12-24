@@ -35,7 +35,7 @@ All in `src-tauri/src`, with tests:
 | `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say that one is ready to check, send a test plan and read how it went |
 | `answer.rs`, `after.rs` | An AI's answer to a note, with its After picture or video copied into the note once it's been checked |
 | `turns.rs` | Lets the app and the AIs change the notes, and the answers to a plan, one at a time (`.lock`, `.lock-plans`) |
-| `connect.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
+| `connect.rs`, `find_claude.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
 editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
@@ -145,6 +145,9 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
   the next plan is made from it.
 - Claude Code's own command connects it (`claude mcp add`). Dogear reads Claude Code's settings to see whether it worked, and
   never writes them.
+- Claude Code can also be only in the Claude app, for its Code tab, with no `claude` command on the PC. The app downloads
+  each version to a folder of its own, so Dogear looks for the newest one each time (`find_claude.rs`). It reads the same
+  settings, `.claude.json` in the user's folder.
 - `.asked.json` has which AIs used Dogear and when, so that the settings can show it.
 - Updating or uninstalling Dogear closes the server too, as it's the same program. In Claude Code, `/mcp` connects it again,
   and so does a new session.
