@@ -8,6 +8,7 @@ pub mod clip;
 mod commands;
 mod connect;
 pub mod error;
+mod find_claude;
 mod fix_files;
 mod follow;
 mod gpu;

@@ -2,7 +2,6 @@
 //! it: its settings are its own, so Dogear only reads them.
 
 use std::env;
-use std::ffi::OsStr;
 use std::fs;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
@@ -16,6 +15,7 @@ use serde_json::{Value, json};
 use tauri::State;
 
 use crate::error::{Error, Result};
+use crate::find_claude::find_claude;
 use crate::mcp::Asked;
 use crate::state::Dogear;
 
@@ -153,26 +153,12 @@ fn same(program: &str, this: &Path) -> bool {
     plain(program) == plain(&this.to_string_lossy())
 }
 
-fn find_claude() -> Option<PathBuf> {
-    let home = env::home_dir();
-    let data = env::var_os("APPDATA").map(PathBuf::from);
-    claude_in(&env::var_os("PATH").unwrap_or_default(), home.as_deref(), data.as_deref())
-}
-
-/// On the PATH, or where its installers put it: a PATH from before it was installed doesn't have it.
-fn claude_in(path: &OsStr, home: Option<&Path>, data: Option<&Path>) -> Option<PathBuf> {
-    env::split_paths(path)
-        .chain(home.map(|home| home.join(".local").join("bin")))
-        .chain(data.map(|data| data.join("npm")))
-        .filter(|folder| folder.is_absolute())
-        .flat_map(|folder| ["claude.exe", "claude.cmd"].map(|name| folder.join(name)))
-        .find(|program| program.is_file())
-}
-
 fn run(claude: &Path, args: &[&str]) -> Result<()> {
     let failed = |why: &str| Error::said(format!("Claude Code couldn't do it: {why}"));
     let mut running = Command::new(claude)
         .args(args)
+        // It's only asked to change its settings, not to update itself.
+        .env("DISABLE_AUTOUPDATER", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -223,19 +209,6 @@ mod tests {
         assert!(!same(&program, Path::new(r"D:\builds\dogear.exe")));
         fs::write(&config, "{ half").unwrap();
         assert_eq!(in_config(&config), None);
-    }
-
-    #[test]
-    fn claude_code_is_found_where_its_installers_put_it() {
-        let folder = tempfile::tempdir().unwrap();
-        let (home, data) = (folder.path().join("home"), folder.path().join("data"));
-        let find = || claude_in(OsStr::new("relative"), Some(&home), Some(&data));
-        assert_eq!(find(), None);
-        for place in [data.join("npm").join("claude.cmd"), home.join(".local").join("bin").join("claude.exe")] {
-            fs::create_dir_all(place.parent().unwrap()).unwrap();
-            fs::write(&place, "").unwrap();
-            assert_eq!(find(), Some(place));
-        }
     }
 
     #[test]
