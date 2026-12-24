@@ -120,7 +120,11 @@ fn in_words(plan: &ListedPlan, section: &Section, notes: &[Listed], made: &[&Lis
 }
 
 fn step_in_words(step: &Step, answer: Option<&Answer>, notes: &[Listed], made: &[&Listed]) -> String {
-    let what = if step.text.is_empty() { step.commands.join(", ") } else { step.text.clone() };
+    let words = [step.text.clone(), step.commands.join(", "), step.menu.join(" > ")];
+    let mut what = words.into_iter().find(|words| !words.is_empty()).unwrap_or_default();
+    if step.of > 1 {
+        what += &format!(" [note: {}]", step.note);
+    }
     let Some(answer) = answer else {
         let again = if step.again.is_empty() { "" } else { " (to test again)" };
         return format!("Not yet{again}: {what}");

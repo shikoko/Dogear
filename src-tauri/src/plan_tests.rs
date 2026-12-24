@@ -1,4 +1,5 @@
 use super::*;
+use crate::plan_step::{commands_in, linked};
 
 /// Each section as "name: step | step", with S for a stop and Q for a question.
 fn outline(plan: &Plan) -> Vec<String> {
@@ -87,7 +88,7 @@ fn commands_are_only_taken_out_where_the_sentence_still_makes_sense() {
 #[test]
 fn a_note_can_be_given_by_its_path() {
     let (words, note) = linked("The bench (note: `C:\\Dogear\\Town\\2026 the-bench\\note.md`) is gone");
-    assert_eq!((words.as_str(), note.as_str()), ("The bench is gone", "2026 the-bench"));
+    assert_eq!((words.as_str(), note), ("The bench is gone", vec!["2026 the-bench".to_string()]));
 }
 
 #[test]
