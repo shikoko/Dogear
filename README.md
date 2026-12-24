@@ -114,7 +114,7 @@ Paste it to a Claude that can open files on your PC, like Claude Code. In the no
 
 Connect your AI once, and there's nothing left to copy. Open Dogear's settings, go to **Your AI** and choose **Connect
 Claude Code**. Then start a new session and say "check Dogear". Claude reads your new notes, and each fix comes back to you
-under **Check this**.
+under **Check this**. It can also send you a test plan, and read how it went.
 
 - **It works with other AI tools too,** if they take MCP servers. **Copy the settings** gives you what to paste into theirs.
   Dogear explains itself to them.
