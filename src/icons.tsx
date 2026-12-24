@@ -88,6 +88,11 @@ export const BinIcon = () => (
     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
   </Icon>
 );
+export const PencilIcon = () => (
+  <Icon>
+    <path d="M10.7 2.9l2.4 2.4-7.4 7.4-3 .6.6-3z" />
+  </Icon>
+);
 export const GearIcon = () => (
   <Icon>
     <circle cx="8" cy="8" r="2.2" />

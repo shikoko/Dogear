@@ -50,6 +50,8 @@ Each note has a picture of the window. With a video, you can also look through t
 shortcut. **Hide drawing** shows the picture without what you drew on it. The level, the position and the build are there if
 the app [tells Dogear about them](docs/telling-dogear.md). Copy one note for Claude, or all the new ones at once.
 
+Left something out? Change what you typed, or add to it. If Claude has the note already, Dogear reminds you to copy it again.
+
 ### You decide when it's fixed
 
 <p align="center">

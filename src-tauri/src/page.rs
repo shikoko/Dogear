@@ -27,7 +27,8 @@ pub fn for_claude(note: &Note) -> String {
 /// What you said, what was tried, and where it was. Claude's server (mcp.rs) gives this part too.
 pub fn what_happened(note: &Note) -> String {
     let mut page = format!("# A note from Dogear\n\n{}\n\n", quoted(&note.text));
-    for again in &note.still_wrong {
+    for (tries, again) in note.still_wrong.iter().enumerate() {
+        page += &added(note, tries);
         let fix = if again.fix.trim().is_empty() { "(it didn't say what was changed)" } else { &again.fix };
         page += &format!("## Still wrong after this fix\n\nThe fix:\n\n{}\n\n", quoted(fix));
         if !again.fix_branch.is_empty() {
@@ -50,6 +51,7 @@ pub fn what_happened(note: &Note) -> String {
             page += &format!("The seconds around it, as a video: `{}`\n\n", again.clip);
         }
     }
+    page += &added(note, note.still_wrong.len());
     if !note.still_wrong.is_empty() {
         page += "## Where it was\n\n";
     }
@@ -102,6 +104,13 @@ pub fn what_happened(note: &Note) -> String {
     page
 }
 
+/// What the person added once this many fixes hadn't done it. If a fix was taken back since, what came after it goes
+/// with the last one that's left.
+fn added(note: &Note, tries: usize) -> String {
+    let then = note.added.iter().filter(|it| it.tries.min(note.still_wrong.len()) == tries);
+    then.map(|it| format!("The person added this later, at {}:\n\n{}\n\n", it.at, quoted(&it.text))).collect()
+}
+
 /// How to answer in the note's own files.
 fn how_to_answer(note: &Note) -> String {
     let mut page = String::from(
@@ -118,7 +127,8 @@ fn how_to_answer(note: &Note) -> String {
     }
     page += if note.wants_video() { SHOW_A_VIDEO } else { SHOW_A_PICTURE };
     page += &format!("\n\n{A_PREVIEW}");
-    page += "\n\nFinish that file before you change `note.json`. Leave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
+    page += "\n\nFinish that file before you change `note.json`. If `unread` is `true` in there, the person changed the note while you \
+             worked: read this file again first, as the fix may have to do more. Leave the rest of the file as it is. The person who wrote the note checks it and closes it: never set \
              `fixed` yourself.\n\n\
              If you want the person to try something, write it as a test plan that Dogear shows them, with steps to tick \
              off and commands to copy: `../plans/how-to-write-one.md` says how.\n";
@@ -158,7 +168,7 @@ fn quoted(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::note::Again;
+    use crate::note::{Added, Again};
 
     #[test]
     fn claude_is_told_what_you_said_and_how_to_answer() {
@@ -166,7 +176,7 @@ mod tests {
         let page = for_claude(&note);
         assert!(page.contains("> Two\n> lines"));
         assert!(page.contains("The 10 seconds before that"));
-        assert!(page.contains("`\"check\"`"));
+        assert!(page.contains("`\"check\"`") && page.contains("If `unread` is `true`"));
         assert!(!page.contains("Still wrong"));
         let only_a_picture = for_claude(&Note { clip_seconds: 0.0, ..note });
         assert!(only_a_picture.contains("picture.png") && !only_a_picture.contains("frames/"));
@@ -241,5 +251,25 @@ mod tests {
         assert!(page.contains("`still-wrong-1.png`") && !page.contains("Test plan:"));
         let testing = Note { plan: "rain".into(), step: "look".into(), ..Note::default() };
         assert!(for_claude(&testing).contains("`../plans/rain.md`, at the step \"look\""));
+    }
+
+    #[test]
+    fn claude_is_told_what_was_added_and_after_which_fix() {
+        let adding = |text: &str, tries| Added { text: text.into(), at: "today".into(), tries };
+        let again = Again { fix: "Moved it".into(), text: "Still there".into(), ..Again::default() };
+        let mut note = Note {
+            text: "Blocked".into(),
+            added: vec![adding("After loading", 0), adding("The lamp too", 1)],
+            still_wrong: vec![again],
+            ..Note::default()
+        };
+        let order = |note: &Note, words: &[&str]| {
+            let page = for_claude(note);
+            let at: Vec<_> = words.iter().map(|words| page.find(&format!("> {words}")).unwrap()).collect();
+            assert!(at.is_sorted(), "{page}");
+        };
+        order(&note, &["Blocked", "After loading", "Moved it", "Still there", "The lamp too"]);
+        note.still_wrong.clear();
+        order(&note, &["Blocked", "After loading", "The lamp too"]);
     }
 }

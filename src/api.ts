@@ -107,6 +107,14 @@ export interface Again {
   clip?: string;
 }
 
+/** Something you added to a note after you made it. */
+export interface Added {
+  text: string;
+  at: string;
+  /** How many fixes hadn't done it by then. */
+  tries?: number;
+}
+
 /** A note, and where it is. `unreadable` says why, if its file can't be read. */
 export interface Listed {
   project: string;
@@ -117,6 +125,10 @@ export interface Listed {
   fixStamp?: number;
   note: {
     text: string;
+    /** What you added later, the oldest first. */
+    added?: Added[];
+    /** You changed the note after Claude got it. */
+    unread?: boolean;
     status: Status;
     fix: string;
     /** The git branch the fix is on. */
@@ -167,6 +179,11 @@ export const notes = () => invoke<Listed[]>("notes");
 export const givenToClaude = (note: Which) => invoke<void>("given_to_claude", which(note));
 export const closeNote = (note: Which) => invoke<void>("close_note", which(note));
 export const sendBack = (note: Which, text: string) => invoke<void>("send_back", { ...which(note), text });
+/** Changes what you said. */
+export const editNote = (note: Which, text: string) => invoke<void>("edit_note", { ...which(note), text });
+export const addToNote = (note: Which, text: string) => invoke<void>("add_to_note", { ...which(note), text });
+/** Changes the addition with this number, from 0. No text removes it. */
+export const editAdded = (note: Which, at: number, text: string) => invoke<void>("edit_added", { ...which(note), at, text });
 /** Takes back `closeNote` or `sendBack`. */
 export const checkAgain = (note: Which) => invoke<void>("check_again", which(note));
 export const deleteNote = (note: Which) => invoke<void>("delete_note", which(note));

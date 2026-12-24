@@ -24,6 +24,7 @@ All in `src-tauri/src`, with tests:
 | `saving.rs` | Lets Quit and an update wait until every note has its picture and clip |
 | `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
+| `edit.rs`, `src/Additions.tsx`, `src/WordsBox.tsx` | Changing what you said in a note after it's made, and adding to it |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
@@ -61,6 +62,16 @@ open note beside it, with a big picture and the clip's frames.
 An open note has your sentence under the pictures, then what Claude changed, then the details in a group (`Details.tsx`):
 the app, when, the build, the level and the position. What isn't known has no row. A project nobody named, in an app that
 says where you are, is called what its window says, without what's in brackets at the end. `note.md` keeps the full title.
+
+**Changing a note after it's made.** Bogdan asked for it on 2026-12-24, and chose a pencil after the sentence, with **Add to
+this note** under it. Both work on a note that's new or with Claude. In **Check this**, **Still wrong** is the way to say more.
+
+- What you add is kept apart from the sentence, in `added`, with its time and after how many fixes you said it. So Claude can
+  tell what's new. The pencil changes an addition too, and an empty one is removed.
+- A change to a note that Claude has already sets `unread`. The open note says so, and **Copy again** turns yellow. Copying the
+  note or reading it over MCP clears it. Until then `ready_to_check` refuses the answer, and asks the AI to read the note again.
+- The folder keeps its name, because plans and copied messages point to it. If the note was made at a step of a test plan, the
+  step's answer gets the new words.
 
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
 chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
@@ -189,7 +200,7 @@ Choices made on the way:
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
   needs nothing from Dogear. It's always in `Dogear\.live` in the signed-in user's own folder, even when `DOGEAR_HOME` puts the
   notes elsewhere, and its paths are read again for every note. What can't be read is said in the note, under `problem`. Only apps on the list are listened to, and never while recording is paused.
-- The copied message has your whole sentence. A button above the notes
+- The copied message has your whole sentence, and what you added later. A button above the notes
   copies all the new ones together, with one button for each project: a message goes to one Claude.
 - Claude is asked for a real picture of the fix in the running app (`fixPicture`). The open note shows it beside yours, as
   Before and After. If the note goes back, the picture is kept with that try.

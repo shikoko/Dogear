@@ -24,6 +24,12 @@ pub enum Status {
 pub struct Note {
     /// What you said, in your words.
     pub text: String,
+    /// What you added later, the oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub added: Vec<Added>,
+    /// You changed it after Claude got it, and Claude hasn't read that yet.
+    #[serde(skip_serializing_if = "is_false", deserialize_with = "yes")]
+    pub unread: bool,
     pub status: Status,
     /// What was changed to fix it, in Claude's words.
     pub fix: String,
@@ -96,6 +102,17 @@ pub struct Note {
     /// Anything else in the file (added by hand, or by a later version) is left as it is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Something you added to a note after you made it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Added {
+    pub text: String,
+    /// When, with the time zone.
+    pub at: String,
+    /// How many fixes hadn't done it by then.
+    pub tries: usize,
 }
 
 /// A fix that didn't do it, and what you said about it.

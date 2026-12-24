@@ -79,7 +79,7 @@ pub(crate) fn write(folder: &Path, note: &Note) -> Result<()> {
     write_whole(&folder.join("note.json"), &serde_json::to_vec_pretty(note)?)
 }
 
-fn write_page(folder: &Path, note: &Note) -> Result<()> {
+pub(crate) fn write_page(folder: &Path, note: &Note) -> Result<()> {
     // note.md says that this is there. The note matters more, so it's written either way.
     let _ = write_guide_beside(folder);
     write_whole(&folder.join("note.md"), for_claude(note).as_bytes())
@@ -96,6 +96,7 @@ pub(crate) fn change_in(folder: &Path, change: impl FnOnce(&mut Note)) -> Result
 /// It's Claude's now, and note.md asks for what this version of Dogear asks for.
 fn to_claude(note: &mut Note) {
     note.status = Status::Claude;
+    note.unread = false;
     note.asked_for_video = note.wants_video();
 }
 

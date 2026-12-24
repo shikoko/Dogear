@@ -7,6 +7,7 @@ pub mod capture;
 pub mod clip;
 mod commands;
 mod connect;
+mod edit;
 pub mod error;
 mod find_claude;
 mod fix_files;

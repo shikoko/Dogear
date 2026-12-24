@@ -88,6 +88,33 @@ pub fn send_back(app: AppHandle, dogear: State<'_, Dogear>, project: String, id:
     changed(&app)
 }
 
+/// Changes what you said.
+#[tauri::command(async)]
+pub fn edit_note(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String, text: String) -> Result<()> {
+    dogear.store.edit(&project, &id, &text)?;
+    changed(&app)
+}
+
+#[tauri::command(async)]
+pub fn add_to_note(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String, text: String) -> Result<()> {
+    dogear.store.add(&project, &id, &text, Local::now())?;
+    changed(&app)
+}
+
+/// Changes what you added, or removes it if there's no text.
+#[tauri::command(async)]
+pub fn edit_added(
+    app: AppHandle,
+    dogear: State<'_, Dogear>,
+    project: String,
+    id: String,
+    at: usize,
+    text: String,
+) -> Result<()> {
+    dogear.store.edit_added(&project, &id, at, &text)?;
+    changed(&app)
+}
+
 #[tauri::command(async)]
 pub fn delete_note(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
     dogear.store.bin(&project, &id)?;

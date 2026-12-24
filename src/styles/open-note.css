@@ -93,6 +93,54 @@
   padding: 14px 22px 24px;
 }
 
+/* Your words, with a pencil after them. */
+.said {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.body .said h1 {
+  margin: 0;
+}
+
+.said .quiet {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  /* In the middle of the first line. */
+  margin: calc((1lh - 28px) / 2) 0;
+  padding: 0;
+}
+
+.said .quiet:not(:hover) {
+  color: var(--text-faint);
+}
+
+.said:has(h1) {
+  margin-top: 12px;
+  font-size: 28px;
+  line-height: 1.17;
+}
+
+.said:has(h1.long) {
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.add-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  /* Its plus is under the words, and not its edge. */
+  margin: 10px 0 0 -9px;
+  padding: 0 11px 0 9px;
+  font-size: 14px;
+}
+
 .body h1 {
   margin: 12px 0 0;
   overflow-wrap: anywhere;
@@ -159,6 +207,15 @@
   margin-top: 18px;
 }
 
+/* An open note can be taller than the window, and what to do next has to be in sight. */
+.body > .actions {
+  position: sticky;
+  bottom: 0;
+  margin: 6px 0 -24px;
+  padding: 12px 0 24px;
+  background: var(--bg-panel);
+}
+
 .actions button:not(.pixel) {
   display: flex;
   align-items: center;
@@ -174,19 +231,6 @@
 
 .actions span {
   color: var(--text-secondary);
-}
-
-.still-wrong textarea {
-  display: block;
-  width: 100%;
-  height: 84px;
-  margin-top: 18px;
-  padding: 10px 13px;
-  resize: vertical;
-}
-
-.still-wrong .actions {
-  margin-top: 10px;
 }
 
 .where {

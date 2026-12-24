@@ -28,12 +28,12 @@
 }
 
 .answer .actions,
-.answer .still-wrong textarea {
+.answer .words-box textarea {
   flex-wrap: nowrap;
   margin-top: 0;
 }
 
-.answer .still-wrong .actions {
+.answer .words-box .actions {
   margin-top: 10px;
 }
 
