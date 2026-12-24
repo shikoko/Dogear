@@ -23,13 +23,6 @@ export function tally(plan: Plan): Record<State, number> {
   return found;
 }
 
-/** Each project's newest plan, which is the one to test, by the projects' names. */
-export function current(plans: Plan[]): Plan[] {
-  const found = new Map<string, Plan>();
-  for (const plan of plans) if (!found.has(plan.project)) found.set(plan.project, plan);
-  return [...found.values()].sort((a, b) => a.project.localeCompare(b.project));
-}
-
 /** "Step 6 of 13", or "Question 1 of 2". */
 export function placeOf(plan: Plan, step: Step): string {
   const ask = step.kind === "ask";

@@ -12,7 +12,7 @@ const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText(
 
 async function openPlan(page: Page, answers: Parameters<typeof openPage>[1] = notebook) {
   await openPage(page, answers);
-  await page.getByRole("navigation").getByRole("button", { name: /^Lantern/ }).first().click();
+  await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).first().click();
 }
 
 test("a plan is tested from the first step to the results", async ({ page, context }) => {

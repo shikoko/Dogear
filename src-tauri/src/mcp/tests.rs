@@ -9,6 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use super::*;
 use crate::note::Note;
 use crate::plans::Verdict;
+use crate::settings::Settings;
 
 struct Agent {
     folder: tempfile::TempDir,
@@ -167,6 +168,25 @@ fn the_version_is_only_asked_for_where_there_are_versions() {
     let fixed = json!({ "note": with, "fix": "Added a lamp.", "version": "0.4.13", "why_no_after": "It's night." });
     assert!(agent.call("ready_to_check", fixed).0);
     assert_eq!(agent.store.one("Lantern Town", id).unwrap().note.fix_version, "0.4.13");
+}
+
+#[test]
+fn a_project_can_be_asked_for_by_the_name_the_person_gave_it() {
+    let mut agent = Agent::new();
+    let name = agent.note("Someeditor", "Too dark", 0.0);
+    agent.note("Paintbox", "Too bright", 0.0);
+    let mut settings = Settings::default();
+    settings.call("Someeditor", "Lantern Town", agent.folder.path()).unwrap();
+    settings::save(agent.folder.path(), &settings).unwrap();
+    for asked in ["Lantern Town", "someeditor"] {
+        let (_, list) = agent.call("list_notes", json!({ "project": asked }));
+        assert!(list.starts_with("1 note.") && list.contains(&format!("`{name}`: new")), "{list}");
+        assert!(list.contains("The person calls the project `Someeditor` \"Lantern Town\"."), "{list}");
+        assert!(agent.call("send_plan", json!({ "project": asked, "plan": "# Rain\n\n- Look up\n" })).0, "{asked}");
+    }
+    assert_eq!(agent.store.plans().iter().map(|plan| plan.project.as_str()).collect::<Vec<_>>(), ["Someeditor"]);
+    let (_, none) = agent.call("list_notes", json!({ "project": "Nowhere" }));
+    assert!(none.contains("Paintbox, Someeditor (the person calls it Lantern Town)"), "{none}");
 }
 
 #[test]

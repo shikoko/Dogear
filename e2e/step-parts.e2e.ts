@@ -21,7 +21,7 @@ const notes: Listed[] = NOTES.map((it) => ({ ...it, project: PLAN.project, note:
 
 async function openPlan(page: Page) {
   await openPage(page, { label: "notebook", overview: OVERVIEW, notes, plans: [plan] });
-  await page.getByRole("navigation").getByRole("button", { name: /^Lantern/ }).first().click();
+  await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).first().click();
 }
 
 for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) {

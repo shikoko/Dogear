@@ -112,6 +112,16 @@ export const VideoDots = ({ size = 13 / 7 }: { size?: number }) => (
   <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={size} className="video" />
 );
 
+/** There are others to choose from. */
+export const ChooseDots = () => (
+  <Dots rows={["   #   ", "  # #  ", " #   # ", "       ", " #   # ", "  # #  ", "   #   "]} size={13 / 7} />
+);
+
+/** Something to check, small enough for a row that has a name and a number. */
+export const EyeDots = () => (
+  <Dots rows={STATUS.check.map((row) => row.replaceAll(".", " "))} size={13 / 7} className="status-check" />
+);
+
 export const PencilDots = () => (
   <Dots rows={["     ##", "    ###", "   ### ", "  ###  ", " ###   ", "###    ", "##     "]} size={13 / 7} className="pencil" />
 );

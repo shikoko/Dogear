@@ -33,10 +33,11 @@ const writeText = vi.fn<(text: string) => Promise<void>>();
 
 beforeEach(() => {
   for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
-  const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }] };
+  const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }], names: {} };
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
   api.overview.mockResolvedValue({ settings, folder: "", recording: null, waitingFor: null, secondsRange: [3, 30], running: [], update: { stage: "idle" }, ...problems });
   api.onChanged.mockResolvedValue(() => {});
+  localStorage.clear();
   // As in newer browsers, which return a promise.
   Element.prototype.scrollIntoView = vi.fn(async () => {});
   writeText.mockReset().mockResolvedValue(undefined);
@@ -63,6 +64,7 @@ describe("the notebook", () => {
 
   it("shows one project's notes", async () => {
     const user = await open(NEW, CHECK);
+    await user.click(button("All projects"));
     await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^Lantern/ }));
     expect(title()).toBe("The bench blocks the door");
     expect(screen.queryByText("The lamp is too bright")).toBeNull();
@@ -114,7 +116,7 @@ describe("the notebook", () => {
     api.notes.mockResolvedValue([{ ...NEW, note: { ...NEW.note, status: "claude" } }, CHECK]);
     await user.click(button("Copy 1 new for Claude"));
     await screen.findByText("Copied 1 note from Lantern. Paste it to Claude.");
-    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^All/ }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^All \d/ }));
     expect(screen.queryByText(/^Copied 1 note/)).toBeNull();
   });
 

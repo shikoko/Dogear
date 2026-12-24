@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Listed } from "./api";
 import { CopyButton } from "./CopyButton";
+import { useNameOf } from "./useNameOf";
 import { appName, buildOf, dayAndTime, levelOf, positionOf } from "./lib/details";
 import "./styles/details.css";
 
@@ -23,13 +24,14 @@ const Row = ({ name, full, children }: RowProps) =>
 /** Where and when a note was made. */
 export function Details({ listed }: { listed: Listed }) {
   const { note } = listed;
+  const name = useNameOf()(listed.project);
   const [level, position, build] = [levelOf(note), positionOf(note), buildOf(note)];
   const few = !level && !position && !build && !note.branch;
   return (
     <div className={few ? "details few" : "details"}>
       <dl>
         <Row name="App" full={note.window || undefined}>
-          {appName(listed)}
+          {appName(listed, name)}
         </Row>
         <Row name="When" full={note.at && new Date(note.at).toLocaleString()}>
           {note.at && dayAndTime(note.at)}

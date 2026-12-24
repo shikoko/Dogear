@@ -179,7 +179,8 @@ impl Follower {
             Say::Nothing => Recording::default(),
             Say::Waiting => Recording { waiting: Some(window), ..Recording::default() },
             Say::Problem => {
-                let project = settings.project(&window.exe).unwrap_or(&window.exe);
+                let project =
+                    settings.project(&window.exe).map_or(window.exe.as_str(), |folder| settings.name_of(folder));
                 Recording { problem: format!("{project}: {problem}"), ..Recording::default() }
             }
         };

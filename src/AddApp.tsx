@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import * as api from "./api";
 import { PlusIcon } from "./icons";
 import { suggestedProject } from "./lib/names";
+import { useNameOf } from "./useNameOf";
 import "./styles/pixel-button.css";
 
 interface Props {
@@ -19,6 +20,7 @@ export function AddApp({ listed, onAdd }: Props) {
   const [open, setOpen] = useState<api.Target[] | null>(null);
   const [picked, setPicked] = useState("");
   const [project, setProject] = useState("");
+  const nameOf = useNameOf();
 
   const look = () => void api.openApps().then(setOpen);
   useEffect(() => {
@@ -39,7 +41,8 @@ export function AddApp({ listed, onAdd }: Props) {
     const window = windows.find((window) => name(window) === next);
     // A program shared by a game and its editor says nothing about the project: the title does.
     const shares = windows.filter((other) => other.exe === window?.exe).length > 1;
-    setProject(suggestedProject((shares ? window?.title.split(" - ")[0] : window?.exe) ?? ""));
+    const known = listed.map((rule) => nameOf(rule.project));
+    setProject(suggestedProject((shares ? window?.title.split(" - ")[0] : window?.exe) ?? "", known));
   }
 
   async function add(event: FormEvent) {

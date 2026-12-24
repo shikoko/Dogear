@@ -2,13 +2,16 @@ import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { CopyDots } from "./dots";
 import { copyText } from "./lib/clipboard";
 import { addPlan, planGuide } from "./planApi";
+import { useNameOf } from "./useNameOf";
 import "./styles/open-note.css";
 import "./styles/pixel-button.css";
 import "./styles/plan.css";
 
 interface Props {
-  /** The names there are. */
+  /** The ones there are. */
   projects: string[];
+  /** The one that's showing. */
+  current: string | null;
   change: (asked: Promise<void>) => Promise<boolean>;
   onAdded: (project: string) => void;
 }
@@ -19,10 +22,11 @@ const forAgent = (guide: string) =>
   `Dogear shows it to me step by step, over the app too. This file says where to save it and how to write it:\n\n${guide}`;
 
 /** Takes a plan you paste, or tells your agent how to save its plans here. */
-export function AddPlan({ projects, change, onAdded }: Props) {
+export function AddPlan({ projects, current, change, onAdded }: Props) {
   const [text, setText] = useState("");
-  const [project, setProject] = useState(projects[0] ?? "");
+  const [project, setProject] = useState(current ?? projects[0] ?? "");
   const [copied, setCopied] = useState(false);
+  const nameOf = useNameOf();
 
   async function add(event?: FormEvent) {
     event?.preventDefault();
@@ -55,8 +59,10 @@ export function AddPlan({ projects, change, onAdded }: Props) {
           <span>Project</span>
           {projects.length > 0 ? (
             <select value={project} onChange={(event) => setProject(event.target.value)}>
-              {projects.map((name) => (
-                <option key={name}>{name}</option>
+              {projects.map((it) => (
+                <option key={it} value={it}>
+                  {nameOf(it)}
+                </option>
               ))}
             </select>
           ) : (

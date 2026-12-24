@@ -14,7 +14,7 @@ All in `src-tauri/src`, with tests:
 | `clip.rs` | Makes `clip.mp4` (H.264, Windows' own encoder), and picks up to 8 pictures from the clip for Claude |
 | `note.rs`, `page.rs` | A note's `note.json`, and `note.md`, which tells Claude what was said and how to answer |
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
-| `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
+| `settings.rs` | The shortcut, the clip's length, which app belongs to which project, and what you call a project |
 | `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
 | `icon.rs`, `tools/icons/` | The icon, a dog with one yellow ear, drawn for each size, and the size that fits the screen's scaling |
 | `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop. `say` tells an app that's opening or closing from one that can't be recorded |
@@ -58,6 +58,17 @@ grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one o
 pixels on the left (`Verdict.tsx`). The buttons that copy for Claude, and the ones in the
 settings, have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
+
+**The sidebar is about one project at a time,** with its test plans and its notes. Bogdan asked for that on 2026-12-24, and
+chose a switch at the top (`ProjectSwitch.tsx`) over every project under each other. The switch lists the others, with how
+many notes each has to check, and **All projects**. Dogear opens with the one you chose last. With only one project there's
+nothing to choose. The plans are listed by their titles: the newest, and older ones with steps left, three at most. The
+page of a plan has the rest.
+
+**A project has the name you give it,** with the pencil beside it. A game run from the Unreal editor was called
+"Unrealeditor", as the editor is its program. Dogear suggests what the game's window says. The name is in `settings.json`
+(`names`), and the project's folder keeps its own, as an AI may have been told that path. Over MCP both names work. Another
+program of the same app, like the finished game, is suggested the same project when you add it.
 
 An open note has your sentence under the pictures, then what Claude changed, then the details in a group (`Details.tsx`):
 the app, when, the build, the level and the position. What isn't known has no row. A project nobody named, in an app that
@@ -125,7 +136,7 @@ steps, the commands, the points to stop at and the questions.
 - The plan is the agent's file and the answers are Dogear's, `<name>.json` beside it, so neither writes over the other. A
   step is known by its words, without its commands. Change the words and it's a new step.
 - There's one plan for each branch, because an agent would otherwise write a new one for every build. Pasting a plan for a
-  branch that has one updates it. The notebook shows the project's newest plan, and the others under it. Dogear never
+  branch that has one updates it. The sidebar has the project's newest plan, and the ones with steps left. Dogear never
   deletes one by itself.
 - After a new build only some steps open again: the ones with a new `[again: …]`, and a wrong one whose note Claude has set
   to `check`. They show what you said the last time, and in which version.
@@ -283,6 +294,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Where the note box goes with two screens, and with screens scaled differently.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
 - Dragging the window by Dogear's name.
+- Choosing and naming a project in the real app, and adding a finished game beside its editor.
 - Test plans in the real app, beyond what GitHub's Windows machine does: Alt+A over a full-screen game, the game back in
   front after a command is copied, and a plan that an agent writes while Dogear is open.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.

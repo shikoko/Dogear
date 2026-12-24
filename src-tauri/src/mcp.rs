@@ -77,7 +77,8 @@ impl Server {
     #[tool(annotations(title = "List notes", read_only_hint = true, open_world_hint = false))]
     fn list_notes(&self, Parameters(asked): Parameters<ListNotes>, from: RequestContext<RoleServer>) -> String {
         self.was_asked(&from);
-        pages::list(&self.store.list(), asked.project.as_deref(), asked.show, asked.skip)
+        let settings = settings::look(self.store.root());
+        pages::list(&self.store.list(), &settings, asked.project.as_deref(), asked.show, asked.skip)
     }
 
     /// Gives everything about one Dogear note: what the person typed, where and when it was, which build,

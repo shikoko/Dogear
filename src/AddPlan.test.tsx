@@ -22,7 +22,7 @@ afterEach(cleanup);
 function open(projects: string[]) {
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-  render(<AddPlan projects={projects} change={change} onAdded={onAdded} />);
+  render(<AddPlan projects={projects} current={null} change={change} onAdded={onAdded} />);
   return user;
 }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { plan, step } from "../testPlan";
-import { besides, copyResults, current, inParts, left, nameOf, placeOf, tally, titleOf } from "./plans";
+import { besides, copyResults, inParts, left, nameOf, placeOf, tally, titleOf } from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
 vi.mock("../planApi", () => api);
@@ -28,12 +28,6 @@ describe("a plan", () => {
     expect(nameOf(plan())).toBe("feature/rain");
     expect(nameOf(plan({ branch: "" }))).toBe("Rainy evenings");
     expect(nameOf(plan({ branch: "", title: "" }))).toBe("rainy-evenings");
-  });
-
-  it("is the one to test if it's its project's newest", () => {
-    const older = plan({ name: "older" });
-    const garden = plan({ project: "Garden" });
-    expect(current([plan(), garden, older])).toEqual([garden, plan()]);
   });
 
   it("has steps that belong together, one for each note", () => {

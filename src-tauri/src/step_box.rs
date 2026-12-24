@@ -40,6 +40,10 @@ pub fn write(store: &Store, pending: &mut Pending, wrong: bool) {
 /// What the box shows. The plan is read again every time: your agent may have changed it.
 pub fn view(store: &Store, pending: &Pending, settings: &Settings) -> View {
     let mut view = pending.view(settings);
+    if pending.goes_to().is_none() {
+        let all = settings.projects(store.root());
+        view.projects = all.iter().map(|project| settings.name_of(project).to_string()).collect();
+    }
     if let Some(step) = pending.step.as_ref().filter(|_| pending.reading) {
         view.plan = store.plan(&step.project, &step.plan).ok();
         let wanted = view.plan.as_ref().map(|plan| plan.plan.version.as_str()).unwrap_or_default();

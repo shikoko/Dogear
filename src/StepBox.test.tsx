@@ -37,6 +37,7 @@ async function open(rest: Partial<Plan> = {}, box: Partial<NoteView> = {}) {
     exe: "lantern.exe",
     window: "Lantern",
     project: "Lantern",
+    projects: [],
     video: false,
     shortcut: "Alt+Q",
     again: true,
