@@ -21,6 +21,11 @@ pub fn show_notebook(app: &AppHandle) {
     }
 }
 
+/// The notebook has the keyboard.
+pub fn notebook_in_front(app: &AppHandle) -> bool {
+    app.get_webview_window(NOTEBOOK).is_some_and(|window| window.is_focused().unwrap_or(false))
+}
+
 pub fn notebook_showing(app: &AppHandle) -> bool {
     app.get_webview_window(NOTEBOOK)
         .is_some_and(|window| window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false))

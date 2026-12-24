@@ -10,7 +10,7 @@ the note box have been tried on Windows. The list of notes is new and hasn't bee
 
 1. You choose which apps Dogear may record. It never records anything else.
 2. While one of them is in front, the last 10 seconds are kept in memory, and thrown away unless you make a note.
-3. You press the shortcut, type what's wrong, and press Enter. Press the shortcut twice to keep the video too.
+3. You press the shortcut, type what's wrong, and press Enter. Press the shortcut twice to keep the video too, or give it a shortcut of its own in the settings.
 4. The note is saved as ordinary files in `Dogear` in your user folder: your words and a picture. A video adds the clip, and
    pictures from it for Claude, which can't watch video.
 5. Once Claude says it's fixed, the note moves to **Check this**, where you choose **Fixed** or **Still wrong**.

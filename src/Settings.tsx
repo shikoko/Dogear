@@ -1,7 +1,7 @@
 import * as api from "./api";
 import { AddApp } from "./AddApp";
 import { AppCard } from "./AppCard";
-import { ShortcutField } from "./ShortcutField";
+import { Shortcuts } from "./Shortcuts";
 import { Updates } from "./Updates";
 import "./styles/settings.css";
 
@@ -35,14 +35,7 @@ export function Settings({ now, change }: Props) {
 
       <h2>Making a note</h2>
       <div className="cards">
-        <div className="choice">
-          <span>Shortcut</span>
-          <ShortcutField shortcut={settings.shortcut} onChange={(keys) => void change(api.setShortcut(keys))} />
-          <p>
-            Once for an <b>image</b>. Again, while the note box is open, to add a <b>video</b>: the last{" "}
-            {settings.seconds} seconds, and the 3 after.
-          </p>
-        </div>
+        <Shortcuts settings={settings} change={change} />
         <label className="choice">
           <span>Length of a video</span>
           <select

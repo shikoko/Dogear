@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Overview } from "./api";
@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   setSeconds: vi.fn(),
   setPaused: vi.fn(),
   setShortcut: vi.fn(),
+  setVideoShortcut: vi.fn(),
+  onShortcut: vi.fn(),
   checkForUpdate: vi.fn(),
   restartToUpdate: vi.fn(),
   setAutoUpdate: vi.fn(),
@@ -24,7 +26,7 @@ vi.mock("./api", () => api);
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 
 const NOW: Overview = {
-  settings: { shortcut: "Ctrl+F9", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], autoUpdate: true },
+  settings: { shortcut: "Ctrl+F9", videoShortcut: "", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], autoUpdate: true },
   folder: "C:\\Users\\you\\Dogear",
   recording: null,
   recordingProblem: "",
@@ -38,6 +40,7 @@ beforeEach(() => {
   for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
   api.overview.mockResolvedValue(NOW);
   api.onChanged.mockResolvedValue(() => {});
+  api.onShortcut.mockResolvedValue(() => {});
   api.notes.mockResolvedValue([]);
   api.openApps.mockResolvedValue([
     { exe: "lantern.exe", title: "Lantern" },
@@ -110,6 +113,37 @@ describe("settings", () => {
     await userEvent.keyboard("{Control>}{Shift>}[KeyA]{/Shift}{/Control}");
     expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Shift+A");
     expect((await screen.findByRole("alert")).textContent).toContain("Another app already uses");
+  });
+
+  it("has one shortcut until you press a second one", async () => {
+    await openSettings();
+    expect(screen.getByRole("button", { name: "One shortcut" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Again, while the note box is open/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Two shortcuts" }));
+    expect(api.setVideoShortcut).not.toHaveBeenCalled();
+    expect(screen.getByText(/the first one still does both/)).toBeTruthy();
+    // It's listening already.
+    await userEvent.keyboard("{Alt>}[KeyW]{/Alt}");
+    expect(api.setVideoShortcut).toHaveBeenCalledWith("Alt+W");
+  });
+
+  it("goes back to one, and says so if both are the same", async () => {
+    const two = { ...NOW, settings: { ...NOW.settings, videoShortcut: "Alt+W" } };
+    api.overview.mockResolvedValue(two);
+    api.setVideoShortcut.mockRejectedValueOnce("Ctrl+F9 is already the shortcut for an image. Choose another one for a video.");
+    await openSettings();
+    await userEvent.click(screen.getByRole("button", { name: /^Video shortcut: Alt\+W/ }));
+    // Windows gives a shortcut that's in use to Dogear, and not to the notebook.
+    act(() => (api.onShortcut.mock.calls.at(-1)?.[0] as (keys: string) => void)("Ctrl+F9"));
+    expect(api.setVideoShortcut).toHaveBeenCalledWith("Ctrl+F9");
+    expect((await screen.findByRole("alert")).textContent).toContain("already the shortcut for an image");
+    api.overview.mockResolvedValue(NOW);
+    await userEvent.click(screen.getByRole("button", { name: "One shortcut" }));
+    expect(api.setVideoShortcut).toHaveBeenLastCalledWith("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The second one comes back if you want two again.
+    await userEvent.click(await screen.findByRole("button", { name: "Two shortcuts" }));
+    expect(api.setVideoShortcut).toHaveBeenLastCalledWith("Alt+W");
   });
 });
 

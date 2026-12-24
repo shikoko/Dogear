@@ -4,6 +4,7 @@ import type { Listed, NoteView, Overview, Status } from "../src/api";
 export const OVERVIEW: Overview = {
   settings: {
     shortcut: "Ctrl+Shift+F12",
+    videoShortcut: "Ctrl+Alt+Shift+PageDown",
     seconds: 10,
     paused: false,
     autoUpdate: true,
@@ -62,6 +63,7 @@ export const NOTE_BOX: NoteView = {
   project: "The Garden of Forgotten Things",
   video: false,
   shortcut: "Ctrl+Shift+F12",
+  again: true,
   picture: "",
   strip: [],
   seconds: 10,

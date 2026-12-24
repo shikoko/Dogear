@@ -22,7 +22,10 @@ pub struct AppRule {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    /// What opens the note box.
     pub shortcut: String,
+    /// What opens it for a video, if you want a shortcut for that too. Then the other one is for an image. Empty if not.
+    pub video_shortcut: String,
     pub seconds: u64,
     pub paused: bool,
     pub apps: Vec<AppRule>,
@@ -34,7 +37,15 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { shortcut: "Alt+Q".into(), seconds: 10, paused: false, apps: Vec::new(), auto_update: true, betas: None }
+        Self {
+            shortcut: "Alt+Q".into(),
+            video_shortcut: String::new(),
+            seconds: 10,
+            paused: false,
+            apps: Vec::new(),
+            auto_update: true,
+            betas: None,
+        }
     }
 }
 
@@ -56,6 +67,10 @@ impl Settings {
 
     pub fn remove(&mut self, exe: &str) {
         self.apps.retain(|app| !app.exe.eq_ignore_ascii_case(exe));
+    }
+
+    pub fn two_shortcuts(&self) -> bool {
+        !self.video_shortcut.is_empty()
     }
 
     fn sensible(mut self) -> Self {
@@ -118,6 +133,7 @@ mod tests {
         fs::write(folder.path().join("settings.json"), r#"{"seconds": 5}"#).unwrap();
         let (older, problem) = load(folder.path());
         assert_eq!((older.seconds, older.auto_update, older.betas, problem), (5, true, None, None));
+        assert!(!older.two_shortcuts());
         fs::write(folder.path().join("settings.json"), "{").unwrap();
         assert!(load(folder.path()).1.is_some());
         assert!(folder.path().join("settings-unreadable.json").is_file());

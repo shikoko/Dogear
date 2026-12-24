@@ -100,7 +100,7 @@ function Write({ note, project, onSaved }: { note: api.NoteView; project: string
   );
 }
 
-/** What pressing the shortcut again does. A click does the same. */
+/** What pressing the shortcut again does, or the other shortcut. A click does the same. */
 function Switch({ note }: { note: api.NoteView }) {
   return (
     <button
@@ -110,7 +110,8 @@ function Switch({ note }: { note: api.NoteView }) {
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => void api.switchNote()}
     >
-      <kbd>{note.shortcut}</kbd> {note.video ? "again for only an image" : "again to add a video"}
+      <kbd>{note.shortcut}</kbd> {note.again && "again "}
+      {note.video ? "for only an image" : "to add a video"}
     </button>
   );
 }

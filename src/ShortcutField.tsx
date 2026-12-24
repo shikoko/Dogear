@@ -1,14 +1,33 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import * as api from "./api";
 import { shortcutFrom } from "./lib/shortcut";
 
 interface Props {
+  /** "Shortcut", or which one it is. */
+  name: string;
+  /** Empty if there isn't one yet: then it waits for you to press one. */
   shortcut: string;
   onChange: (shortcut: string) => void;
 }
 
-/** Shows the shortcut. Click it, then press the new one. */
-export function ShortcutField({ shortcut, onChange }: Props) {
-  const [listening, setListening] = useState(false);
+/** Shows a shortcut. Click it, then press the new one. */
+export function ShortcutField({ name, shortcut, onChange }: Props) {
+  const [listening, setListening] = useState(!shortcut);
+
+  function choose(pressed: string) {
+    setListening(false);
+    if (pressed !== shortcut) onChange(pressed);
+  }
+
+  const latest = useRef(choose);
+  useEffect(() => {
+    latest.current = choose;
+  });
+  useEffect(() => {
+    if (!listening) return;
+    const heard = api.onShortcut((pressed) => latest.current(pressed));
+    return () => void heard.then((stop) => stop());
+  }, [listening]);
 
   function onKey(event: KeyboardEvent) {
     if (!listening || event.key === "Tab") return;
@@ -18,21 +37,21 @@ export function ShortcutField({ shortcut, onChange }: Props) {
       return;
     }
     const pressed = shortcutFrom(event.nativeEvent);
-    if (!pressed) return;
-    setListening(false);
-    if (pressed !== shortcut) onChange(pressed);
+    if (pressed) choose(pressed);
   }
 
+  const words = listening ? "Press the new shortcut" : "Click to choose a shortcut";
   return (
     <button
       type="button"
-      aria-label={listening ? "Press the new shortcut" : `Shortcut: ${shortcut}. Click to change it.`}
+      autoFocus={!shortcut}
+      aria-label={listening || !shortcut ? `${name}: ${words}` : `${name}: ${shortcut}. Click to change it.`}
       className={listening ? "shortcut listening" : "shortcut"}
       onClick={() => setListening(true)}
       onBlur={() => setListening(false)}
       onKeyDown={onKey}
     >
-      {listening ? "Press the new shortcut…" : shortcut.split("+").map((key) => <kbd key={key}>{key}</kbd>)}
+      {listening ? `${words}…` : shortcut ? shortcut.split("+").map((key) => <kbd key={key}>{key}</kbd>) : words}
     </button>
   );
 }
