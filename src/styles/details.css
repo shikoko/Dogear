@@ -1,0 +1,64 @@
+/* Where and when a note was made, under what it says. */
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 44px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bg-raised);
+}
+
+.details dl {
+  display: grid;
+  /* As wide as "Position", so that the two groups line up when one is under the other. */
+  grid-template-columns: minmax(66px, auto) minmax(0, 1fr);
+  align-content: start;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+/* With only the app and the time, they fit on one line. */
+.details.few dl {
+  grid-template-columns: repeat(4, auto);
+}
+
+.details.few dd:not(:last-child) {
+  margin-right: 32px;
+}
+
+.details dt {
+  font: 500 12px/20px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.details code {
+  font: 400 13px/20px var(--mono);
+}
+
+/* No taller than its line, and in the middle of the digits. */
+.details button {
+  top: -1px;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.details .icon {
+  width: 14px;
+  height: 14px;
+}

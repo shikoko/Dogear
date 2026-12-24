@@ -1,10 +1,11 @@
 import { useState } from "react";
 import * as api from "./api";
+import { Details } from "./Details";
 import { CopyDots, StatusDots } from "./dots";
 import { BinIcon, FolderIcon } from "./icons";
 import { answered } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
-import { forClaude, placeOf, when } from "./lib/notes";
+import { forClaude } from "./lib/notes";
 import { Pictures } from "./Pictures";
 import { StatusLabel } from "./StatusLabel";
 import { StillWrong } from "./StillWrong";
@@ -24,7 +25,6 @@ export function OpenNote({ listed, change }: Props) {
   const { note, unreadable } = listed;
   const [wrong, setWrong] = useState(false);
   const [copied, setCopied] = useState(false);
-  const where = [listed.project, when(note.at), note.window === listed.project ? "" : note.window, placeOf(note)];
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
   async function copy(then: () => Promise<void>) {
@@ -40,7 +40,6 @@ export function OpenNote({ listed, change }: Props) {
         <div className="where">
           <StatusLabel status={note.status} />
           <Tags image={!!note.picture} video={!!note.clip} seconds={note.clipSeconds} />
-          <small>{where.filter(Boolean).join(", ")}</small>
         </div>
         <h1 className={note.text.length > 90 ? "long" : undefined}>{unreadable ? "This note can't be read" : note.text}</h1>
         {unreadable && <p role="alert">{unreadable}</p>}
@@ -57,6 +56,7 @@ export function OpenNote({ listed, change }: Props) {
             )}
           </section>
         )}
+        <Details listed={listed} />
         {wrong && note.status === "check" ? (
           <StillWrong
             onSend={async (text) => {

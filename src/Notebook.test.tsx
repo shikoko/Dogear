@@ -67,6 +67,17 @@ describe("the notebook", () => {
     expect(screen.queryByText("The lamp is too bright")).toBeNull();
   });
 
+  it("says where a note was made, and copies the position", async () => {
+    const place = { level: "Town", position: { x: 1204.5, y: -310, z: 92.1 } };
+    const user = await open(note("1", { text: "Too dark", window: "Lantern (64-bit)", branch: "develop", place }));
+    const details = within(screen.getByRole("main"));
+    expect(details.getAllByRole("term").map((it) => it.textContent)).toEqual(["App", "Branch", "Level", "Position"]);
+    expect(details.getByTitle("Lantern (64-bit)").textContent).toBe("Lantern");
+    await user.click(button("Copy the position"));
+    expect(writeText).toHaveBeenCalledWith("1205 -310 92");
+    expect(button("Copied")).toBeTruthy();
+  });
+
   it("copies a note, then moves it to Claude", async () => {
     const user = await open(NEW);
     await user.click(button("Copy for Claude"));

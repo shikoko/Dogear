@@ -53,15 +53,6 @@ export function forClaude(notes: Listed[]): string {
   return `Please fix these ${notes.length} things, which I noted with Dogear:\n\n${list}\n\nStart each one with its file: ${about}`;
 }
 
-/** Where you were in the app, if it said: the level, and the coordinates. */
-export function placeOf({ place }: Listed["note"]): string {
-  if (!place) return "";
-  const { x, y, z } = (place.position ?? {}) as Record<string, unknown>;
-  const spot = [x, y, z].filter((side) => typeof side === "number").map((side) => Math.round(side));
-  const level = typeof place.level === "string" ? place.level : "";
-  return [level, spot.join(" ")].filter(Boolean).join(", ");
-}
-
 /** Windows' kind of path if the folder has one. */
 export function inFolder({ folder }: Listed, file: string): string {
   const slash = folder.includes("\\") ? "\\" : "/";

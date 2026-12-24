@@ -35,6 +35,8 @@ was already fixed in a newer build before changing anything.
 | `builtAt` | When that build was made, with the time zone, like `2026-12-24T17:40:00+02:00` |
 | Anything else | Kept in the note as it is, under `place`, and shown to Claude |
 
+The notebook shows `level`, `position`, the build and the branch in the open note.
+
 A game could say:
 
 ```json

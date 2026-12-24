@@ -1,0 +1,34 @@
+import type { Listed } from "../api";
+import { suggestedProject } from "./names";
+import { when } from "./notes";
+
+const words = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** The app's name. If you didn't name it, one that tells Dogear where you are is called what its window says: a game run
+    from an editor has the editor's program, and its own name only there. */
+export function appName({ project, note }: Listed): string {
+  const named = project.toLowerCase() !== suggestedProject(note.app).toLowerCase();
+  if (named || Object.keys(note.place ?? {}).length === 0) return project;
+  // Without what's in brackets at the end, like "(64-bit Development)".
+  return note.window.replace(/(\s*(\([^()]*\)|\[[^[\]]*\]))+\s*$/, "").trim() || project;
+}
+
+/** When it was made, with the time also after that day. */
+export function dayAndTime(at: string, now = new Date()): string {
+  const made = new Date(at);
+  const day = when(at, now);
+  const time = day && made.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return day === time ? day : `${day}, ${time}`;
+}
+
+/** The coordinates, if the app said them. */
+export function positionOf({ place }: Listed["note"]): string {
+  const { x, y, z } = (place?.position ?? {}) as Record<string, unknown>;
+  return [x, y, z].filter((side) => typeof side === "number").map(Math.round).join(" ");
+}
+
+export const levelOf = ({ place }: Listed["note"]) => words(place?.level);
+
+/** The commit the app was made from, or when it was made. */
+export const buildOf = ({ place }: Listed["note"], now?: Date) =>
+  words(place?.commit).slice(0, 7) || (words(place?.builtAt) && dayAndTime(words(place?.builtAt), now));

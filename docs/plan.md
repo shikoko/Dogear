@@ -45,6 +45,10 @@ grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one o
 pixels on the left (`Verdict.tsx`). The buttons that copy for Claude have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
 
+An open note has your sentence under the pictures, then what Claude changed, then the details in a group (`Details.tsx`):
+the app, when, the build, the level and the position. What isn't known has no row. A project nobody named, in an app that
+says where you are, is called what its window says, without what's in brackets at the end. `note.md` keeps the full title.
+
 **Checking what Claude fixed** has a view of its own, which **Check this** in the sidebar opens (`Checking.tsx`). Bogdan
 chose it on 2026-12-24 over an overview with every note in it. It shows one note at a time, with Before and After large and
 side by side, and the videos playing in their place. Notes on the same branch come one after another, with what to do

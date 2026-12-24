@@ -51,6 +51,8 @@ export const NOTES: Listed[] = [
   note("3", "check", "Too dark by the well", "The Garden of Forgotten Things", {
     fix: "Added a lamp by the well.",
     fixBranch: "fix/a-lamp-by-the-well-in-the-garden",
+    branch: "feature/a-new-garden-behind-the-old-bakery",
+    place: { level: "Lvl_TheGardenOfForgottenThings", position: { x: -134234, y: -185501, z: 11661 }, commit: "3f9c2b7e1d4a" },
   }),
   note("4", "claude", "Donaudampfschifffahrtsgesellschaftskapitän can't be selected"),
   note("5", "fixed", "No sound", "Lantern", { picture: "", clip: "", frames: [], clipSeconds: 0 }),
