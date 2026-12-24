@@ -10,7 +10,8 @@ use fast_image_resize::Resizer;
 use crate::capture::{Still, small_jpeg};
 use crate::clip::{self, Moment};
 use crate::error::Result;
-use crate::marks;
+use crate::marks::{self, Mark};
+use crate::note::Note;
 use crate::ring::ClipFrame;
 use crate::store::{Listed, Store};
 
@@ -72,13 +73,51 @@ pub fn finish(store: &Store, made: &Listed, kept: &Kept) -> Result<()> {
         }
     }
     if !problems.is_empty() {
-        store.change(&made.project, &made.id, |note| {
-            let before = std::mem::take(&mut note.problem);
-            note.problem =
-                Some(before).filter(|p| !p.is_empty()).into_iter().chain(problems).collect::<Vec<_>>().join(" ");
-        })?;
+        store.change(&made.project, &made.id, |note| add_problems(note, problems))?;
     }
     Ok(())
+}
+
+/// How the names of the pictures and videos of a fix that didn't do it start.
+pub const STILL_WRONG: &str = "still-wrong-";
+
+/// Adds the picture, and the clip if there's one, to what you just said about a fix that didn't do it.
+pub fn again(store: &Store, project: &str, id: &str, kept: &Kept, drawn: &[Mark]) -> Result<()> {
+    let folder = store.folder(project, id)?;
+    let number = store.change(project, id, |_| {})?.still_wrong.len();
+    let mut problems = Vec::new();
+    let (mut shown, mut played) = (String::new(), String::new());
+    if let Some(still) = &kept.still {
+        let marked = (!drawn.is_empty()).then(|| marks::drawn_on(still, drawn));
+        match picture(&folder, &format!("{STILL_WRONG}{number}.png"), marked.as_ref().unwrap_or(still)) {
+            Ok(name) => shown = name,
+            Err(problem) => problems.push(problem.to_string()),
+        }
+    }
+    if !kept.frames.is_empty() {
+        let name = format!("{STILL_WRONG}{number}.mp4");
+        match clip::write(&kept.frames, kept.length, &folder.join(&name)) {
+            Ok(()) => played = name,
+            Err(problem) => {
+                let _ = fs::remove_file(folder.join(&name));
+                problems.push(problem.to_string());
+            }
+        }
+    }
+    store.change_page(project, id, |note| {
+        // It isn't there if you took it back meanwhile.
+        if let Some(again) = number.checked_sub(1).and_then(|at| note.still_wrong.get_mut(at)) {
+            (again.picture, again.clip) = (shown, played);
+        }
+        add_problems(note, problems);
+    })
+}
+
+/// Writes down what couldn't be saved, after what was missing already.
+fn add_problems(note: &mut Note, problems: Vec<String>) {
+    let before = std::mem::take(&mut note.problem);
+    let all = Some(before).filter(|problem| !problem.is_empty()).into_iter().chain(problems);
+    note.problem = all.collect::<Vec<_>>().join(" ");
 }
 
 fn picture(folder: &Path, name: &str, still: &Still) -> Result<String> {
@@ -111,8 +150,8 @@ fn pictures(folder: &Path, kept: &Kept) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::marks::{Mark, Shape};
-    use crate::note::Note;
+    use crate::marks::Shape;
+    use crate::note::Status;
     use chrono::Local;
 
     fn made(folder: &Path, problem: &str) -> (Store, Listed) {
@@ -164,6 +203,20 @@ mod tests {
         assert_eq!((note.marked_picture.as_str(), note.marks), ("marked.png", marks));
         let at = |name: &str| image::open(made.folder.join(name)).unwrap().into_rgba8().get_pixel(80, 100).0;
         assert_eq!((at(&note.picture), at(&note.marked_picture)), ([0, 0, 0, 255], [255, 201, 60, 255]));
+    }
+
+    #[test]
+    fn what_is_still_wrong_gets_its_own_picture() {
+        let folder = tempfile::tempdir().unwrap();
+        let (store, made) = made(folder.path(), "");
+        store.change("Feast", &made.id, |note| (note.status, note.fix) = (Status::Check, "Oiled it".into())).unwrap();
+        store.send_back("Feast", &made.id, "It squeaks").unwrap();
+        let still = Still { width: 4, height: 4, rgba: [9u8, 9, 9, 255].repeat(16) };
+        again(&store, "Feast", &made.id, &Kept { still: Some(still), ..Kept::default() }, &[]).unwrap();
+        let note = store.list().remove(0).note;
+        assert_eq!((note.still_wrong[0].picture.as_str(), note.picture.as_str()), ("still-wrong-1.png", ""));
+        assert!(made.folder.join("still-wrong-1.png").is_file() && note.problem.is_empty());
+        assert!(fs::read_to_string(made.folder.join("note.md")).unwrap().contains("still-wrong-1.png"));
     }
 
     #[test]

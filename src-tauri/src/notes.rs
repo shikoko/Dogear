@@ -10,6 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::running;
+use crate::shortcut;
 use crate::state::{CHANGED, Dogear};
 use crate::store::Listed;
 use crate::windows;
@@ -24,6 +25,7 @@ const TIDY_EVERY: Duration = Duration::from_secs(60 * 60);
 pub fn watch(app: AppHandle) {
     thread::spawn(move || {
         let mut seen = None;
+        let mut plans = None;
         let mut tidied: Option<Instant> = None;
         loop {
             if tidied.is_none_or(|at| at.elapsed() >= TIDY_EVERY) {
@@ -31,6 +33,12 @@ pub fn watch(app: AppHandle) {
                 tidied = Some(Instant::now());
             }
             thread::sleep(LOOK_EVERY);
+            // An agent may have written a plan, and then there's something for its shortcut to show.
+            let stamp = Some(app.state::<Dogear>().store.plans_stamp());
+            if plans != stamp {
+                plans = stamp;
+                shortcut::settle(&app);
+            }
             if windows::notebook_showing(&app) {
                 let dogear = app.state::<Dogear>();
                 let running = running::now(&dogear.settings());

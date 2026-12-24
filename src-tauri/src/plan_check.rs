@@ -66,9 +66,12 @@ fn mistakes(text: &str) -> Vec<Mistake> {
             }
             Line::Words(words) => {
                 heading = None;
-                let branch = words.to_lowercase().strip_prefix("branch:").map(|name| name.trim().to_string());
-                if branch.is_some_and(|name| name.is_empty() || name.contains(char::is_whitespace)) {
-                    add(at, "Write only the git branch after \"Branch:\", or leave the line out.".into());
+                for (name, what) in [("Branch:", "the git branch"), ("Version:", "the app's version")] {
+                    let said = words.get(..name.len()).filter(|start| start.eq_ignore_ascii_case(name));
+                    let value = said.map(|_| words[name.len()..].trim());
+                    if value.is_some_and(|value| value.is_empty() || value.contains(char::is_whitespace)) {
+                        add(at, format!("Write only {what} after \"{name}\", or leave the line out."));
+                    }
                 }
             }
         }
@@ -108,6 +111,11 @@ fn in_step(words: &str) -> Vec<String> {
     if ["stop", "stop:", "**stop:**"].contains(&lower.trim()) {
         found.push("Say after \"Stop:\" what you need to hear, and why.".into());
     }
+    if lower.contains("[again]") || (lower.contains("[again:") && plan::said_aside(words, "again").1.is_empty()) {
+        found.push(
+            "Say after \"again:\" what changed, in other words than the last time, and close the bracket.".into(),
+        );
+    }
     if ["[note:", "(note:"].iter().any(|it| lower.contains(it)) && plan::linked(words).1.is_empty() {
         found.push("Write the name of the note's folder after \"note:\", and close the bracket.".into());
     }
@@ -127,11 +135,11 @@ mod tests {
         let long = "a".repeat(301);
         let text = format!(
             "# Rain\nBranch: the rain one\n\n## Empty\n\n## Walk\n- Stop:\n- Look: `go 1\n- [note: missing] The bench\n\
-             - The lamp [note: here\n- {long}\n\n```\ncode"
+             - The lamp [note: here [again]\n- {long}\n\n```\ncode"
         );
         let found: Vec<_> = store.check_plan("Town", &text).into_iter().map(|it| (it.line, it.words)).collect();
         let lines: Vec<_> = found.iter().map(|(line, _)| *line).collect();
-        assert_eq!(lines, [2, 4, 7, 8, 9, 10, 11, 13], "{found:#?}");
+        assert_eq!(lines, [2, 4, 7, 8, 9, 10, 10, 11, 13], "{found:#?}");
         assert_eq!(found[1].1, "There's nothing under \"Empty\".");
         assert_eq!(found[4].1, "There's no note called \"missing\" in Town.");
     }

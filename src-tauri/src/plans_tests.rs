@@ -2,7 +2,8 @@ use super::*;
 use crate::note::Note;
 use chrono::TimeZone;
 
-const PLAN: &str = "# Rain\nBranch: feature/rain\n## Build\n- Pull\n- Build\n## Look\n- The bench: `go 1 2`\n";
+const PLAN: &str =
+    "# Rain\nBranch: feature/rain\nVersion: 0.4.12\n## Build\n- Pull\n- Build\n## Look\n- The bench: `go 1 2`\n";
 
 fn store() -> (tempfile::TempDir, Store) {
     let folder = tempfile::tempdir().unwrap();
@@ -48,6 +49,7 @@ fn answers_are_kept_and_lead_to_the_next_step() {
     store.answer_step("Town", "rain", "the bench", Some((Verdict::Wrong, " It's in the wall ")), true).unwrap();
     let plan = store.plan("Town", "rain").unwrap();
     assert_eq!((plan.on.as_str(), plan.answers["the bench"].text.as_str()), ("build", "It's in the wall"));
+    assert_eq!(plan.answers["the bench"].version, "0.4.12");
     store.answer_step("Town", "rain", "build", Some((Verdict::Done, "")), true).unwrap();
     assert_eq!(store.plan("Town", "rain").unwrap().on, "");
     store.answer_step("Town", "rain", "build", None, false).unwrap();
@@ -151,10 +153,92 @@ fn copied_results_take_their_notes_along() {
 fn a_pasted_plan_is_kept_as_it_was() {
     let (_folder, store) = store();
     let made = store.add_plan("Lantern: Town", PLAN, now()).unwrap();
-    assert_eq!((made.project.as_str(), made.name.as_str()), ("Lantern Town", "2026-12-24 184210 Rain"));
+    assert_eq!((made.project.as_str(), made.name.as_str()), ("Lantern Town", "feature-rain"));
     assert_eq!(fs::read_to_string(&made.file).unwrap(), PLAN);
     assert!(store.add_plan("Town", "Hello there", now()).unwrap_err().to_string().contains("no steps"));
     assert_eq!(store.plans().len(), 1);
+}
+
+#[test]
+fn a_plan_for_the_same_work_takes_the_others_place() {
+    let (_folder, store) = store();
+    // As an agent named it before there was a rule for that.
+    write_plan(&store, "Town", "rainy-evenings", PLAN, 5);
+    store.answer_step("Town", "rainy-evenings", "pull", Some((Verdict::Done, "")), true).unwrap();
+    let made = store.add_plan("Town", &format!("{PLAN}- The lamp"), now()).unwrap();
+    assert_eq!((made.name.as_str(), made.plan.steps().count()), ("rainy-evenings", 4));
+    assert!(made.answers.contains_key("pull"));
+    // Another branch is other work, and so is something new on a branch whose plan is finished.
+    assert_eq!(store.add_plan("Town", "Branch: fix/a\n- Look", now()).unwrap().name, "fix-a");
+    store.answer_step("Town", "fix-a", "look", Some((Verdict::Done, "")), true).unwrap();
+    store.told_results("Town", "fix-a", &[]).unwrap();
+    assert_eq!(store.add_plan("Town", "Branch: fix/a\n- Look", now()).unwrap().name, "fix-a");
+    let other = store.add_plan("Town", "# Snow\nBranch: fix/a\n- Listen", now()).unwrap();
+    assert_eq!(other.name, "2026-12-24 184210 Snow");
+    assert_eq!(store.plans().len(), 3);
+}
+
+#[test]
+fn a_step_can_be_opened_again_and_keeps_what_you_said() {
+    let (_folder, store) = store();
+    let answer = |answer| store.answer_step("Town", "rain", "pull", answer, true).unwrap();
+    write_plan(&store, "Town", "rain", PLAN, 5);
+    answer(Some((Verdict::Wrong, "It stops")));
+    store.told_results("Town", "rain", &[]).unwrap();
+    let file = store.plans_folder("Town").join("rain.md");
+    let again = |why: &str| {
+        fs::write(&file, PLAN.replace("- Pull", &format!("- Pull [again: {why}]"))).unwrap();
+        age(&store.plans_folder("Town").join("rain.json"), 1);
+        store.plan("Town", "rain").unwrap()
+    };
+    let plan = again("a new build");
+    assert!(!plan.answers.contains_key("pull") && plan.is_live());
+    assert_eq!((plan.before["pull"].text.as_str(), plan.on.as_str()), ("It stops", "pull"));
+    answer(Some((Verdict::Done, "")));
+    let plan = store.plan("Town", "rain").unwrap();
+    assert!(plan.before.is_empty() && plan.on == "build");
+    assert_eq!((plan.answers["pull"].verdict, plan.answers["pull"].before.len()), (Verdict::Done, 1));
+    // The same words don't open it a second time, and new ones do.
+    assert!(again("a new build").before.is_empty());
+    assert_eq!(again("the build after that").before["pull"].before[0].text, "It stops");
+    answer(Some((Verdict::Wrong, "Again")));
+    assert_eq!(store.plan("Town", "rain").unwrap().answers["pull"].before.len(), 2);
+    answer(None);
+    let plan = store.plan("Town", "rain").unwrap();
+    assert_eq!((plan.before["pull"].verdict, plan.before["pull"].before.len()), (Verdict::Done, 1));
+}
+
+#[test]
+fn a_step_you_said_was_wrong_opens_again_when_its_note_is_fixed() {
+    let (_folder, store) = store();
+    write_plan(&store, "Town", "rain", PLAN, 0);
+    let say = |text: &str| {
+        let note = Note { text: text.into(), ..Note::default() };
+        store.wrong_at("Town", "rain", "pull", &note, now()).unwrap()
+    };
+    let Wrong::New(made) = say("It stops") else { panic!("there was no note to send back") };
+    let plan = || store.plan("Town", "rain").unwrap();
+    assert_eq!(
+        (plan().answers["pull"].verdict, plan().answers["pull"].note.as_str()),
+        (Verdict::Wrong, made.id.as_str())
+    );
+    store.told_results("Town", "rain", std::slice::from_ref(&made.id)).unwrap();
+    assert!(plan().answers["pull"].told);
+
+    let fixed = |fix: &str| {
+        store.change("Town", &made.id, |note| (note.status, note.fix) = (Status::Check, fix.into())).unwrap();
+    };
+    fixed("Pulled harder");
+    assert_eq!(
+        (plan().before["pull"].text.as_str(), plan().plan.steps().next().unwrap().note.as_str()),
+        ("It stops", made.id.as_str())
+    );
+    assert!(matches!(say("Still stops"), Wrong::SentBack(id) if id == made.id));
+    assert_eq!((plan().answers["pull"].text.as_str(), plan().answers["pull"].before.len()), ("Still stops", 1));
+    fixed("Pushed");
+    store.answer_step("Town", "rain", "pull", Some((Verdict::Done, "")), true).unwrap();
+    assert_eq!(store.list().remove(0).note.status, Status::Fixed);
+    assert_eq!((store.list().len(), plan().answers["pull"].before.len()), (1, 2));
 }
 
 #[test]

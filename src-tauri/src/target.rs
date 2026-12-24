@@ -25,6 +25,13 @@ pub struct Target {
     pub title: String,
 }
 
+impl Target {
+    /// No window at all.
+    pub fn none() -> Self {
+        Self { hwnd: 0, pid: 0, exe: String::new(), title: String::new() }
+    }
+}
+
 fn handle(hwnd: isize) -> HWND {
     HWND(hwnd as *mut _)
 }

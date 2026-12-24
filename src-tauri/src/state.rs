@@ -41,6 +41,8 @@ pub struct Dogear {
     pub settings_problem: String,
     /// Why a shortcut doesn't work, if one doesn't.
     pub shortcut_problem: Mutex<String>,
+    /// Held while shortcuts are turned on or off: two at once would say that the keys are taken.
+    pub settling: Mutex<()>,
     /// The new version of Dogear, if there is one.
     pub updates: Updates,
     /// The versions of the apps that are running, for the ones that say it.
@@ -61,6 +63,7 @@ impl Dogear {
             saving: Mutex::new(()),
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),
+            settling: Mutex::new(()),
             updates: Updates::default(),
             running: Mutex::new(Vec::new()),
             recording: Mutex::new(Recording::default()),

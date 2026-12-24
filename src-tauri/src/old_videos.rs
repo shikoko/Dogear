@@ -7,6 +7,7 @@ use crate::capture::lock;
 use crate::error::Result;
 use crate::fix_files::is_here;
 use crate::note::{Note, Status};
+use crate::save::STILL_WRONG;
 use crate::store::{Store, bin, read, write};
 
 const KEEP: TimeDelta = TimeDelta::days(7);
@@ -14,7 +15,7 @@ const KEEP: TimeDelta = TimeDelta::days(7);
 fn has_videos(note: &Note) -> bool {
     !note.clip.is_empty()
         || !note.fix_video.is_empty()
-        || note.still_wrong.iter().any(|again| !again.fix_video.is_empty())
+        || note.still_wrong.iter().any(|again| !again.fix_video.is_empty() || !again.clip.is_empty())
 }
 
 impl Store {
@@ -49,10 +50,10 @@ impl Store {
             return Ok(false);
         }
         let mut videos = vec!["clip.mp4", "frames"];
-        let from_claude =
-            note.still_wrong.iter().map(|again| again.fix_video.as_str()).chain([note.fix_video.as_str()]);
-        // Claude wrote these names.
-        videos.extend(from_claude.filter(|name| name.starts_with("fix") && is_here(&folder, name)));
+        let tried = note.still_wrong.iter().flat_map(|again| [again.fix_video.as_str(), again.clip.as_str()]);
+        // Claude can write these names.
+        let ours = |name: &&str| (name.starts_with("fix") || name.starts_with(STILL_WRONG)) && is_here(&folder, name);
+        videos.extend(tried.chain([note.fix_video.as_str()]).filter(ours));
         for name in videos {
             if folder.join(name).exists() {
                 bin(&folder.join(name))?;
@@ -61,7 +62,10 @@ impl Store {
         note.clip.clear();
         note.frames.clear();
         note.fix_video.clear();
-        note.still_wrong.iter_mut().for_each(|again| again.fix_video.clear());
+        for again in &mut note.still_wrong {
+            again.fix_video.clear();
+            again.clip.clear();
+        }
         write(&folder, &note)?;
         Ok(true)
     }

@@ -10,10 +10,13 @@ In the `plans` folder of the project's own folder, beside the notes they give yo
 
     %USERPROFILE%\Dogear\<project>\plans\<name>.md
 
-Make the folder if it's missing. The newest file is the plan they see.
+Make the folder if it's missing. The plan that was changed last is the one they see.
 
-- **Write a new file for each build.** Give it a short name, like `rainy-evenings.md`. The older ones stay, out of the way.
-- Change a file only to correct or continue the plan that's being tested. A step keeps its tick if its words stay the same.
+- **Keep one plan for each branch.** Look in the folder first. If there's a plan with your branch in it, change that file,
+  after a new build too. Don't start another one.
+- **Start a new file only for other work.** Name it after the branch, with `-` for `/`: `feature-rainy-evenings.md`.
+- A step keeps its answer for as long as its words stay the same, so leave the words of a finished step alone. Take out
+  the steps that don't matter any more, and add new ones.
 - Write to another name first, then move it over, so Dogear never reads half a file. Save it as UTF-8.
 
 ## What's in it
@@ -23,6 +26,7 @@ Markdown, in this order:
 ```markdown
 # Rainy evenings
 Branch: feature/rainy-evenings
+Version: 0.4.12
 
 ## Build
 - Pull and build. If it fails, stop and copy the error: `npm run game`
@@ -42,7 +46,10 @@ Branch: feature/rainy-evenings
 - Is the rain too heavy to see through?
 ```
 
-- **`#` is the plan's title,** and `Branch:` under it is the git branch to test. Both can be left out.
+- **`#` is the plan's title,** and `Branch:` under it is the git branch to test. Always
+  give the branch: it's how one plan is told from another.
+- **`Version:` is the version of the app to test,** exactly as the app says it in its live file (`telling-dogear.md`).
+  Dogear says so if another one is running, and keeps the version with each answer. Leave it out if there are none.
 - **`##` starts a section.** Keep to a few, in the order they're done.
 - **Each list item is one step:** one thing to do or to look at, in one or two short sentences. Say what they should see.
 - **Commands go between backticks at the end of the step,** after a colon, with a comma between two. Each one gets a button
@@ -54,6 +61,21 @@ Branch: feature/rainy-evenings
 - **A section called `Questions` has what you want to know.** Each item gets a box for the answer.
 - Any other sentence under a heading is shown with that section's steps.
 
+## After a new build
+
+Change the same file, with its new `Version:`, and open only the steps that your change touches:
+
+- **A step to test again gets `[again: …]` at its end,** with what changed. The step opens again, and shows what they said
+  the last time. Other words after `again:` open it once more, so say something new each time.
+- **A step that was wrong opens by itself** when you set `status` to `"check"` in the note they made there, as its
+  `note.md` says. The same goes for a step with `[note: …]`. Neither needs `[again: …]`.
+- If they have to build again, the step for that needs it too.
+
+```markdown
+- Pull and build. If it fails, stop and copy the error: `npm run game` [again: brighter lamps]
+- The lamps come on by themselves: `weather rain`, `weather clear` [again: they're brighter now]
+```
+
 ## What comes back
 
 They copy the results and paste them to you, at a stop or at the end. The message says what was done, what was wrong, what
@@ -63,17 +85,20 @@ You can also look for yourself. Dogear keeps the answers beside the plan, in `<n
 
 ```json
 {
-  "on": "the lamps come on by themselves",
+  "on": "is the rain too heavy to see through?",
   "steps": {
     "start the game. the menu shows the town at dusk": { "verdict": "done", "told": true },
-    "is the rain too heavy to see through?": { "verdict": "done", "text": "Only by the well" }
+    "the lamps come on by themselves": { "verdict": "wrong", "text": "One stays dark", "note": "2026-12-24 190355 one-stays-dark" }
   }
 }
 ```
 
 - Each step is under its own words, in small letters and without its commands.
 - `verdict` is `done`, `wrong` or `skipped`. A step that isn't there hasn't been answered.
-- `text` is what they typed, and `told` means it was in results they copied for you.
+- `text` is what they typed, `note` is the folder of the note they made there, and `told` means it was in results they
+  copied for you.
+- `version` is what the plan said when they answered.
+- `again` is what the step said when they tested it again, and `before` has what they said the times before.
 - `on` is the step they're at. It's empty until they start.
 
 Never write in that file: it's theirs.

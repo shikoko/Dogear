@@ -47,8 +47,9 @@ fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
     let finished = plan.plan.steps().all(|step| plan.answers.contains_key(&step.key));
     let title = [&plan.plan.title, &plan.plan.branch, &plan.name].into_iter().find(|it| !it.is_empty());
     let mut text = format!(
-        "Here's how the test plan \"{}\" went{}, from Dogear.\nThe plan: {}\n",
+        "Here's how the test plan \"{}\"{} went{}, from Dogear.\nThe plan: {}\n",
         title.map_or("", String::as_str),
+        if plan.plan.version.is_empty() { String::new() } else { format!(" for {}", plan.plan.version) },
         if finished { "" } else { " so far" },
         plan.file.display()
     );
@@ -57,9 +58,17 @@ fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
             text += &format!("\n{}\n", in_words(plan, section, notes, &made));
         }
     }
-    let new = |it: &&&Listed| it.note.status == Status::New && it.unreadable.is_empty();
-    // The ones made for a step that's wrong are said there.
-    let aside: Vec<_> = made.iter().filter(new).filter(|it| !is_wrong(plan, &it.note.step)).collect();
+    let new: Vec<_> =
+        made.iter().filter(|it| it.note.status == Status::New && it.unreadable.is_empty()).copied().collect();
+    // The ones that say what's wrong at a step are there already.
+    let said: Vec<_> = plan
+        .plan
+        .steps()
+        .filter(|step| plan.answers.get(&step.key).is_some_and(|answer| answer.verdict == Verdict::Wrong))
+        .filter_map(|step| note_of(step, notes, &made))
+        .map(|it| &it.id)
+        .collect();
+    let aside: Vec<_> = new.iter().filter(|it| !said.contains(&&it.id)).collect();
     if !aside.is_empty() {
         text += "\nAlso noted on the way:\n";
         for it in aside {
@@ -73,11 +82,13 @@ fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
     if text.contains(&page_of(Path::new(""))) {
         text += &format!("\n{START_WITH}\n");
     }
-    Results { name: plan.name.clone(), text, notes: made.iter().filter(new).map(|it| it.id.clone()).collect() }
+    Results { name: plan.name.clone(), text, notes: new.iter().map(|it| it.id.clone()).collect() }
 }
 
-fn is_wrong(plan: &ListedPlan, key: &str) -> bool {
-    plan.answers.get(key).is_some_and(|answer| answer.verdict == Verdict::Wrong)
+/// The note that says what's wrong at a step: the newest made there, or the one it checks.
+fn note_of<'a>(step: &Step, notes: &'a [Listed], made: &[&'a Listed]) -> Option<&'a Listed> {
+    let own = made.iter().find(|it| it.note.step == step.key).copied();
+    own.or_else(|| notes.iter().find(|it| !step.note.is_empty() && it.id == step.note))
 }
 
 fn page_of(folder: &Path) -> String {
@@ -110,16 +121,17 @@ fn in_words(plan: &ListedPlan, section: &Section, notes: &[Listed], made: &[&Lis
 
 fn step_in_words(step: &Step, answer: Option<&Answer>, notes: &[Listed], made: &[&Listed]) -> String {
     let what = if step.text.is_empty() { step.commands.join(", ") } else { step.text.clone() };
-    let Some(answer) = answer else { return format!("Not yet: {what}") };
+    let Some(answer) = answer else {
+        let again = if step.again.is_empty() { "" } else { " (to test again)" };
+        return format!("Not yet{again}: {what}");
+    };
     match (step.kind, answer.verdict) {
         (_, Verdict::Skipped) => format!("Skipped: {what}"),
         (_, Verdict::Done) if answer.text.is_empty() => format!("Done: {what}"),
         (_, Verdict::Done) => format!("{what}\n  My answer: {}", indented(&answer.text)),
         (_, Verdict::Wrong) => {
             let known = if answer.told { " (I told you before)" } else { "" };
-            let own = made.iter().find(|it| it.note.step == step.key).copied();
-            let note = own.or_else(|| notes.iter().find(|it| !step.note.is_empty() && it.id == step.note));
-            let page = note.map(|it| format!("\n  {}", page_of(&it.folder))).unwrap_or_default();
+            let page = note_of(step, notes, made).map(|it| format!("\n  {}", page_of(&it.folder))).unwrap_or_default();
             format!("Wrong{known}: {what}\n  \"{}\"{page}", indented(&answer.text))
         }
     }
@@ -135,7 +147,7 @@ mod tests {
     use crate::note::Note;
     use chrono::Local;
 
-    const PLAN: &str = "# Rain\n## Build\n- Pull\n- Build\n## Copy\n- Look only at the rain\n- Stop: Tell me it's done\n\
+    const PLAN: &str = "# Rain\nVersion: 0.4.12\n## Build\n- Pull\n- Build\n## Copy\n- Look only at the rain\n- Stop: Tell me it's done\n\
                         ## Walk\n- The lamps come on\n## Questions\n- Too heavy?\n- Too loud?\n";
 
     #[test]
@@ -159,7 +171,7 @@ mod tests {
 
         let results = store.results("Town", None).unwrap();
         for words in [
-            "\"Rain\" went so far",
+            "\"Rain\" for 0.4.12 went so far",
             "Build: all done (2 steps).",
             "- Wrong: Look only at the rain\n  \"It rains inside\"\n",
             "- Not yet: Tell me it's done\n",
@@ -182,7 +194,7 @@ mod tests {
         answer("too loud?", Verdict::Skipped, "");
         let results = store.results("Town", Some(&name)).unwrap();
         for words in [
-            "\"Rain\" went, from Dogear",
+            "\"Rain\" for 0.4.12 went, from Dogear",
             "- Wrong (I told you before): Look only",
             "- Too heavy?\n  My answer: No,\n  but dark\n- Skipped: Too loud?",
         ] {

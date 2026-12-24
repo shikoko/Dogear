@@ -9,10 +9,11 @@ use crate::capture::lock;
 use crate::error::Result;
 use crate::running::Running;
 use crate::settings::{LONGEST, SHORTEST, Settings};
+use crate::shortcut::{self, Which};
 use crate::state::Dogear;
 use crate::target::{self, Target};
 use crate::updates::{self, Update};
-use crate::{preview, shortcut, tray};
+use crate::{preview, tray};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,11 +96,17 @@ pub fn set_paused(app: AppHandle, paused: bool) -> Result<()> {
 
 #[tauri::command(async)]
 pub fn set_shortcut(app: AppHandle, shortcut: String) -> Result<()> {
-    shortcut::change(&app, &shortcut, false)
+    shortcut::change(&app, &shortcut, Which::Note)
 }
 
 /// Empty for only one shortcut.
 #[tauri::command(async)]
 pub fn set_video_shortcut(app: AppHandle, shortcut: String) -> Result<()> {
-    shortcut::change(&app, &shortcut, true)
+    shortcut::change(&app, &shortcut, Which::Video)
+}
+
+/// Empty for none.
+#[tauri::command(async)]
+pub fn set_plan_shortcut(app: AppHandle, shortcut: String) -> Result<()> {
+    shortcut::change(&app, &shortcut, Which::Plan)
 }

@@ -26,8 +26,10 @@ pub struct Step {
     pub text: String,
     /// What there is to copy, in order.
     pub commands: Vec<String>,
-    /// The folder of the note it checks, as the agent wrote it.
+    /// The folder of the note it checks.
     pub note: String,
+    /// Why it has to be tested again, as the agent wrote it. New words open the step again.
+    pub again: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -42,6 +44,8 @@ pub struct Section {
 pub struct Plan {
     pub title: String,
     pub branch: String,
+    /// The version of the app to test, as the app says it.
+    pub version: String,
     pub sections: Vec<Section>,
 }
 
@@ -124,18 +128,34 @@ impl Reading {
             }
             Line::Heading(_, words) => self.section(words),
             Line::Numbered(words) if starts_a_section(after) => self.section(words),
-            Line::Bullet(words) | Line::Numbered(words) => match branch(words) {
-                Some(branch) if self.plan.steps().next().is_none() => self.plan.branch = branch,
-                _ => self.step(words),
-            },
+            Line::Bullet(words) | Line::Numbered(words) => {
+                if !self.is_about_the_build(words) {
+                    self.step(words);
+                }
+            }
             Line::Words(words) => self.words(words, indented, after),
         }
     }
 
+    /// "Branch: fix/a" and "Version: 0.4.12", before the first step.
+    fn is_about_the_build(&mut self, words: &str) -> bool {
+        if self.plan.steps().next().is_some() {
+            return false;
+        }
+        if let Some(branch) = named(words, &["branch", "git branch"]) {
+            self.plan.branch = branch;
+        } else if let Some(version) = named(words, &["version", "build version"]) {
+            self.plan.version = version;
+        } else {
+            return false;
+        }
+        true
+    }
+
     fn words(&mut self, words: &str, indented: bool, after: &[&str]) {
         let goes_on = self.joined || indented;
-        if let Some(branch) = branch(words).filter(|_| self.plan.steps().next().is_none()) {
-            self.plan.branch = branch;
+        if self.is_about_the_build(words) {
+            self.joined = false;
         } else if let Some(step) = self.last_step().filter(|_| goes_on) {
             step.text += &format!(" {words}");
             self.joined = true;
@@ -224,13 +244,13 @@ fn starts_a_section(after: &[&str]) -> bool {
     }
 }
 
-/// "Branch: fix/a", however it's marked.
-fn branch(words: &str) -> Option<String> {
+/// What a line like "Branch: fix/a" gives, however it's marked.
+fn named(words: &str, names: &[&str]) -> Option<String> {
     let words = plain(words).replace('`', "");
-    let (name, branch) = words.split_once(':')?;
-    let named = ["branch", "git branch"].contains(&name.trim().to_lowercase().as_str());
-    let branch = branch.trim();
-    (named && !branch.is_empty() && !branch.contains(char::is_whitespace)).then(|| branch.to_string())
+    let (name, value) = words.split_once(':')?;
+    let value = value.trim();
+    let is_it = names.contains(&name.trim().to_lowercase().as_str());
+    (is_it && !value.is_empty() && !value.contains(char::is_whitespace)).then(|| value.to_string())
 }
 
 fn is_questions(name: &str) -> bool {
@@ -246,6 +266,7 @@ const WAITS: [&str; 6] =
 /// becomes a stop of its own.
 fn understood(step: Step, asks: bool) -> Vec<Step> {
     let (words, note) = linked(&step.text);
+    let (words, again) = said_aside(&words, "again");
     let words = plain(&words);
     let marked = ["Stop:", "STOP:", "stop:", "Stop.", "STOP."].iter().find_map(|mark| words.strip_prefix(mark));
     let mut made = Vec::new();
@@ -253,7 +274,8 @@ fn understood(step: Step, asks: bool) -> Vec<Step> {
         let (text, mut found) = commands_in(text);
         found.extend(commands);
         if !text.is_empty() || !found.is_empty() {
-            made.push(Step { key: String::new(), kind, text, commands: found, note: note.to_string() });
+            let (note, again) = (note.to_string(), again.clone());
+            made.push(Step { key: String::new(), kind, text, commands: found, note, again });
         }
     };
     if asks {
@@ -288,16 +310,22 @@ fn last_sentence(words: &str) -> Option<usize> {
 
 /// "The bench [note: 2026-12-24 184210 the-bench]" is about that note. A path to it will do too.
 pub(crate) fn linked(words: &str) -> (String, String) {
+    let (rest, name) = said_aside(words, "note");
+    let name = name.replace('`', "").replace('\\', "/");
+    let name = name.trim().trim_end_matches("/note.md").trim_end_matches("/note.json").trim_end_matches('/');
+    (rest, name.rsplit('/').next().unwrap_or_default().trim().to_string())
+}
+
+/// Takes "[name: something]" out of the words. Empty if it isn't there.
+pub(crate) fn said_aside(words: &str, name: &str) -> (String, String) {
     let lower = words.to_ascii_lowercase();
-    for (open, close) in [("[note:", ']'), ("(note:", ')')] {
-        if let Some(from) = lower.find(open)
+    for (open, close) in [(format!("[{name}:"), ']'), (format!("({name}:"), ')')] {
+        if let Some(from) = lower.find(&open)
             && let Some(length) = words[from..].find(close)
         {
-            let name = words[from + open.len()..from + length].replace('`', "").replace('\\', "/");
-            let name = name.trim().trim_end_matches("/note.md").trim_end_matches("/note.json").trim_end_matches('/');
-            let name = name.rsplit('/').next().unwrap_or_default().trim().to_string();
+            let said = words[from + open.len()..from + length].trim().to_string();
             let rest = format!("{} {}", words[..from].trim_end(), words[from + length + 1..].trim_start());
-            return (rest.trim().to_string(), name);
+            return (rest.trim().to_string(), said);
         }
     }
     (words.to_string(), String::new())
@@ -357,116 +385,5 @@ fn capital(words: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Each section as "name: step | step", with S for a stop and Q for a question.
-    fn outline(plan: &Plan) -> Vec<String> {
-        let mark = |step: &Step| match step.kind {
-            Kind::Step => step.text.clone(),
-            Kind::Stop => format!("S {}", step.text),
-            Kind::Ask => format!("Q {}", step.text),
-        };
-        let steps = |section: &Section| section.steps.iter().map(mark).collect::<Vec<_>>().join(" | ");
-        plan.sections.iter().map(|section| format!("{}: {}", section.name, steps(section))).collect()
-    }
-
-    fn commands(plan: &Plan) -> Vec<Vec<String>> {
-        plan.steps().map(|step| step.commands.clone()).collect()
-    }
-
-    #[test]
-    fn a_plan_written_for_dogear() {
-        let plan = read(
-            "# Rainy evenings\n\nBranch: `feature/rain`\n\n## Build\n\n- Pull and build: `make game`\n\
-             - [ ] Start the game\n- **Stop:** Tell me, so I can read the report\n\n## Your notes\n\n\
-             - The bench is out of the doorway: `go 120 40` [note: 2026-12-24 184210 the-bench]\n\n\
-             ## Questions\n\n1. Is the rain too heavy?\n2. Should lanterns go out?\n",
-        );
-        assert_eq!((plan.title.as_str(), plan.branch.as_str()), ("Rainy evenings", "feature/rain"));
-        assert_eq!(
-            outline(&plan),
-            [
-                "Build: Pull and build | Start the game | S Tell me, so I can read the report",
-                "Your notes: The bench is out of the doorway",
-                "Questions: Q Is the rain too heavy? | Q Should lanterns go out?",
-            ]
-        );
-        assert_eq!(commands(&plan)[..4], [vec!["make game".to_string()], vec![], vec![], vec!["go 120 40".into()]]);
-        assert_eq!(plan.steps().nth(3).unwrap().note, "2026-12-24 184210 the-bench");
-    }
-
-    #[test]
-    fn a_plan_pasted_from_a_conversation() {
-        let plan = read(
-            "1. Build\n\n* Close the editor and build. If it fails, stop and send me the error.\n\n2. Try it on a copy\n\n\
-             * Look only at the rain. Then tell me it’s done, so I can read its report before you go on.\n\
-             * When I say it's fine, choose Use it.\n\nThis takes a minute.\n\n3. The walk\nStart (full screen)\n\n\
-             * The lamps come on one by one.\n\nPeople\n\n* `talk baker` and `talk smith`: they mention the rain.\n\
-             * `wish bread`, talk, say yes, `give coin`.\n* Bump into someone.\n\n\
-             What I'd like to hear from you\n\n1. Is it too dark?\n2. Is 4.5 m far enough?\n\nSend anything odd as before.",
-        );
-        assert_eq!(
-            outline(&plan),
-            [
-                "Build: Close the editor and build. If it fails, stop and send me the error.",
-                "Try it on a copy: Look only at the rain. | S Then tell me it’s done, so I can read its report before you \
-                 go on. | When I say it's fine, choose Use it.",
-                "Start (full screen): The lamps come on one by one.",
-                "People: They mention the rain. | `wish bread`, talk, say yes, `give coin`. | Bump into someone.",
-                "What I'd like to hear from you: Q Is it too dark? | Q Is 4.5 m far enough?",
-            ]
-        );
-        assert_eq!(plan.sections[1].about, "This takes a minute.");
-        assert_eq!(plan.sections[4].about, "Send anything odd as before.");
-        assert_eq!(commands(&plan)[5..7], [["talk baker", "talk smith"], ["wish bread", "give coin"]]);
-    }
-
-    #[test]
-    fn long_steps_and_blocks_of_code_stay_together() {
-        let plan = read("- Walk to the well\n  and look down.\n\n  It's deep.\n- Run this:\n\n```\none\ntwo\n```\n");
-        assert_eq!(outline(&plan), [": Walk to the well and look down. It's deep. | Run this:"]);
-        assert_eq!(commands(&plan)[1], ["one\ntwo"]);
-    }
-
-    #[test]
-    fn commands_are_only_taken_out_where_the_sentence_still_makes_sense() {
-        let step = |text: &str| {
-            let (words, commands) = commands_in(text);
-            (words, commands.len())
-        };
-        assert_eq!(step("The \"=\": `go 1 2`"), ("The \"=\"".into(), 1));
-        assert_eq!(step("The menu opens. `menu`, `back`"), ("The menu opens.".into(), 2));
-        assert_eq!(step("Commit it as `rain/4`."), ("Commit it as `rain/4`.".into(), 1));
-        assert_eq!(step("`busy`: arms at their jobs"), ("Arms at their jobs".into(), 1));
-        assert_eq!(step("`only this`"), (String::new(), 1));
-        assert_eq!(step("An odd ` one"), ("An odd ` one".into(), 0));
-    }
-
-    #[test]
-    fn a_note_can_be_given_by_its_path() {
-        let (words, note) = linked("The bench (note: `C:\\Dogear\\Town\\2026 the-bench\\note.md`) is gone");
-        assert_eq!((words.as_str(), note.as_str()), ("The bench is gone", "2026 the-bench"));
-    }
-
-    #[test]
-    fn a_step_keeps_its_key_when_the_plan_grows() {
-        let keys = |text: &str| read(text).steps().map(|step| step.key.clone()).collect::<Vec<_>>();
-        let before = keys("## A\n- Pull\n- Look\n## B\n- Look");
-        assert_eq!(before, ["pull", "look", "look (2)"]);
-        assert_eq!(keys("## New\n- First\n## A\n-  pull\n- Look\n- Look")[1..], before);
-    }
-
-    #[test]
-    fn nothing_to_test_is_no_plan() {
-        assert_eq!(read("").steps().count(), 0);
-        assert_eq!(read("Hello.\n\nHow are you?").steps().count(), 0);
-        assert_eq!(read("# \n## \n- \n``` ").steps().count(), 0);
-    }
-
-    #[test]
-    fn links_and_bold_are_only_their_words() {
-        assert_eq!(plain("**Open** [the page](https://a.b/c) and `a**b`"), "Open the page and `a**b`");
-        assert_eq!(plain("An [odd](one"), "An [odd](one");
-    }
-}
+#[path = "plan_tests.rs"]
+mod tests;

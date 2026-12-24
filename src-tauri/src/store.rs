@@ -138,10 +138,15 @@ impl Store {
         Ok(note)
     }
 
+    /// The same, for something that note.md says too.
+    pub fn change_page(&self, project: &str, id: &str, change: impl FnOnce(&mut Note)) -> Result<()> {
+        let note = self.change(project, id, change)?;
+        write_page(&self.folder(project, id)?, &note)
+    }
+
     /// It was copied for Claude. An older version of Dogear may have written its note.md.
     pub fn give(&self, project: &str, id: &str) -> Result<()> {
-        let note = self.change(project, id, to_claude)?;
-        write_page(&self.folder(project, id)?, &note)
+        self.change_page(project, id, to_claude)
     }
 
     /// It's fixed. Its videos are kept for a while from now (old_videos.rs).
@@ -228,20 +233,30 @@ impl Store {
         hasher.finish()
     }
 
+    fn listed(&self, project: String, id: String, folder: PathBuf) -> Option<Listed> {
+        let (note, unreadable) = match read(&folder) {
+            Ok(note) => (note, String::new()),
+            Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => return None,
+            Err(problem) => (Note::default(), problem.to_string()),
+        };
+        let fix_stamp = stamp_of(&folder);
+        Some(Listed { project, id, folder, note, unreadable, fix_stamp })
+    }
+
+    /// One note, if it's there.
+    pub fn one(&self, project: &str, id: &str) -> Option<Listed> {
+        let folder = self.folder(project, id).ok()?;
+        self.listed(project.to_string(), id.to_string(), folder)
+    }
+
     /// Every note, the newest first.
     pub fn list(&self) -> Vec<Listed> {
-        let mut notes = Vec::new();
-        for (project, parent) in folders(&self.root) {
-            for (id, folder) in folders(&parent) {
-                let (note, unreadable) = match read(&folder) {
-                    Ok(note) => (note, String::new()),
-                    Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => continue,
-                    Err(problem) => (Note::default(), problem.to_string()),
-                };
-                let fix_stamp = stamp_of(&folder);
-                notes.push(Listed { project: project.clone(), id, folder, note, unreadable, fix_stamp });
-            }
-        }
+        let mut notes: Vec<_> = folders(&self.root)
+            .into_iter()
+            .flat_map(|(project, parent)| {
+                folders(&parent).into_iter().filter_map(move |(id, folder)| self.listed(project.clone(), id, folder))
+            })
+            .collect();
         // The names start with the date and time.
         notes.sort_by(|a, b| b.id.cmp(&a.id));
         notes

@@ -15,7 +15,7 @@ use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Plan, Step};
-use crate::store::{Store, bin, folder_name, folders, is_plain, read as read_note, write_whole};
+use crate::store::{Listed, Store, bin, folder_name, folders, is_plain, read as read_note, write_whole};
 
 /// The folder in a project's folder.
 const PLANS: &str = "plans";
@@ -25,16 +25,17 @@ const GUIDE_WORDS: &str = include_str!("../../docs/test-plans.md");
 /// A note made this long after you last did something with a plan isn't about it.
 const RECENT: Duration = Duration::from_secs(12 * 60 * 60);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Verdict {
+    #[default]
     Done,
     Wrong,
     /// A question you don't want to answer.
     Skipped,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     pub verdict: Verdict,
     /// What you typed: the answer to a question, or what's wrong.
@@ -43,6 +44,18 @@ pub struct Answer {
     /// It was in results you copied for the agent.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub told: bool,
+    /// The note you made there, when it was wrong.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+    /// Why you tested it again, as the step said then. When it says something else, the step is open again.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub again: String,
+    /// The version of the app that the plan was for then.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
+    /// What you said the times before, the oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<Answer>,
 }
 
 /// Your answers to one plan, as they're kept.
@@ -71,6 +84,8 @@ pub struct ListedPlan {
     /// The key of the step you're on. Empty at the end.
     pub on: String,
     pub answers: BTreeMap<String, Answer>,
+    /// What you said last time about steps that have to be tested again. They have no answer now.
+    pub before: BTreeMap<String, Answer>,
     /// Why there are no steps, if the file can't be read.
     pub unreadable: String,
     #[serde(skip)]
@@ -105,19 +120,55 @@ impl ListedPlan {
     }
 }
 
+/// Where what's wrong at a step was written down.
+pub enum Wrong {
+    New(Box<Listed>),
+    /// The id of the note the step checks.
+    SentBack(String),
+}
+
 fn modified(path: &Path) -> Option<SystemTime> {
     fs::metadata(path).and_then(|file| file.modified()).ok()
 }
 
-/// The answer you gave a step by answering the note it checks somewhere else.
-fn answer_of(note: &Note) -> Option<Answer> {
-    let answer = |verdict, text: &str| Some(Answer { verdict, text: text.to_string(), told: false });
+/// The answer a note gives the step it belongs to.
+fn answer_of(note: &Note) -> Option<(Verdict, &str)> {
     match note.status {
-        Status::Fixed => answer(Verdict::Done, ""),
-        Status::Claude if note.fix.is_empty() => {
-            note.still_wrong.last().and_then(|it| answer(Verdict::Wrong, &it.text))
-        }
+        Status::Fixed => Some((Verdict::Done, "")),
+        Status::Claude if note.fix.is_empty() => note.still_wrong.last().map(|it| (Verdict::Wrong, it.text.as_str())),
         _ => None,
+    }
+}
+
+fn is_same(answer: (Verdict, &str), other: (Verdict, &str)) -> bool {
+    answer.0 == other.0 && (answer.0 == Verdict::Done || answer.1 == other.1)
+}
+
+/// The answer a step has now, from what you said and from its note, which you may have answered somewhere else. None if
+/// it has none, or has to be tested again: the agent wrote why, or says that the note is fixed.
+fn stands(step: &Step, said: Option<&Answer>, note: Option<&Note>) -> Option<Answer> {
+    if said.is_some_and(|said| !step.again.is_empty() && said.again != step.again) {
+        return None;
+    }
+    let from_note = note.filter(|_| said.is_none_or(|said| said.verdict != Verdict::Skipped));
+    if from_note.is_some_and(|note| note.status == Status::Check) {
+        return None;
+    }
+    match from_note.and_then(answer_of) {
+        Some(answer) if said.is_none_or(|said| !is_same(answer, (said.verdict, &said.text))) => {
+            let (verdict, text) = (answer.0, answer.1.to_string());
+            Some(Answer { verdict, text, told: false, ..said.cloned().unwrap_or_default() })
+        }
+        _ => said.cloned(),
+    }
+}
+
+/// Two plans for the same work: the same branch, or the same title if one doesn't say its branch.
+fn same_work(one: &Plan, other: &Plan) -> bool {
+    if !one.branch.is_empty() && !other.branch.is_empty() {
+        one.branch == other.branch
+    } else {
+        !one.title.is_empty() && one.title.to_lowercase() == other.title.to_lowercase()
     }
 }
 
@@ -146,12 +197,12 @@ impl Store {
             })
             .collect();
         found.sort_by(|a, b| b.cmp(a));
-        found.into_iter().filter_map(|(at, project, file)| self.listed(project, file, at)).collect()
+        found.into_iter().filter_map(|(at, project, file)| self.listed_plan(project, file, at)).collect()
     }
 
-    fn listed(&self, project: String, file: PathBuf, at: Option<SystemTime>) -> Option<ListedPlan> {
+    fn listed_plan(&self, project: String, file: PathBuf, at: Option<SystemTime>) -> Option<ListedPlan> {
         let name = file.file_stem()?.to_str()?.to_string();
-        let (plan, mut unreadable) = match fs::read_to_string(&file) {
+        let (mut plan, mut unreadable) = match fs::read_to_string(&file) {
             Ok(text) => (plan::read(&text), String::new()),
             Err(problem) => (Plan::default(), format!("The plan couldn't be read: {problem}")),
         };
@@ -159,22 +210,28 @@ impl Store {
             unreadable = "There are no steps in this plan.".into();
         }
         let kept = file.with_extension("json");
-        let Answers { on, mut steps, .. } = read_answers(&kept).unwrap_or_default();
-        for step in plan
-            .steps()
-            .filter(|step| !step.note.is_empty() && !steps.contains_key(&step.key))
-            .cloned()
-            .collect::<Vec<_>>()
-        {
+        let Answers { on, steps: said, .. } = read_answers(&kept).unwrap_or_default();
+        let (mut answers, mut before) = (BTreeMap::new(), BTreeMap::new());
+        for step in plan.sections.iter_mut().flat_map(|section| &mut section.steps) {
+            let said = said.get(&step.key);
+            // The note you made there is the one it checks from then on.
+            if step.note.is_empty() {
+                step.note = said.map(|said| said.note.clone()).unwrap_or_default();
+            }
             let note = self.folder(&project, &step.note).and_then(|folder| read_note(&folder)).ok();
-            if let Some(answer) = note.as_ref().and_then(answer_of) {
-                steps.insert(step.key, answer);
+            if let Some(answer) = stands(step, said, note.as_ref()) {
+                answers.insert(step.key.clone(), answer);
+            } else if let Some(said) = said {
+                before.insert(step.key.clone(), said.clone());
             }
         }
-        let used = at.max(modified(&kept));
+        let answered = modified(&kept);
+        let used = at.max(answered);
+        // Something to test again, since you last did anything, comes before whatever you were at.
+        let news = !before.is_empty() && at > answered;
         let at = at.map(|at| DateTime::<Local>::from(at).to_rfc3339()).unwrap_or_default();
-        let mut listed = ListedPlan { project, name, file, at, plan, on, answers: steps, unreadable, used };
-        if listed.step(&listed.on).is_none() {
+        let mut listed = ListedPlan { project, name, file, at, plan, on, answers, before, unreadable, used };
+        if news || listed.step(&listed.on).is_none() {
             listed.on = listed.next("");
         }
         Some(listed)
@@ -183,7 +240,7 @@ impl Store {
     pub fn plan(&self, project: &str, name: &str) -> Result<ListedPlan> {
         let file = self.plan_file(project, name)?;
         let at = modified(&file);
-        self.listed(project.to_string(), file, at).ok_or_else(|| Error::said("That plan isn't there any more."))
+        self.listed_plan(project.to_string(), file, at).ok_or_else(|| Error::said("That plan isn't there any more."))
     }
 
     /// The plan to show for this project: its newest, or the newest of all if it has none to test.
@@ -202,18 +259,21 @@ impl Store {
         Some((plan, step))
     }
 
-    /// Keeps a plan you pasted.
+    /// Keeps a plan you pasted. One for the same work as another takes its place, and the steps that are in both keep
+    /// their answers.
     pub fn add_plan(&self, project: &str, text: &str, now: DateTime<Local>) -> Result<ListedPlan> {
-        let read = plan::read(text);
-        if read.steps().next().is_none() {
+        let new = plan::read(text);
+        if new.steps().next().is_none() {
             return Err(Error::said("There are no steps in that. Paste a plan with a list in it."));
         }
         let project = folder_name(project);
         let folder = self.plans_folder(&project);
         fs::create_dir_all(&folder)?;
-        let name =
-            format!("{} {}", now.format("%Y-%m-%d %H%M%S"), if read.title.is_empty() { "Pasted" } else { &read.title });
-        let name = folder_name(&name);
+        let old = self.plans().into_iter().find(|old| old.project == project && same_work(&old.plan, &new));
+        // A finished one that has nothing in common with it stays as it is.
+        let goes_on =
+            |old: &ListedPlan| old.is_live() || old.plan.steps().any(|it| new.steps().any(|new| new.key == it.key));
+        let name = old.filter(goes_on).map_or_else(|| free_name(&folder, &new, now), |old| old.name);
         write_whole(&folder.join(format!("{name}.md")), text.as_bytes())?;
         self.plan(&project, &name)
     }
@@ -244,36 +304,56 @@ impl Store {
         answer: Option<(Verdict, &str)>,
         go_on: bool,
     ) -> Result<()> {
+        self.answer(project, name, key, answer.map(|(verdict, text)| (verdict, text, "")), go_on)
+    }
+
+    /// The same, with the note that was just made there, if there is one.
+    fn answer(
+        &self,
+        project: &str,
+        name: &str,
+        key: &str,
+        answer: Option<(Verdict, &str, &str)>,
+        go_on: bool,
+    ) -> Result<()> {
         let mut plan = self.plan(project, name)?;
         let step = plan.step(key).cloned().ok_or_else(|| Error::said("That step isn't in the plan any more."))?;
-        if !step.note.is_empty() && self.folder(project, &step.note).is_ok() {
-            self.answer_note(project, &step.note, answer)?;
+        if self.folder(project, &step.note).is_ok() {
+            self.answer_note(project, &step.note, answer.map(|(verdict, text, _)| (verdict, text)))?;
         }
-        let answer = answer.map(|(verdict, text)| Answer { verdict, text: text.trim().to_string(), told: false });
-        match &answer {
-            Some(answer) => plan.answers.insert(key.to_string(), answer.clone()),
-            None => plan.answers.remove(key),
-        };
-        let next = if go_on { plan.next(key) } else { key.to_string() };
+        let test_again = plan.before.contains_key(key);
+        // Only which step is next depends on this one.
+        match answer {
+            Some(_) => drop(plan.answers.insert(key.to_string(), Answer::default())),
+            None => drop(plan.answers.remove(key)),
+        }
         self.change_answers(&plan, |answers| {
-            match answer {
-                Some(answer) => answers.steps.insert(key.to_string(), answer),
-                None => answers.steps.remove(key),
-            };
-            answers.on = next;
+            if go_on {
+                answers.on = plan.next(key);
+            }
+            let mut last = answers.steps.remove(key).unwrap_or_default();
+            let mut before = std::mem::take(&mut last.before);
+            let new = answer.map(|(verdict, text, note)| {
+                let note = if note.is_empty() { last.note.clone() } else { note.to_string() };
+                if test_again {
+                    before.push(last);
+                }
+                let (text, version) = (text.trim().to_string(), plan.plan.version.clone());
+                let before = std::mem::take(&mut before);
+                Answer { verdict, text, told: false, note, again: step.again, version, before }
+            });
+            // Taken back, it says again what you said the time before, and the step is as open as it was.
+            let new = new.or_else(|| before.pop().map(|last| Answer { before, ..last }));
+            new.map(|new| answers.steps.insert(key.to_string(), new));
         })
     }
 
     fn answer_note(&self, project: &str, id: &str, answer: Option<(Verdict, &str)>) -> Result<()> {
         let note = read_note(&self.folder(project, id)?)?;
         let answered = answer_of(&note);
-        let same = |(verdict, text): (Verdict, &str)| {
-            answered
-                .as_ref()
-                .is_some_and(|it| it.verdict == verdict && (verdict == Verdict::Done || it.text == text.trim()))
-        };
+        let same = answer.zip(answered).is_some_and(|((verdict, text), it)| is_same((verdict, text.trim()), it));
         // One that's with Claude, or that Claude never had, isn't waiting for an answer.
-        if answer.is_some_and(same) || (answered.is_none() && note.status != Status::Check) {
+        if same || (answered.is_none() && note.status != Status::Check) {
             return Ok(());
         }
         if answered.is_some() {
@@ -286,6 +366,28 @@ impl Store {
         }
     }
 
+    /// The note this step checks, if it can be sent back with what's wrong now.
+    pub fn note_to_send_back(&self, project: &str, step: &Step) -> Option<String> {
+        let note = self.folder(project, &step.note).and_then(|folder| read_note(&folder)).ok()?;
+        (note.status == Status::Check || answer_of(&note).is_some()).then(|| step.note.clone())
+    }
+
+    /// Says what's wrong at a step. If the step checks a note, that one is sent back and its id returned. If not, this is
+    /// a new note.
+    pub fn wrong_at(&self, project: &str, name: &str, key: &str, note: &Note, now: DateTime<Local>) -> Result<Wrong> {
+        let plan = self.plan(project, name)?;
+        let step = plan.step(key).ok_or_else(|| Error::said("That step isn't in the plan any more."))?;
+        if let Some(id) = self.note_to_send_back(project, step) {
+            self.answer_step(project, name, key, Some((Verdict::Wrong, &note.text)), true)?;
+            return Ok(Wrong::SentBack(id));
+        }
+        let note = Note { plan: name.to_string(), step: key.to_string(), ..note.clone() };
+        let made = self.create(project, &note, now)?;
+        // The words are safe in the note, which also says which step they're about.
+        let _ = self.answer(project, name, key, Some((Verdict::Wrong, &note.text, &made.id)), true);
+        Ok(Wrong::New(Box::new(made)))
+    }
+
     /// The results were copied for the agent, with these notes, which are Claude's from now on.
     pub fn told_results(&self, project: &str, name: &str, notes: &[String]) -> Result<()> {
         for id in notes {
@@ -294,7 +396,7 @@ impl Store {
         let plan = self.plan(project, name)?;
         self.change_answers(&plan, |answers| {
             // The ones you gave by answering a note are written down now, too.
-            answers.steps = plan.answers.clone().into_iter().chain(std::mem::take(&mut answers.steps)).collect();
+            answers.steps.extend(plan.answers.clone());
             answers.steps.values_mut().for_each(|answer| answer.told = true);
         })
     }
@@ -340,6 +442,16 @@ fn write_guide(folder: &Path) -> Result<PathBuf> {
 /// The same, from a note's folder: its note.md says where it is.
 pub fn write_guide_beside(note: &Path) -> Result<PathBuf> {
     write_guide(&note.parent().unwrap_or(note).join(PLANS))
+}
+
+/// A plan for a branch is named after it, as an agent names it.
+fn free_name(folder: &Path, plan: &Plan, now: DateTime<Local>) -> String {
+    let branch = folder_name(&plan.branch.replace(['/', '\\'], "-"));
+    if !plan.branch.is_empty() && !folder.join(format!("{branch}.md")).exists() {
+        return branch;
+    }
+    let title = if plan.title.is_empty() { "Pasted" } else { &plan.title };
+    folder_name(&format!("{} {title}", now.format("%Y-%m-%d %H%M%S")))
 }
 
 fn plan_files(folder: &Path) -> Vec<PathBuf> {
