@@ -1,48 +1,148 @@
-# Dogear
+<p align="center">
+  <img src="docs/images/hero.webp" alt="Dogear: mark what's wrong in any app, the moment you see it. Beside it, a game with Dogear's small note box over it: a picture of the game, its last ten seconds in small pictures, and the note 'The bench is blocking the door'.">
+</p>
 
-Mark what's wrong in any app, the moment you see it. Press a shortcut, say what's wrong, and carry on. Dogear keeps a
-picture of the window and the last few seconds of video, so whoever fixes it (you, or Claude) sees what you saw.
+<p align="center">
+  <a href="#see-it-work"><b>See it work</b></a> ·
+  <a href="#what-it-records"><b>What it records</b></a> ·
+  <a href="#what-claude-gets"><b>What Claude gets</b></a> ·
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#build-from-source"><b>Build from source</b></a>
+</p>
 
-**Work in progress.** The recording and the notes on disk work and are tested. The shortcut and
-the note box have been tried on Windows. The list of notes is new and hasn't been yet (see [the plan](docs/plan.md)).
+You see something wrong in an app you're making. Seeing it takes a second, and explaining it to Claude takes minutes. With
+Dogear you press a shortcut, type what's wrong and carry on. Claude gets what you saw, and once it's fixed, you compare
+before and after.
 
-## How it will work
+It works with any app on Windows, like a game, a website in your browser or a drawing app. The app doesn't have to be
+changed for it.
 
-1. You choose which apps Dogear may record. It never records anything else.
-2. While one of them is in front, the last 10 seconds are kept in memory, and thrown away unless you make a note.
-3. You press the shortcut, type what's wrong, and press Enter. Press the shortcut twice to keep the video too, or give it a shortcut of its own in the settings.
-4. The note is saved as ordinary files in `Dogear` in your user folder: your words and a picture. A video adds the clip, and
-   pictures from it for Claude, which can't watch video.
-5. Once Claude says it's fixed, the note moves to **Check this**, where you choose **Fixed** or **Still wrong**.
+> [!NOTE]
+> **Dogear is new.** There are only betas so far, and it's only been tried on Windows 11. Expect mistakes, and things that
+> change from one week to the next.
 
-## Installing it
+## See it work
 
-There's no release yet. Once there is, download the setup from the
-[latest release](https://github.com/shikoko/Dogear/releases/latest) and open it: `x64-setup.exe` for most PCs, or
-`arm64-setup.exe` for Windows on ARM. Dogear then updates itself. It looks for a new version every six hours, which you
-can turn off in its settings. Windows may warn that it doesn't know the setup, as it isn't signed with a certificate yet:
-choose **More info**, then **Run anyway**.
+<p align="center">
+  <img src="docs/images/make-a-note.webp" alt="Someone walks through a game and stops at a bench in front of a door. Alt+Q opens the note box, and Alt+Q again adds the video. They type 'The bench is blocking the door' and press Enter, and the game goes on. Then the note is in Dogear, and Copy for Claude copies it.">
+</p>
 
-Uninstalling leaves your notes and settings where they are.
+1. **Press Alt+Q** when you see something wrong. Press it again to keep the video too.
+2. **Type what's wrong** and press Enter. You're back in the app.
+3. **Copy it for Claude** when you're ready, and paste it.
 
-## Try the recording
+### All your notes in one place
 
-Windows (checked on 11), with [Rust](https://rustup.rs) installed. From `src-tauri`:
+<p align="center">
+  <img src="docs/images/notebook.webp" alt="Dogear's notes, grouped into Check this, With Claude, New and Fixed. The open one shows a large picture of the game, eight small ones from the seconds before, and the button Copy for Claude.">
+</p>
 
-```powershell
-cargo run --example probe
+Each note has a picture of the window. With a video, you can also look through the seconds before you pressed the
+shortcut. Copy one note for Claude, or all the new ones at once.
+
+### You decide when it's fixed
+
+<p align="center">
+  <img src="docs/images/check-this.webp" alt="A note that Claude fixed. Before, the bench blocks the door. After, it's under the window. Above them are the branch and what to do first: pull, build, restart the game. Below them are what Claude changed, and the buttons Fixed and Still wrong.">
+</p>
+
+Claude writes what it changed and what you have to do before you see it. It's also asked for a picture or a video of the fix,
+which you see beside yours. Then you choose:
+
+- **Fixed** closes the note.
+- **Still wrong** asks what's wrong now, and copies the note for Claude again, with everything that was already tried.
+
+## What it records
+
+<img align="right" width="44%" src="docs/images/not-listed.webp" alt="The note box for an app that isn't on the list: 'Record paintbox.exe? It isn't on your list, so nothing has been recorded.'">
+
+- **Only the apps you add.** Dogear never records the whole screen. If you press the shortcut in another app, it asks
+  first.
+- **Only the last seconds.** They're kept in memory while the app is in front, and thrown away unless you make a note.
+- **Only on your PC.** Notes are files in your own folder, and Dogear doesn't send them anywhere. It only goes online to ask
+  GitHub for new versions, and you can turn that off.
+
+You can pause it at any time, in its window or from its icon by the clock.
+
+<br clear="all">
+
+<p align="center">
+  <img src="docs/images/settings.webp" alt="Dogear's settings: the apps it may record, with the one that's being recorded now, the shortcuts, the length of a video, and the folder the notes are saved in.">
+</p>
+
+## What Claude gets
+
+**Copy for Claude** copies a message like this one:
+
+```text
+Please fix this, which I noted with Dogear:
+
+"The bench is blocking the door"
+C:\Users\you\Dogear\Lantern Town\2026-03-12 164200 the-bench-is-blocking-the-door\note.md
+
+Start with that file: note.md says where the pictures are and what to do when it's fixed.
 ```
 
-lists the apps with a window open, and
+Paste it to a Claude that can open files on your PC, like Claude Code. In the note's folder it finds:
+
+| File | What it is |
+| --- | --- |
+| `note.md` | What you typed, where it was, and how to answer |
+| `note.json` | The same for Dogear. Claude writes here what it changed |
+| `picture.png` | The window when you pressed the shortcut |
+| `clip.mp4` | The video: the 10 seconds before, and the 3 after |
+| `frames` | Pictures from the video, because Claude can't watch it |
+
+An app can also tell Dogear where you were in it, its git branch and the end of its log, and Claude gets those too.
+[Telling Dogear where you are](docs/telling-dogear.md) says how. No app has to.
+
+## Install
+
+1. Open the [releases](https://github.com/shikoko/Dogear/releases) and choose the newest one.
+2. Download `x64-setup.exe`, or `arm64-setup.exe` for Windows on ARM, and open it. Windows may warn that it doesn't know the
+   setup, as it isn't signed with a certificate yet: choose **More info**, then **Run anyway**.
+3. Go to the app you want to make notes in and press **Alt+Q**. Dogear asks for a project name, and adds the app.
+
+Dogear looks for a new version every six hours, and installs it when you restart or quit it. A beta gets the next betas. You
+can change both in the settings. Uninstalling Dogear leaves your notes and settings where they are.
+
+### Shortcuts
+
+| Keys | What they do |
+| --- | --- |
+| **Alt+Q** | Make a note. Again, add the video. You can choose other keys, or give the video its own |
+| **Enter**, **Esc** | Save the note, or throw it away |
+| **F**, **W** | In **Check this**: Fixed, Still wrong |
+| **←**, **→** | The note before, the note after |
+| **Space** | Play or pause the videos |
+| **Ctrl+Z** | Take back your last answer |
+
+## Build from source
+
+You need Windows, [Node.js](https://nodejs.org) 22, [Rust](https://rustup.rs) and
+[what Tauri needs](https://v2.tauri.app/start/prerequisites/). Then:
 
 ```powershell
-cargo run --example probe -- "part of a window's title" some-folder 5
+npm install
+npm run tauri dev
 ```
 
-records that window for 5 seconds into `some-folder`. `cargo test` runs the tests.
+To keep your own notes out of it, set `DOGEAR_HOME` to another folder first.
+
+- [The plan](docs/plan.md) says how it's made, what's done and what hasn't been checked yet.
+- [Betas and releases](docs/releasing.md) says how they're built.
+- [CLAUDE.md](CLAUDE.md) has the rules for working on it, and the checks to run.
+
+To try only the recording, run `cargo run --example probe` in `src-tauri`. It lists the open windows. With
+`-- "part of a window's title" some-folder 5` after it, it records that window for 5 seconds into `some-folder`.
+
+The pictures here are of a made-up game and made-up notes. `npm run build`, then `node docs/images/source/take.mjs`, takes
+them again from the app as it is. It needs [ffmpeg](https://ffmpeg.org).
 
 ## Licence
 
 [MIT](LICENSE)
 
-This software is based in part on the work of the Independent JPEG Group.
+This software is based in part on the work of the Independent JPEG Group. The app uses
+[Google Sans](https://fonts.google.com/specimen/Google+Sans) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both
+under the [SIL Open Font License 1.1](https://openfontlicense.org).
