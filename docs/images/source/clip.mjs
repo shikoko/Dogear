@@ -4,19 +4,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { town } from "./lantern-town.mjs";
-import { BENCH } from "./made-up.mjs";
+import { BENCH, noting } from "./made-up.mjs";
 
 const RATE = 15;
 const END = 15;
 const STYLE = `
-.stage { position: relative; width: 1040px; height: 641px; overflow: hidden; border-radius: 12px; background: #0a0c11; }
+.stage { position: relative; width: 1040px; height: 660px; overflow: hidden; border-radius: 12px; background: #0a0c11; }
 .game, .stage iframe { position: absolute; top: 0; left: 0; border: 0; color-scheme: dark; }
-.game { width: 1040px; height: 585px; }
-.game svg { width: 1040px; height: 585px; }
+.game { width: 1040px; height: 612px; overflow: hidden; }
+.game svg { width: 1088px; height: 612px; margin-left: -30px; }
 .stage iframe { visibility: hidden; }
-#note { left: 16px; top: 357px; width: 440px; height: 212px; }
-#notebook { width: 1040px; height: 585px; }
-.said { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 19px; color: var(--text); background: #0a0c11; }
+#note { left: 16px; top: 384px; width: 440px; height: 212px; }
+#notebook { box-sizing: border-box; width: 1040px; height: 612px; padding: 0 10px; background: #0a0c11; }
+.said { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 19px; color: var(--text); background: #0a0c11; }
 .said kbd { padding: 4px 10px; font-size: 16px; color: var(--accent-ink); background: var(--accent); }
 .said kbd:empty { display: none; }
 #pointer { position: absolute; z-index: 1; width: 22px; visibility: hidden; filter: drop-shadow(0 1px 2px #000); }`;
@@ -48,8 +48,11 @@ function person(time) {
   return { x: 950 + (time - 9.3) * 230, facing: 1, step: (time - 9.3) * 1.7 };
 }
 
+/** Without what the game tells about itself, the open note is short enough to show all of it. */
+const short = noting.map((it) => ({ ...it, note: { ...it.note, branch: "", place: {} } }));
+
 export async function clip(open, file) {
-  const page = await open("/stage", 1040, 641, { scale: 1.5 });
+  const page = await open("/stage", 1040, 660, { notes: short, scale: 1.5 });
   await page.addStyleTag({ content: STYLE });
   await page.evaluate((html) => (document.body.innerHTML = html), PAGE);
   const note = page.frameLocator("#note");
@@ -74,6 +77,9 @@ export async function clip(open, file) {
       await show("notebook", true);
     }],
     [11.5, async () => {
+      // The click would scroll to it, and the pointer would be somewhere else.
+      const fits = await copy.evaluate((it) => it.getBoundingClientRect().bottom < innerHeight);
+      if (!fits) throw new Error("The button isn't in view: the open note has grown, and has to be made to fit.");
       const box = await copy.boundingBox();
       pointed = { x: box.x + box.width * 0.6, y: box.y + box.height * 0.4 };
       await show("pointer", true);

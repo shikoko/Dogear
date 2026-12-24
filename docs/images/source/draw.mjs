@@ -1,6 +1,7 @@
 // Draws the made-up apps once, as the pictures and frames that the notes have.
-import { FRAMES } from "./made-up.mjs";
+import { pathOf, widths } from "../../../src/lib/marks.ts";
 import { paintbox, town } from "./lantern-town.mjs";
+import { FRAMES, LAMP_MARKS, SIZE } from "./made-up.mjs";
 
 /** Where they are, `seconds` before the shortcut: in from the right, then stopped by the bench. */
 export function walking(seconds) {
@@ -9,10 +10,21 @@ export function walking(seconds) {
 }
 
 const LIGHT = { lampAt: 1085, benchAt: null, x: 420, facing: 1 };
+
+/** As marks.rs draws them on the saved picture. */
+function marked(marks) {
+  const { line, edge } = widths(SIZE);
+  const lines = marks.map((mark) => pathOf(mark, SIZE)).map(
+    (path) => `<path d="${path}" stroke="var(--bg)" stroke-width="${edge}"/><path d="${path}" stroke="var(--accent)" stroke-width="${line}"/>`,
+  );
+  return `<svg viewBox="0 0 ${SIZE.join(" ")}" style="position:absolute;inset:0" fill="none" stroke-linecap="round" stroke-linejoin="round">${lines.join("")}</svg>`;
+}
+
 const STILLS = {
   bench: town(),
   benchFixed: town({ benchAt: 838, x: 640, facing: 1 }),
   light: town({ ...LIGHT, reach: 430 }),
+  lightMarked: town({ ...LIGHT, reach: 430 }) + marked(LAMP_MARKS),
   lightFixed: town({ ...LIGHT, reach: 130 }),
   bag: town({ open: "cut" }),
   bagFixed: town({ open: "whole" }),
