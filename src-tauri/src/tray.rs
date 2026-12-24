@@ -1,5 +1,6 @@
 //! The icon by the clock. Dogear lives there: closing the notebook doesn't stop it.
 
+use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
@@ -7,6 +8,8 @@ use tauri::{AppHandle, Manager, Wry};
 use crate::capture::lock;
 use crate::state::Dogear;
 use crate::{updates, windows};
+
+const ID: &str = "dogear";
 
 /// The menu's Pause recording, to tick when it's paused from the notebook.
 struct Pause(CheckMenuItem<Wry>);
@@ -20,7 +23,7 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&open, &pause, &line, &quit])?;
     app.manage(Pause(pause));
 
-    let mut tray = TrayIconBuilder::with_id("dogear").tooltip("Dogear").menu(&menu).show_menu_on_left_click(false);
+    let mut tray = TrayIconBuilder::with_id(ID).tooltip("Dogear").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
@@ -42,6 +45,12 @@ pub fn add(app: &AppHandle) -> tauri::Result<()> {
     })
     .build(app)?;
     Ok(())
+}
+
+pub fn set_icon(app: &AppHandle, icon: Image<'_>) {
+    if let Some(tray) = app.tray_by_id(ID) {
+        let _ = tray.set_icon(Some(icon));
+    }
 }
 
 pub fn set_paused(app: &AppHandle, paused: bool) -> crate::error::Result<()> {
