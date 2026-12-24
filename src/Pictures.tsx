@@ -18,7 +18,7 @@ function described(seconds: number | null): string {
 
 /** The big picture, the clip, and the clip's frames to step through. */
 export function Pictures({ listed }: { listed: Listed }) {
-  const { picture, clip, frames, clipSeconds, fixPicture } = listed.note;
+  const { picture, clip, frames, fixPicture } = listed.note;
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState("");
   const [broken, setBroken] = useState(false);
@@ -28,7 +28,6 @@ export function Pictures({ listed }: { listed: Listed }) {
   const compare = !playing && !large && picture !== "" && after !== "";
   const address = (file: string) => convertFileSrc(inFolder(listed, file));
   const still = large ? frame : picture || after || frames.at(-1);
-  const seconds = Math.round(clipSeconds);
 
   function showBoth() {
     setPlaying(false);
@@ -62,7 +61,7 @@ export function Pictures({ listed }: { listed: Listed }) {
         )}
         {clip && !playing && (
           <button type="button" className="play" onClick={() => setPlaying(true)}>
-            <PlayIcon /> Play {seconds > 1 ? `the last ${seconds} seconds` : "the video"}
+            <PlayIcon /> Play the video
           </button>
         )}
         {missing && <p role="alert">Claude said there&apos;s a picture of the fix, but {missing} can&apos;t be shown.</p>}

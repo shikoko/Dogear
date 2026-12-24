@@ -144,7 +144,7 @@ describe("the notebook", () => {
 
   it("plays the clip, and shows a frame from it", async () => {
     const user = await open(NEW);
-    await user.click(button("Play the last 10 seconds"));
+    await user.click(button("Play the video"));
     expect(document.querySelector("video")?.getAttribute("src")).toBe("asset:C:\\Dogear\\Lantern\\1\\clip.mp4");
     await user.click(button("9.6 seconds before"));
     expect(document.querySelector("video")).toBeNull();
