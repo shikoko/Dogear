@@ -14,6 +14,10 @@ use crate::windows;
 
 const LOOK_EVERY: Duration = Duration::from_millis(1500);
 
+/// How long a fixed note keeps its clip, in case Fixed is undone. The notebook offers that for
+/// less long (UNDO_FOR in Checking.tsx).
+const KEEP_CLIP: Duration = Duration::from_secs(60);
+
 /// While the notebook is showing, tells it when a note changed: Claude edits the files.
 pub fn watch(app: AppHandle) {
     thread::spawn(move || {
@@ -43,11 +47,25 @@ pub fn given_to_claude(app: AppHandle, dogear: State<'_, Dogear>, project: Strin
     changed(&app)
 }
 
+/// It's fixed. The clip goes to the Recycle Bin a minute later.
 #[tauri::command(async)]
 pub fn close_note(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
-    let closed = dogear.store.close(&project, &id);
+    dogear.store.change(&project, &id, |note| note.status = Status::Fixed)?;
     changed(&app)?;
-    closed
+    thread::spawn(move || {
+        thread::sleep(KEEP_CLIP);
+        // If it can't be, the clip stays and the note still shows it.
+        let _ = app.state::<Dogear>().store.bin_clip_if_fixed(&project, &id);
+        let _ = changed(&app);
+    });
+    Ok(())
+}
+
+/// Takes back Fixed or Still wrong.
+#[tauri::command(async)]
+pub fn check_again(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
+    dogear.store.check_again(&project, &id)?;
+    changed(&app)
 }
 
 #[tauri::command(async)]

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as api from "./api";
+import { Checking } from "./Checking";
 import { copyText } from "./lib/clipboard";
 import { type Filter, forClaude, grouped, keyOf, shown } from "./lib/notes";
 import { NoteList } from "./NoteList";
@@ -23,6 +24,7 @@ export function Notebook() {
   const groups = grouped(shown(notes, filter));
   const listed = groups.flatMap((group) => group.notes);
   const open = listed.find((note) => keyOf(note) === picked) ?? listed[0];
+  const checking = showing === "notes" && filter.status === "check";
   const problems = [problem, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
@@ -59,13 +61,16 @@ export function Notebook() {
           onFilter={show}
         />
         {showing === "settings" && <Settings now={now} change={change} />}
-        {showing === "notes" && open && (
+        {checking && (
+          <Checking key={filter.project} notes={shown(notes, { ...filter, status: null })} change={change} />
+        )}
+        {showing === "notes" && !checking && open && (
           <>
             <NoteList groups={groups} open={keyOf(open)} onOpen={(note) => setPicked(keyOf(note))} onCopy={copyAll} />
             <OpenNote key={keyOf(open)} listed={open} change={change} />
           </>
         )}
-        {showing === "notes" && !open && (
+        {showing === "notes" && !checking && !open && (
           <main className="nothing">
             <h2>{notes.length === 0 ? "No notes yet" : "Nothing here"}</h2>
             {notes.length === 0 && (

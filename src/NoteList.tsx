@@ -1,9 +1,9 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { useState } from "react";
 import type { Listed } from "./api";
-import { type grouped, inFolder, keyOf, when } from "./lib/notes";
+import { type grouped, keyOf, when } from "./lib/notes";
 import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
+import { Thumbnail } from "./Thumbnail";
 
 interface Props {
   groups: ReturnType<typeof grouped>;
@@ -63,13 +63,3 @@ export function NoteList({ groups, open, onOpen, onCopy }: Props) {
 /** Several notes for one Claude, which works on one project. */
 const canGoTogether = (notes: Listed[]) =>
   notes.length > 1 && notes.every((it) => it.project === notes[0]?.project && !it.unreadable);
-
-/** The full-size picture comes last: it can be very big. */
-function Thumbnail({ listed }: { listed: Listed }) {
-  const file = listed.note.thumbnail || listed.note.frames.at(-1) || listed.note.picture;
-  return (
-    <span className="thumbnail">
-      {file && <img src={convertFileSrc(inFolder(listed, file))} alt="" loading="lazy" decoding="async" />}
-    </span>
-  );
-}
