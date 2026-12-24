@@ -14,6 +14,7 @@ use crate::pending::Pending;
 use crate::settings::{self, Settings};
 use crate::store::Store;
 use crate::target::Target;
+use crate::updates::Updates;
 
 /// Sent to the windows when the settings, or what's being recorded, changed.
 pub const CHANGED: &str = "changed";
@@ -42,6 +43,8 @@ pub struct Dogear {
     pub settings_problem: String,
     /// Why the shortcut doesn't work, if it doesn't.
     pub shortcut_problem: Mutex<String>,
+    /// The new version of Dogear, if there is one.
+    pub updates: Updates,
     recording: Mutex<Recording>,
     settings: Mutex<Settings>,
 }
@@ -59,6 +62,7 @@ impl Dogear {
             fixed: Mutex::new(HashMap::new()),
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),
+            updates: Updates::default(),
             recording: Mutex::new(Recording::default()),
             settings: Mutex::new(settings),
         }

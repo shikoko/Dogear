@@ -14,19 +14,24 @@ const api = vi.hoisted(() => ({
   setSeconds: vi.fn(),
   setPaused: vi.fn(),
   setShortcut: vi.fn(),
+  checkForUpdate: vi.fn(),
+  restartToUpdate: vi.fn(),
+  setAutoUpdate: vi.fn(),
+  setBetas: vi.fn(),
   onChanged: vi.fn(),
 }));
 vi.mock("./api", () => api);
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 
 const NOW: Overview = {
-  settings: { shortcut: "Ctrl+F9", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }] },
+  settings: { shortcut: "Ctrl+F9", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], autoUpdate: true },
   folder: "C:\\Users\\you\\Dogear",
   recording: null,
   recordingProblem: "",
   settingsProblem: "",
   shortcutProblem: "",
   secondsRange: [3, 30],
+  update: { version: "0.1.0", supported: true, betas: false, stage: "idle", found: "", checked: null, problem: "" },
 };
 
 beforeEach(() => {
@@ -105,5 +110,55 @@ describe("settings", () => {
     await userEvent.keyboard("{Control>}{Shift>}[KeyA]{/Shift}{/Control}");
     expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Shift+A");
     expect((await screen.findByRole("alert")).textContent).toContain("Another app already uses");
+  });
+});
+
+describe("updates", () => {
+  const withUpdate = (update: Partial<Overview["update"]>) =>
+    api.overview.mockResolvedValue({ ...NOW, update: { ...NOW.update, ...update } });
+
+  it("looks for a new version when you ask", async () => {
+    await openSettings();
+    await userEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    expect(api.checkForUpdate).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Restart to update" })).toBeNull();
+  });
+
+  it("offers a new version in the title bar and the settings", async () => {
+    withUpdate({ stage: "ready", found: "0.2.0" });
+    await openSettings();
+    expect(screen.getByText(/Version 0\.2\.0 is ready/)).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Restart to update" });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) await userEvent.click(button);
+    expect(api.restartToUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it("can't be asked twice while it's busy", async () => {
+    withUpdate({ stage: "downloading", found: "0.2.0" });
+    await openSettings();
+    expect(screen.getByText("Downloading version 0.2.0…")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check for updates" }).disabled).toBe(true);
+  });
+
+  it("says why it couldn't look", async () => {
+    withUpdate({ problem: "Dogear couldn't look for updates: no network" });
+    await openSettings();
+    expect(screen.getByText(/no network/)).toBeTruthy();
+  });
+
+  it("doesn't offer to update a copy built from the source", async () => {
+    withUpdate({ supported: false });
+    await openSettings();
+    expect(screen.getByText(/built from the source/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
+  });
+
+  it("changes how it looks for updates", async () => {
+    await openSettings();
+    await userEvent.click(screen.getByRole("checkbox", { name: /every six hours/ }));
+    expect(api.setAutoUpdate).toHaveBeenCalledWith(false);
+    await userEvent.click(screen.getByRole("checkbox", { name: /before they're released/ }));
+    expect(api.setBetas).toHaveBeenCalledWith(true);
   });
 });

@@ -1,0 +1,163 @@
+// Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
+// note with the shortcut, and takes the note from New to Fixed.
+//
+//   npm run test:desktop               build the app, then test it
+//   npm run test:desktop -- --no-build test the app that's built already
+//
+// It opens a window of its own to record, and presses keys, so leave the computer alone for the
+// minute it takes. Your own notes and settings aren't touched: it keeps its own in a temporary
+// folder. Quit your Dogear first, as both would want the same shortcut.
+//
+// Needs tauri-driver (cargo install tauri-driver --locked) and msedgedriver.exe on the PATH
+// (.github/scripts/edge-driver.sh). The way it works is Tributary's (tools/e2e).
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { startSession } from "./webdriver.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..", "..");
+const target = join(root, "src-tauri", "target", "desktop-test");
+const binary = join(target, "debug", "dogear.exe");
+const output = join(here, "output");
+const TITLE = "Dogear test window";
+const PORT = 4444;
+
+if (process.platform !== "win32") {
+  console.error("Dogear only runs on Windows, and so does this.");
+  process.exit(1);
+}
+
+// An identifier of its own, so it can run beside your Dogear. msedgedriver needs a port to reach
+// the pages by, which only the windows themselves can ask for; the rest is what Tauri asks for.
+const additionalBrowserArgs = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=0";
+if (!process.argv.includes("--no-build")) {
+  const config = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8"));
+  const windows = config.app.windows.map((window) => ({ ...window, additionalBrowserArgs }));
+  const own = JSON.stringify({ identifier: "io.github.shikoko.dogear.test", app: { windows } });
+  execFileSync("npm", ["run", "build"], { cwd: root, stdio: "inherit", shell: true });
+  execFileSync("cargo", ["build", "--manifest-path", "src-tauri/Cargo.toml", "--features", "tauri/custom-protocol", "--target-dir", target], {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env, TAURI_CONFIG: own },
+  });
+}
+
+const notes = mkdtempSync(join(tmpdir(), "dogear-test-"));
+const started = [];
+const start = (program, args, options = {}) => started.push(spawn(program, args, { stdio: ["ignore", "inherit", "inherit"], ...options }));
+process.on("exit", () => {
+  for (const child of started) child.kill();
+  rmSync(notes, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+});
+const powershell = (file, ...args) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, file), ...args];
+const press = (...args) => execFileSync("powershell", powershell("keys.ps1", ...args), { stdio: "inherit" });
+
+async function until(what, check, seconds = 20) {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const answer = await check();
+    if (answer) return answer;
+    if (Date.now() > end) throw new Error(`${what} didn't happen in ${seconds} seconds`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes } });
+start("powershell", powershell("window.ps1"));
+const server = `http://127.0.0.1:${PORT}`;
+await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
+
+const app = await startSession(server, binary);
+const ask = (command) =>
+  app.executeAsync("const [command, done] = arguments; window.__TAURI_INTERNALS__.invoke(command).then(done, (error) => done({ error }));", [command]);
+const folder = () => {
+  const project = join(notes, "Lantern");
+  const [first] = existsSync(project) ? readdirSync(project) : [];
+  return first && join(project, first);
+};
+const note = () => JSON.parse(readFileSync(join(folder(), "note.json"), "utf8"));
+
+/** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
+const steps = {
+  "opens its notebook": async () => {
+    await app.goTo(".notebook");
+  },
+  "adds an app that's open": async () => {
+    // Without an app or a note, it opens with the settings.
+    await app.click("button", "Add an open app");
+    await app.waitFor("form option", { text: TITLE });
+    await app.execute(
+      `const select = document.querySelector("form select");
+       select.value = [...select.options].find((option) => option.textContent.includes(arguments[0])).value;
+       select.dispatchEvent(new Event("change", { bubbles: true }));`,
+      [TITLE],
+    );
+    await app.type("form input", "Lantern");
+    await app.click("form button", "Add");
+    await until("Adding it", async () => (await ask("overview")).settings.apps.some((rule) => rule.project === "Lantern"));
+  },
+  "records it while it's in front": async () => {
+    press("{F15}", TITLE);
+    await until("Recording", async () => {
+      const { recording, recordingProblem } = await ask("overview");
+      if (recordingProblem) throw new Error(recordingProblem);
+      return recording?.title === TITLE;
+    });
+    // Long enough for a video of the usual ten seconds: a shorter one says so in the note.
+    await new Promise((resolve) => setTimeout(resolve, 11_000));
+  },
+  "opens the note box, ready to type in, and keeps a video when pressed again": async () => {
+    press("%q");
+    await app.goTo(".window-note textarea, .window-note input");
+    await until("The note box being ready to type in", () => app.execute("return document.hasFocus();"));
+    press("%q");
+    await until("Changing to a video", async () => (await ask("note_box"))?.video);
+    press("The door is stuck{ENTER}");
+  },
+  "saves the words, the picture and the video": async () => {
+    await until("Saving the video", () => folder() && note().frames.length > 0, 60);
+    const { text, status, picture, clip, frames, problem } = note();
+    if (text !== "The door is stuck" || status !== "new" || problem) throw new Error(JSON.stringify(note(), null, 2));
+    for (const file of [picture, clip, ...frames]) {
+      if (!file || statSync(join(folder(), file)).size < 500) throw new Error(`${file || "A file"} is missing or empty`);
+    }
+  },
+  "shows the note, and gives it to Claude": async () => {
+    await app.goTo(".notebook");
+    await app.click(".sidebar button", "All");
+    await app.waitFor("h1", { text: "The door is stuck" });
+    await until("Showing the picture", () => app.execute("return [...document.querySelectorAll('main img')].some((image) => image.naturalWidth > 100);"));
+    await app.click("button", "Copy for Claude");
+    await until("Giving it to Claude", () => note().status === "claude");
+  },
+  "notices Claude's fix by itself, and closes the note": async () => {
+    writeFileSync(join(folder(), "note.json"), JSON.stringify({ ...note(), status: "check", fix: "Oiled the hinges" }));
+    await app.waitFor(".notebook", { text: "Oiled the hinges" });
+    await app.click("button", "Fixed");
+    await until("Closing it", () => note().status === "fixed");
+    // A minute later, so that it can be undone.
+    await until("Throwing the video away", () => !existsSync(join(folder(), "clip.mp4")), 90);
+  },
+};
+
+let failed = false;
+for (const [name, run] of Object.entries(steps)) {
+  try {
+    await run();
+    console.log(`  ✓ ${name}`);
+  } catch (error) {
+    failed = true;
+    console.log(`  ✗ ${name}\n      ${error.message ?? error}`);
+    console.log(JSON.stringify(await ask("overview").catch(() => null), null, 2));
+    mkdirSync(output, { recursive: true });
+    await app.screenshot().then((png) => writeFileSync(join(output, "page.png"), png), () => {});
+    execFileSync("powershell", powershell("screen.ps1", join(output, "screen.png")), { stdio: "inherit" });
+    break;
+  }
+}
+await app.quit();
+console.log(failed ? "It failed. Pictures are in tools/desktop/output." : "All good.");
+process.exit(failed ? 1 : 0);

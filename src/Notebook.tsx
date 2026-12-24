@@ -53,6 +53,7 @@ export function Notebook() {
         settings={showing === "settings"}
         // Again goes back to the notes.
         onSettings={() => setPage(showing === "settings" ? "notes" : "settings")}
+        onUpdate={() => void change(api.restartToUpdate())}
       />
       {problems.map((words) => (
         <p className="problem" role="alert" key={words}>

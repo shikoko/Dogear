@@ -34,7 +34,7 @@ beforeEach(() => {
   for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
   const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }] };
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
-  api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], ...problems });
+  api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], update: { stage: "idle" }, ...problems });
   api.onChanged.mockResolvedValue(() => {});
   // As in newer browsers, which return a promise.
   Element.prototype.scrollIntoView = vi.fn(async () => {});
