@@ -59,6 +59,9 @@ Nothing in this view moves from note to note: only the words scroll. **←** and
 is Fixed, **W** is Still wrong, **Space** plays and pauses, and **Ctrl+Z** undoes (`useKeys.ts`). None of them do anything
 while you type what's still wrong. There, Enter sends it, as in the note box, and so does Ctrl+Enter.
 
+**A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
+`fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
+
 **A note with a video gets an After video.** `note.md` asks Claude for one (`fixVideo`), with a picture (`fixPicture`) if
 it can't, and the reason (`whyNoAfter`). A note with only an image asks for a picture. Before and After start together and
 wait for each other at the end (`useTogether.ts`). `askedForVideo` says that Claude was asked, as older notes weren't. A

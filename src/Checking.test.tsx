@@ -211,6 +211,13 @@ describe("checking notes", () => {
     play.mockRestore();
   });
 
+  it("labels a preview, also once it's still wrong", async () => {
+    const fix = { fix: "Lit it", fixPicture: "fix-1.png", fixIsPreview: true, text: "Too bright" };
+    await check(note("1", "Dark", { fixIsPreview: true, stillWrong: [fix] }));
+    expect(screen.getByText("After, preview")).toBeTruthy();
+    expect(screen.getByText("This is a preview, not the running app.")).toBeTruthy();
+  });
+
   it("says why there's no After video", async () => {
     const video = { clip: "clip.mp4", clipSeconds: 10, fixPicture: "" };
     const user = await check(

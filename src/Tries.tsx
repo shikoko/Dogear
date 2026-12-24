@@ -9,6 +9,7 @@ export function Tries({ listed }: { listed: Listed }) {
         <>
           <h2>A fix that didn&apos;t do it</h2>
           <p>{again.fix}</p>
+          {again.fixIsPreview && (again.fixVideo || again.fixPicture) && <p className="why">This is a preview, not the running app.</p>}
           {again.fixVideo ? (
             <video src={address(listed, again.fixVideo)} aria-label="That fix" controls preload="metadata" />
           ) : (

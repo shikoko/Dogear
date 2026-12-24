@@ -70,6 +70,7 @@ export interface Again {
   fixSteps?: string[];
   fixPicture?: string;
   fixVideo?: string;
+  fixIsPreview?: boolean;
   whyNoAfter?: string;
   text: string;
 }
@@ -94,6 +95,8 @@ export interface Listed {
     fixPicture?: string;
     /** Claude's video of it fixed. */
     fixVideo?: string;
+    /** They show the fix in a preview, not in the running app. */
+    fixIsPreview?: boolean;
     /** Why there's no video of the fix, or no picture. */
     whyNoAfter?: string;
     /** Claude was asked for a video. Dogear didn't always ask. */
