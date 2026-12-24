@@ -1,35 +1,35 @@
-/* Fixed and Still wrong: a tint of green and of red, like the status labels, with pixels bitten out on the left. */
+/* Fixed and Still wrong: a faint tint of green and of red, with pixels bitten out on the left. Green looks brighter than
+   red, so it gets less. */
 .pixel.verdict,
 .pixel.verdict:hover:enabled {
   --from: 24px;
   --fill: color-mix(in srgb, var(--ink) var(--tint), transparent);
-  --tint: 15%;
   padding-left: 34px;
 }
 
-.pixel.verdict:hover:enabled {
-  --tint: 26%;
-}
-
-/* What you answered. */
-.pixel.verdict[aria-pressed="true"] {
-  --tint: 38%;
-}
-
-.pixel.verdict[aria-pressed="true"]::after {
-  content: none;
-}
-
-.pixel.verdict[aria-pressed="false"]:not(:hover) {
-  --tint: 8%;
+/* What you answered has the yellow corners, a little outside it so that its own pixels stay clear. */
+.pixel.verdict[aria-pressed="true"]::after,
+.pixel.verdict[aria-pressed="true"]:hover:enabled::after {
+  inset: -5px;
+  content: "";
 }
 
 .pixel.verdict.fixed {
   --left: url("./crumbs-fixed.svg") left / 28px 40px no-repeat;
   --ink: var(--fixed);
+  --tint: 8%;
 }
 
 .pixel.verdict.wrong {
   --left: url("./crumbs-wrong.svg") left / 28px 40px no-repeat;
   --ink: var(--danger);
+  --tint: 10%;
+}
+
+.pixel.verdict.fixed:hover:enabled {
+  --tint: 15%;
+}
+
+.pixel.verdict.wrong:hover:enabled {
+  --tint: 19%;
 }
