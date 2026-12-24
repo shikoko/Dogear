@@ -44,3 +44,5 @@ records that window for 5 seconds into `some-folder`. `cargo test` runs the test
 ## Licence
 
 [MIT](LICENSE)
+
+This software is based in part on the work of the Independent JPEG Group.

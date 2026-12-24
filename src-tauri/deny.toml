@@ -27,7 +27,6 @@ ignore = [
 allow = [
   "MIT",
   "Apache-2.0",
-  "Apache-2.0 WITH LLVM-exception",
   "BSD-3-Clause",
   "ISC",
   "Zlib",
@@ -36,6 +35,8 @@ allow = [
   "CC0-1.0",
   "0BSD",
 ]
+# Permissive too, as long as the README names the Independent JPEG Group.
+exceptions = [{ allow = ["IJG"], crate = "jpeg-encoder" }]
 
 [bans]
 multiple-versions = "allow"
