@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { suggestedProject } from "./names";
-import { secondsFrom, when } from "./notes";
+import { ago, secondsFrom, when } from "./notes";
 import { shortcutFrom } from "./shortcut";
 
 const press = (code: string, held: string[] = []) =>
@@ -49,4 +49,18 @@ it("says when a note was made", () => {
   expect(when(new Date(2026, 2, 4, 23, 0).toISOString(), now)).toBe("Yesterday");
   expect(when(new Date(2026, 2, 3, 9, 0).toISOString(), now)).toMatch(/3/);
   expect(when("", now)).toBe("");
+});
+
+describe("when something was last used", () => {
+  const now = new Date(2026, 11, 24, 18, 0);
+  const said = (...at: [number, number, number, number, number]) => ago(new Date(...at).toISOString(), now);
+
+  it("counts the minutes, and then says the time or the day", () => {
+    expect(said(2026, 11, 24, 18, 0)).toBe("just now");
+    expect(said(2026, 11, 24, 17, 59)).toBe("1 minute ago");
+    expect(said(2026, 11, 24, 17, 1)).toBe("59 minutes ago");
+    expect(said(2026, 11, 24, 9, 5)).toMatch(/^at 9:05|^at 09:05/);
+    expect(said(2026, 11, 23, 9, 5)).toBe("yesterday");
+    expect(said(2026, 11, 3, 9, 5)).toMatch(/^on .*3/);
+  });
 });

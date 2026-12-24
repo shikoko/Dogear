@@ -1,20 +1,22 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
-// note with the shortcut, takes the note from New to Fixed, and goes through a test plan.
+// note with the shortcut, takes the note from New to Fixed, and goes through a test plan. An AI answers the
+// note over MCP on the way, and Claude Code is connected and disconnected, if it's installed.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
 //
 // It opens a window of its own to record, and presses keys, so leave the computer alone for the
-// minute it takes. Your own notes and settings aren't touched: it keeps its own in a temporary
-// folder. Quit your Dogear first, as both would want the same shortcut.
+// minute it takes. Your own notes and settings aren't touched, and neither are Claude Code's: it keeps
+// its own in temporary folders. Quit your Dogear first, as both would want the same shortcut.
 //
 // Needs tauri-driver (cargo install tauri-driver --locked) and msedgedriver.exe on the PATH
 // (.github/scripts/edge-driver.sh). The way it works is Tributary's (tools/e2e).
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startAi } from "./ai.mjs";
 import { startSession } from "./webdriver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,11 +48,12 @@ if (!process.argv.includes("--no-build")) {
 }
 
 const notes = mkdtempSync(join(tmpdir(), "dogear-test-"));
+const claude = mkdtempSync(join(tmpdir(), "dogear-test-claude-"));
 const started = [];
 const start = (program, args, options = {}) => started.push(spawn(program, args, { stdio: ["ignore", "inherit", "inherit"], ...options }));
 process.on("exit", () => {
   for (const child of started) child.kill();
-  rmSync(notes, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  for (const made of [notes, claude]) rmSync(made, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 });
 const powershell = (file, ...args) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, file), ...args];
 const press = (...args) => execFileSync("powershell", powershell("keys.ps1", ...args), { stdio: "inherit" });
@@ -65,7 +68,7 @@ async function until(what, check, seconds = 20) {
   }
 }
 
-start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes } });
+start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude } });
 start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
 await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
@@ -76,6 +79,7 @@ const ask = (command) =>
 const project = join(notes, "Lantern");
 const folders = () => (existsSync(project) ? readdirSync(project) : []).filter((name) => name !== "plans").map((name) => join(project, name));
 const folder = () => folders()[0];
+const sameFile = (one, other) => one.toLowerCase() === other.toLowerCase();
 const note = () => JSON.parse(readFileSync(join(folder(), "note.json"), "utf8"));
 
 /** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
@@ -131,9 +135,20 @@ const steps = {
     await app.click("button", "Copy for Claude");
     await until("Giving it to Claude", () => note().status === "claude");
   },
-  "notices Claude's fix by itself, and closes the note": async () => {
-    writeFileSync(join(folder(), "note.json"), JSON.stringify({ ...note(), status: "check", fix: "Oiled the hinges" }));
+  "lets an AI read the note and answer it over MCP": async () => {
+    const ai = await startAi(binary, notes);
+    const name = basename(folder());
+    const listed = await ai.use("list_notes", {});
+    if (!listed.includes(name)) throw new Error(`The note isn't in the list:\n${listed}`);
+    const read = await ai.use("read_note", { note: name });
+    if (!read.includes("The door is stuck")) throw new Error(`The note doesn't have its words:\n${read}`);
+    await ai.use("ready_to_check", { note: name, fix: "Oiled the hinges", why_no_after: "There's no real door." });
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
+    await ai.stop();
+  },
+  "notices what Claude writes in the file too, and closes the note": async () => {
+    writeFileSync(join(folder(), "note.json"), JSON.stringify({ ...note(), status: "check", fix: "Changed the lock" }));
+    await app.waitFor(".notebook", { text: "Changed the lock" });
     await app.click("button", "Fixed");
     await until("Closing it", () => note().status === "fixed");
     // The video stays for a week, in case it's checked again.
@@ -169,13 +184,25 @@ const steps = {
       throw new Error(JSON.stringify({ made, plan }, null, 2));
     }
   },
+  "connects Claude Code, and disconnects it": async () => {
+    await app.goTo(".notebook");
+    await app.click('button[aria-label="Settings"]');
+    const now = async () => (await ask("connection")).claude;
+    if ((await now()) === "missing" && !process.env.CI) return "Claude Code isn't installed, so this wasn't tried";
+    await app.click(".connect button", "Connect Claude Code");
+    await until("Connecting", async () => (await now()) === "on", 60);
+    const { command, args, env } = JSON.parse(readFileSync(join(claude, ".claude.json"), "utf8")).mcpServers.dogear;
+    if (!sameFile(command, binary) || args.join() !== "mcp" || env.DOGEAR_HOME !== notes) throw new Error(JSON.stringify({ command, args, env }));
+    await app.click(".connect button", "Disconnect");
+    await until("Disconnecting", async () => (await now()) === "off", 60);
+  },
 };
 
 let failed = false;
 for (const [name, run] of Object.entries(steps)) {
   try {
-    await run();
-    console.log(`  ✓ ${name}`);
+    const skipped = await run();
+    console.log(skipped ? `  - ${name}: ${skipped}` : `  ✓ ${name}`);
   } catch (error) {
     failed = true;
     console.log(`  ✗ ${name}\n      ${error.message ?? error}`);

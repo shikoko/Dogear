@@ -117,7 +117,11 @@ export const overview = {
   running: [],
   secondsRange: [3, 30],
   update: { version: "0.1.0", supported: true, betas: true, stage: "idle", found: "", checked: at(12), problem: "" },
+  running: [],
 };
+
+/** Claude Code is connected, and hasn't used Dogear yet. */
+export const connection = { claude: "on", other: "", claudeUsed: "", another: null, settings: "{}", message: "" };
 
 /** The note box. Its picture and strip are added in take.mjs. */
 export const noteBox = {

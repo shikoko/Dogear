@@ -3,7 +3,9 @@
 use tauri::Manager;
 
 use crate::state::Dogear;
-use crate::{commands, follow, note_box, notes, plan_page, settings, shortcut, step_box, told, tray, updates, windows};
+use crate::{
+    commands, connect, follow, note_box, notes, plan_page, settings, shortcut, step_box, told, tray, updates, windows,
+};
 
 pub fn run() {
     let app = tauri::Builder::default()
@@ -25,6 +27,9 @@ pub fn run() {
             commands::set_shortcut,
             commands::set_video_shortcut,
             commands::set_plan_shortcut,
+            connect::connection,
+            connect::connect_claude,
+            connect::disconnect_claude,
             notes::notes,
             notes::given_to_claude,
             notes::close_note,

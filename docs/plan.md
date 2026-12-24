@@ -30,6 +30,10 @@ All in `src-tauri/src`, with tests:
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
 | `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
+| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI list the notes, read one, see its pictures, and say that it's ready to check |
+| `answer.rs`, `after.rs` | An AI's answer to a note, with its After picture or video copied into the note once it's been checked |
+| `turns.rs` | Lets the app and the AIs change the notes one at a time (`.lock`) |
+| `connect.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
 
 The steps are the ones below, and all of them are written. Steps 1 to 5 were tried on Windows: Bogdan added the Unreal
 editor, pressed the shortcut and saved a note, which has its words, a 3840 x 2160 picture, a 10-second clip and 8 frames.
@@ -114,6 +118,25 @@ steps, the commands, the points to stop at and the questions.
 - `Version:` in the plan is the version to test. The small box says so if the app in front tells Dogear another one, and
   the page does if an older one is running.
 
+**An AI can use Dogear by itself,** over MCP. Bogdan asked for it on 2026-12-24, to stop copying things between Dogear and
+Claude. It's connected once, in the settings. After that, "check Dogear" is enough.
+
+- The AI's own program starts `dogear.exe mcp` and talks to it over standard input and output. There's no port and no
+  service, and it works while Dogear is closed. It uses the same files as the app, so copying a note still works.
+- It uses no AI of its own, so there's no key and nothing extra to pay.
+- It works with any AI tool that takes MCP servers. What an AI has to know is in the server's own words: its instructions,
+  and what it says about each tool. The instructions are under 2,048 characters, as some versions of Claude Code cut them
+  there.
+- It has four tools: `list_notes`, `read_note`, `see_pictures` and `ready_to_check`. None of them can mark a note as fixed.
+- `read_note` moves a new note to With Claude, as copying it does.
+- `ready_to_check` asks for the same things as `note.md`, and says at once what's missing. It opens the After picture or
+  video and refuses one that Dogear couldn't show, like a video that isn't finished or isn't H.264.
+- Claude Code's own command connects it (`claude mcp add`). Dogear reads Claude Code's settings to see whether it worked, and
+  never writes them.
+- `.asked.json` has which AIs used Dogear and when, so that the settings can show it.
+- Updating or uninstalling Dogear closes the server too, as it's the same program. In Claude Code, `/mcp` connects it again,
+  and so does a new session.
+
 Choices made on the way:
 
 - Pressed while recording is paused, the shortcut makes a note with only the words. `problem` says why.
@@ -181,6 +204,10 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
+- Claude using Dogear over MCP in a real session on Bogdan's PC, from "check Dogear" to a note that's ready to check. In the
+  cloud, Claude Code connected and listed the tools, without a session. On GitHub's Windows machine, a small program answers
+  a note over MCP, and the real Claude Code is connected and disconnected with the buttons.
+- Another AI tool than Claude Code, with the settings copied from Dogear.
 - A real update from one published version to the next. GitHub's Windows machines install, update and uninstall the setup
   in every build, but nothing is published yet.
 - The setup's window on a real PC, and installing for everyone, where Windows asks for an administrator.
@@ -221,7 +248,8 @@ The code is for Windows only, but most checks run on Linux with `gcc-mingw-w64-x
   will do), and `WebView2Loader.dll` copied from `target/x86_64-pc-windows-gnu/debug` into its `deps` folder. If Wine
   stops with "free(): invalid pointer", start it with few environment variables (`env -i`), and `LANG=C.UTF-8` among them.
 
-The app itself doesn't start there: it needs WebView2.
+The app itself doesn't start there: it needs WebView2. `dogear.exe mcp` does, with a `coremessaging.dll` beside it that has a
+`CreateDispatcherQueueController`: Wine has none, and any function with that name will do.
 
 ## Later
 
