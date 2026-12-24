@@ -94,7 +94,7 @@ impl Pending {
     /// What's missing. An image has no clip to miss.
     fn problem(&self) -> String {
         let no_clip = if self.video { self.no_clip.as_str() } else { "" };
-        format!("{no_clip} {}", self.problem).trim().to_string()
+        [no_clip, &self.problem, &self.told.problem].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
     }
 
     /// What there is to save, once the seconds after the shortcut have gone by.

@@ -104,13 +104,15 @@ fn open(app: &AppHandle, dogear: &Dogear, target: Target, now: Instant, pressed:
         if settings.paused {
             pending.problem = PAUSED.into();
         } else {
-            pending.told = told::by(dogear.store.root(), pending.target.pid);
+            let pid = pending.target.pid;
+            let told = thread::spawn(move || told::live_folder().map(|live| told::by(&live, pid)));
             let wanted = Duration::from_secs(settings.seconds);
             (pending.kept.frames, pending.kept.length) = dogear.recorder.clip(hwnd, now, wanted);
             pending.whole = Some(whole(app.clone(), hwnd, now, wanted));
             let recorded = if pending.kept.frames.is_empty() { Duration::ZERO } else { pending.kept.length };
             pending.no_clip = cut_short(recorded, wanted);
             pending.take_still();
+            pending.told = told.join().ok().flatten().unwrap_or_default();
         }
     }
     *lock(&dogear.pending) = Some(pending);

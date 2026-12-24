@@ -1,9 +1,11 @@
 //! What an app tells Dogear about itself, if it does: where you are in it, its log, and the
 //! folder it's made in. No app has to. One that wants to keeps a small JSON file up to date,
-//! `.live/<its process id>.json` in the notes' folder. `docs/telling-dogear.md` describes it.
+//! `<its process id>.json` in `live_folder`. `docs/telling-dogear.md` describes it.
+//!
+//! Its paths are read again for every note and never remembered: the app may have been moved.
 
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -25,60 +27,107 @@ pub struct Told {
     pub log: String,
     /// Everything else, as the app said it: the level, the position, the camera.
     pub place: Map<String, Value>,
+    /// What the app said that couldn't be read, and why. Saying nothing isn't a problem.
+    pub problem: String,
 }
 
-pub fn by(root: &Path, pid: u32) -> Told {
-    let path = root.join(".live").join(format!("{pid}.json"));
-    let Some(mut place) = said(&path) else { return Told::default() };
-    let mut path_in = |name: &str| place.remove(name).and_then(|value| value.as_str().map(PathBuf::from));
-    let (log, folder) = (path_in("log"), path_in("folder"));
-    Told {
-        branch: folder.and_then(|folder| branch(&folder)).unwrap_or_default(),
-        log: log.and_then(|log| end_of(&log)).unwrap_or_default(),
-        place,
-    }
+/// Where apps write. It's always in the signed-in user's own folder, even if the notes are
+/// kept somewhere else: an app can't know where that is.
+pub fn live_folder() -> Option<PathBuf> {
+    std::env::home_dir().map(|home| home.join("Dogear").join(".live"))
 }
 
-fn said(path: &Path) -> Option<Map<String, Value>> {
-    let about = fs::metadata(path).ok()?;
-    let age = SystemTime::now().duration_since(about.modified().ok()?).unwrap_or_default();
-    if age > FRESH || about.len() > MOST {
-        return None;
-    }
-    let read = || serde_json::from_str(fs::read_to_string(path).ok()?.trim_start_matches('\u{feff}')).ok();
-    // It may be in the middle of being written.
-    read().or_else(|| {
+/// What the app with this process id says now.
+pub fn by(live: &Path, pid: u32) -> Told {
+    let path = live.join(format!("{pid}.json"));
+    // It may be in the middle of being written, or of being put in place.
+    let mut read = said(&path);
+    for _ in 0..2 {
+        if read.is_ok() {
+            break;
+        }
         thread::sleep(Duration::from_millis(30));
-        read()
-    })
+        read = said(&path);
+    }
+    match read {
+        Ok(Some(place)) => understood(place),
+        Ok(None) => Told::default(),
+        Err(why) => {
+            let problem = format!("There's no position, log or git branch, because the app's live file {why}.");
+            Told { problem, ..Told::default() }
+        }
+    }
+}
+
+fn understood(mut place: Map<String, Value>) -> Told {
+    let mut problems = Vec::new();
+    let mut read = |name: &str, what: &str, how: fn(&Path) -> Result<String, String>| {
+        let Some(value) = place.remove(name) else { return String::new() };
+        let path = Path::new(value.as_str().unwrap_or_default());
+        let read = if path.is_absolute() { how(path) } else { Err("the app didn't give its full path".into()) };
+        read.unwrap_or_else(|why| {
+            problems.push(format!("The app's {what} couldn't be read: {why}."));
+            String::new()
+        })
+    };
+    let log = read("log", "log", end_of);
+    let branch = read("folder", "git branch", branch);
+    Told { branch, log, place, problem: problems.join(" ") }
+}
+
+/// What the file says, None if there isn't one, or what's wrong with it.
+fn said(path: &Path) -> Result<Option<Map<String, Value>>, String> {
+    let about = match fs::metadata(path) {
+        Ok(about) => about,
+        Err(problem) if problem.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(problem) => return Err(format!("couldn't be read: {problem}")),
+    };
+    let written = about.modified().map_err(|problem| format!("couldn't be read: {problem}"))?;
+    let age = SystemTime::now().duration_since(written).unwrap_or_default();
+    if age > FRESH {
+        return Err(format!("was last written {} seconds before", age.as_secs()));
+    }
+    if about.len() > MOST {
+        return Err(format!("is bigger than {} KB", MOST / 1024));
+    }
+    let bytes = fs::read(path).map_err(|problem| format!("couldn't be read: {problem}"))?;
+    let text = String::from_utf8(bytes).map_err(|_| "isn't written as UTF-8".to_string())?;
+    let said = serde_json::from_str(text.trim_start_matches('\u{feff}'));
+    said.map(Some).map_err(|problem| format!("isn't right: {problem}"))
 }
 
 /// The last lines of a file that another program may still be writing.
-fn end_of(path: &Path) -> Option<String> {
-    let mut file = File::open(path).ok()?;
-    let length = file.metadata().ok()?.len();
-    let from = length.saturating_sub(MOST);
-    file.seek(SeekFrom::Start(from)).ok()?;
-    let mut bytes = Vec::new();
-    file.take(MOST).read_to_end(&mut bytes).ok()?;
+fn end_of(path: &Path) -> Result<String, String> {
+    let read = || -> std::io::Result<(bool, Vec<u8>)> {
+        let mut file = File::open(path)?;
+        let from = file.metadata()?.len().saturating_sub(MOST);
+        file.seek(SeekFrom::Start(from))?;
+        let mut bytes = Vec::new();
+        file.take(MOST).read_to_end(&mut bytes)?;
+        Ok((from > 0, bytes))
+    };
+    let (cut, bytes) = read().map_err(|problem| format!("{}: {problem}", path.display()))?;
     let text = String::from_utf8_lossy(&bytes);
     // The first line is cut in half if the file is longer.
-    let whole = if from > 0 { text.split_once('\n').map_or("", |(_, rest)| rest) } else { &text };
+    let whole = if cut { text.split_once('\n').map_or("", |(_, rest)| rest) } else { &text };
     let lines: Vec<&str> = whole.lines().collect();
-    Some(lines[lines.len().saturating_sub(LOG_LINES)..].join("\n"))
+    Ok(lines[lines.len().saturating_sub(LOG_LINES)..].join("\n"))
 }
 
 /// The branch that's checked out in this folder, or in one it's inside.
-fn branch(folder: &Path) -> Option<String> {
-    let git = folder.ancestors().map(|folder| folder.join(".git")).find(|git| git.exists())?;
+fn branch(folder: &Path) -> Result<String, String> {
+    let git = folder.ancestors().map(|folder| folder.join(".git")).find(|git| git.exists());
+    let mut git = git.ok_or_else(|| format!("there's no git in {}", folder.display()))?;
     // In a worktree it's a file that says where the real one is.
-    let git = match fs::read_to_string(&git) {
-        Ok(text) => git.parent()?.join(text.trim().strip_prefix("gitdir:")?.trim()),
-        Err(_) => git,
-    };
-    let head = fs::read_to_string(git.join("HEAD")).ok()?;
+    if git.is_file() {
+        let text = fs::read_to_string(&git).map_err(|problem| format!("{}: {problem}", git.display()))?;
+        let real = text.trim().trim_start_matches("gitdir:").trim();
+        git = git.with_file_name(real);
+    }
+    let head = git.join("HEAD");
+    let head = fs::read_to_string(&head).map_err(|problem| format!("{}: {problem}", head.display()))?;
     let head = head.trim();
-    Some(head.strip_prefix("ref: refs/heads/").map_or_else(|| head.chars().take(12).collect(), str::to_string))
+    Ok(head.strip_prefix("ref: refs/heads/").map_or_else(|| head.chars().take(12).collect(), str::to_string))
 }
 
 #[cfg(test)]
@@ -86,41 +135,68 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn telling(what: &Value) -> tempfile::TempDir {
-        let root = tempfile::tempdir().unwrap();
-        fs::create_dir(root.path().join(".live")).unwrap();
-        fs::write(root.path().join(".live/42.json"), what.to_string()).unwrap();
-        root
+    const PID: u32 = 42;
+
+    fn telling(what: &[u8]) -> tempfile::TempDir {
+        let live = tempfile::tempdir().unwrap();
+        fs::write(live.path().join("42.json"), what).unwrap();
+        live
+    }
+
+    #[test]
+    fn apps_write_in_the_signed_in_users_own_folder() {
+        assert_eq!(live_folder().unwrap(), std::env::home_dir().unwrap().join("Dogear/.live"));
     }
 
     #[test]
     fn an_app_that_says_nothing_is_fine() {
-        assert_eq!(by(tempfile::tempdir().unwrap().path(), 42), Told::default());
+        assert_eq!(by(tempfile::tempdir().unwrap().path(), PID), Told::default());
+        assert_eq!(by(Path::new("nowhere at all"), PID), Told::default());
     }
 
     #[test]
-    fn a_game_says_where_you_are() {
-        let game = tempfile::tempdir().unwrap();
-        fs::create_dir_all(game.path().join(".git")).unwrap();
-        fs::create_dir_all(game.path().join("Content")).unwrap();
-        fs::write(game.path().join(".git/HEAD"), "ref: refs/heads/fix/black-screen\n").unwrap();
-        fs::write(game.path().join("game.log"), "one\ntwo\n").unwrap();
-        let root = telling(&json!({
-            "level": "Town", "position": { "x": 1.5, "y": 2, "z": 3 },
-            "log": game.path().join("game.log"), "folder": game.path().join("Content"),
-        }));
-        let told = by(root.path(), 42);
+    fn a_game_in_any_folder_says_where_you_are() {
+        let anywhere = tempfile::tempdir().unwrap();
+        let game = anywhere.path().join("Ștefan").join("My Games");
+        fs::create_dir_all(game.join(".git")).unwrap();
+        fs::create_dir_all(game.join("Saved/Logs")).unwrap();
+        fs::write(game.join(".git/HEAD"), "ref: refs/heads/fix/black-screen\n").unwrap();
+        let log = game.join("Saved/Logs/My Game_2.log");
+        fs::write(&log, "one\ntwo\n").unwrap();
+        let said = json!({
+            "level": "Orașul", "position": { "x": 1.5, "y": 2, "z": 3 }, "log": log, "folder": game.join("Saved"),
+        });
+        let live = telling(said.to_string().as_bytes());
+        let told = by(live.path(), PID);
         assert_eq!((told.branch.as_str(), told.log.as_str()), ("fix/black-screen", "one\ntwo"));
-        assert_eq!(Value::Object(told.place), json!({ "level": "Town", "position": { "x": 1.5, "y": 2, "z": 3 } }));
-        assert_eq!(by(root.path(), 43), Told::default());
+        assert_eq!(Value::Object(told.place), json!({ "level": "Orașul", "position": { "x": 1.5, "y": 2, "z": 3 } }));
+        assert_eq!(told.problem, "");
+        // Another window's app has another process id.
+        assert_eq!(by(live.path(), PID + 1), Told::default());
     }
 
     #[test]
-    fn what_was_left_behind_is_ignored() {
-        let root = telling(&json!({ "level": "Town" }));
-        let file = File::options().write(true).open(root.path().join(".live/42.json")).unwrap();
+    fn what_cant_be_read_is_said_and_the_rest_is_kept() {
+        let empty = tempfile::tempdir().unwrap();
+        let said = json!({ "level": "Town", "log": empty.path().join("gone.log"), "folder": "just-a-name" });
+        let told = by(telling(said.to_string().as_bytes()).path(), PID);
+        assert_eq!(Value::Object(told.place), json!({ "level": "Town" }));
+        assert!(told.problem.contains("log couldn't be read") && told.problem.contains("gone.log"));
+        assert!(told.problem.contains("git branch couldn't be read: the app didn't give its full path"));
+
+        for (broken, why) in [(&b"{ \"level\": "[..], "isn't right"), (b"\xff\xfe{\0", "isn't written as UTF-8")] {
+            let told = by(telling(broken).path(), PID);
+            assert!(told.problem.contains(why), "{}", told.problem);
+        }
+    }
+
+    #[test]
+    fn a_file_left_behind_is_ignored_and_said() {
+        let live = telling(b"{ \"level\": \"Town\" }");
+        let file = File::options().write(true).open(live.path().join("42.json")).unwrap();
         file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();
-        assert_eq!(by(root.path(), 42), Told::default());
+        let told = by(live.path(), PID);
+        assert!(told.place.is_empty() && told.problem.contains("60 seconds before"), "{}", told.problem);
     }
 
     #[test]

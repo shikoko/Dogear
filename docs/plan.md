@@ -57,7 +57,8 @@ Choices made on the way:
   second instead of 12, to see how a dog runs.
 - A video is short if you've only just come back to the window: recording starts again each time. The note says so.
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
-  needs nothing from Dogear. Only apps on the list are listened to, and never while recording is paused.
+  needs nothing from Dogear. It's always in `Dogear\.live` in the signed-in user's own folder, even when `DOGEAR_HOME` puts the
+  notes elsewhere, and its paths are read again for every note. What can't be read is said in the note, under `problem`. Only apps on the list are listened to, and never while recording is paused.
 - The copied message has your whole sentence. **Copy all** on the New group copies its notes together, when they're all of one
   project: a message goes to one Claude.
 - Claude writes which branch its fix is on (`fixBranch`), and the open note shows it.

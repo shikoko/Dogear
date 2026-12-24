@@ -62,10 +62,8 @@ impl Settings {
 
 /// Where everything is kept: `Dogear` in your own folder, or `DOGEAR_HOME` for trying things.
 pub fn home() -> PathBuf {
-    std::env::var_os("DOGEAR_HOME").map_or_else(
-        || std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Dogear"),
-        PathBuf::from,
-    )
+    std::env::var_os("DOGEAR_HOME")
+        .map_or_else(|| std::env::home_dir().unwrap_or_default().join("Dogear"), PathBuf::from)
 }
 
 /// The settings, and what was wrong if they couldn't be read. The unreadable file is set

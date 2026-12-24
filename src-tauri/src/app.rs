@@ -3,7 +3,7 @@
 use tauri::Manager;
 
 use crate::state::Dogear;
-use crate::{commands, follow, note_box, notes, settings, shortcut, tray, windows};
+use crate::{commands, follow, note_box, notes, settings, shortcut, told, tray, windows};
 
 pub fn run() {
     let app = tauri::Builder::default()
@@ -38,6 +38,10 @@ pub fn run() {
             tray::add(app.handle())?;
             shortcut::start(app.handle());
             show_pictures(app)?;
+            // Apps only say where you are if this is there. Dogear works without it.
+            if let Some(live) = told::live_folder() {
+                let _ = std::fs::create_dir_all(live);
+            }
             follow::start(app.handle().clone());
             notes::watch(app.handle().clone());
             windows::show_notebook(app.handle());
