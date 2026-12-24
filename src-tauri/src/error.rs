@@ -14,6 +14,8 @@ pub enum Error {
     Picture(#[from] image::ImageError),
     #[error("The window couldn't be recorded: {0}")]
     Capture(String),
+    #[error("Windows doesn't let this window be recorded. That's usual while an app opens or closes.")]
+    Refused,
     #[error("The clip couldn't be made: {0}")]
     Clip(String),
     #[error(transparent)]

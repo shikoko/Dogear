@@ -23,11 +23,18 @@ pub struct ClipFrame {
 pub struct Ring {
     span: Duration,
     shots: VecDeque<Shot>,
+    /// When the recording ended, if it has.
+    ended: Option<Instant>,
 }
 
 impl Ring {
     pub fn new(span: Duration) -> Self {
-        Self { span, shots: VecDeque::new() }
+        Self { span, shots: VecDeque::new(), ended: None }
+    }
+
+    /// The recording is over. A clip doesn't go on after this.
+    pub fn end(&mut self, at: Instant) {
+        self.ended.get_or_insert(at);
     }
 
     pub fn push(&mut self, at: Instant, jpeg: Arc<[u8]>) {
@@ -44,20 +51,24 @@ impl Ring {
         self.shots.back().map(|shot| shot.jpeg.clone())
     }
 
-    /// The clip that ends at `now`, at most `span` long, and how long it is.
+    /// The clip that ends at `now`, at most `span` long, and how long it is. It's shorter if the
+    /// recording ended before that.
     pub fn clip(&self, now: Instant, span: Duration) -> (Vec<ClipFrame>, Duration) {
         let begins = now.checked_sub(span);
+        let until = self.ended.map_or(now, |ended| ended.min(now));
         let held = |shot: &Shot| begins.is_some_and(|begins| shot.at <= begins);
         // Of the pictures from before the span, only the newest was still showing.
         let first = self.shots.iter().rposition(held).unwrap_or(0);
-        let shots: Vec<&Shot> = self.shots.iter().skip(first).filter(|shot| shot.at <= now).collect();
+        let shots: Vec<&Shot> = self.shots.iter().skip(first).filter(|shot| shot.at <= until).collect();
         let Some(oldest) = shots.first() else { return (Vec::new(), Duration::ZERO) };
         let start = begins.map_or(oldest.at, |begins| begins.max(oldest.at));
+        // None if it had ended before the clip begins.
+        let Some(length) = until.checked_duration_since(start) else { return (Vec::new(), Duration::ZERO) };
         let frames = shots
             .iter()
             .map(|shot| ClipFrame { offset: shot.at.saturating_duration_since(start), jpeg: shot.jpeg.clone() })
             .collect();
-        (frames, now.duration_since(start))
+        (frames, length)
     }
 }
 
@@ -100,6 +111,19 @@ mod tests {
         let (frames, length) = ring.clip(zero + Duration::from_secs(60), ring.span);
         assert_eq!(names(&frames), [(0, "100".into())]);
         assert_eq!(length.as_millis(), 2000);
+    }
+
+    #[test]
+    fn a_clip_stops_where_the_recording_ended() {
+        let (mut ring, zero) = ring(13, &[0, 4000, 10_500, 11_000]);
+        let at = |ms| zero + Duration::from_millis(ms);
+        ring.end(at(11_200));
+        ring.end(at(12_000));
+        // Ten seconds before the shortcut and three after it, of which the app was only open for 1.2.
+        let (frames, length) = ring.clip(at(13_000), Duration::from_secs(13));
+        assert_eq!((frames.len(), length.as_millis()), (4, 11_200));
+        assert_eq!(ring.clip(at(10_000), Duration::from_secs(10)).1.as_millis(), 10_000);
+        assert!(ring.clip(at(30_000), Duration::from_secs(10)).0.is_empty());
     }
 
     #[test]

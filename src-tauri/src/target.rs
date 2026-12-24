@@ -102,6 +102,11 @@ pub fn place(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     asked.ok().map(|()| (rect.left, rect.top, rect.right, rect.bottom))
 }
 
+/// Whether the window is still there, showing or not. Windows can give its number to another app's window later.
+pub fn there(target: &Target) -> bool {
+    unsafe { IsWindow(Some(handle(target.hwnd))).as_bool() && process(target.hwnd) == target.pid }
+}
+
 pub fn showing(hwnd: isize) -> bool {
     unsafe { IsWindow(Some(handle(hwnd))).as_bool() && !IsIconic(handle(hwnd)).as_bool() }
 }

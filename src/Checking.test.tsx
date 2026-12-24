@@ -36,7 +36,7 @@ beforeEach(() => {
   for (const command of Object.values(api)) command.mockReset().mockResolvedValue(undefined);
   const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }] };
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
-  api.overview.mockResolvedValue({ settings, folder: "", recording: null, secondsRange: [3, 30], running: [{ project: "Lantern", version: "1.4" }], update: { stage: "idle" }, ...problems });
+  api.overview.mockResolvedValue({ settings, folder: "", recording: null, waitingFor: null, secondsRange: [3, 30], running: [{ project: "Lantern", version: "1.4" }], update: { stage: "idle" }, ...problems });
   api.notes.mockImplementation(async () => disk);
   api.onChanged.mockResolvedValue(() => {});
   api.closeNote.mockImplementation(async ({ id }: Listed) => put(id, { status: "fixed" }));

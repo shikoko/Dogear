@@ -94,7 +94,10 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
   test(`nothing is cut off at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const update = { ...OVERVIEW.update, stage: "ready" as const, found: "0.2.0-beta.13" };
-    await openPage(page, { ...notebook, overview: { ...OVERVIEW, update }, others: { connection: CONNECTION } });
+    // The longest words at the top: an app that's opening, and a new version.
+    const overview = { ...OVERVIEW, update, recording: null, waitingFor: OVERVIEW.recording };
+    await openPage(page, { ...notebook, overview, others: { connection: CONNECTION } });
+    await expect(page.getByRole("status")).toHaveText("Waiting for The Garden of Forgotten Things to open");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
     await page.getByRole("button", { name: "Settings" }).click();

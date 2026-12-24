@@ -9,12 +9,12 @@ use std::time::{Duration, Instant};
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use jpeg_encoder::{ColorType, Encoder};
-use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
+use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiError, GraphicsCaptureApiHandler};
 use windows_capture::frame::Frame;
 use windows_capture::graphics_capture_api::{GraphicsCaptureApi, InternalCaptureControl};
 use windows_capture::settings::{
-    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings, MinimumUpdateIntervalSettings,
-    SecondaryWindowSettings, Settings,
+    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings, GraphicsCaptureItemType,
+    MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 use windows_capture::window::Window;
 
@@ -98,7 +98,7 @@ fn compress(ring: Arc<Mutex<Ring>>) -> Result<SyncSender<Taken>> {
 
 enum Job {
     /// Keep the last few seconds.
-    Follow { taken: SyncSender<Taken>, fetcher: Option<Fetcher>, pace: Pace },
+    Follow { taken: SyncSender<Taken>, fetcher: Option<Fetcher>, pace: Pace, ring: Arc<Mutex<Ring>> },
     /// Send one full-size picture, then stop.
     Once(SyncSender<Still>),
 }
@@ -119,7 +119,7 @@ impl GraphicsCaptureApiHandler for Grabber {
         let now = Instant::now();
         let size = (frame.width(), frame.height());
         match &mut self.job {
-            Job::Follow { taken, fetcher, pace } => {
+            Job::Follow { taken, fetcher, pace, .. } => {
                 if !pace.take(now) {
                     return Ok(());
                 }
@@ -143,6 +143,13 @@ impl GraphicsCaptureApiHandler for Grabber {
                 let _ = send.try_send(Still { width: size.0, height: size.1, rgba });
                 control.stop();
             }
+        }
+        Ok(())
+    }
+
+    fn on_closed(&mut self) -> Result<()> {
+        if let Job::Follow { ring, .. } = &self.job {
+            lock(ring).end(Instant::now());
         }
         Ok(())
     }
@@ -173,7 +180,10 @@ fn watch(hwnd: isize, job: Job) -> Result<Control> {
         ColorFormat::Rgba8,
         job,
     );
-    Grabber::start_free_threaded(settings).map_err(|e| Error::Capture(e.to_string()))
+    Grabber::start_free_threaded(settings).map_err(|problem| match problem {
+        GraphicsCaptureApiError::ItemConvertFailed => Error::Refused,
+        problem => failed(problem),
+    })
 }
 
 /// A full-size picture of the window as it is now.
@@ -199,17 +209,20 @@ pub struct Recorder {
 
 impl Recorder {
     /// Records this window, instead of any other. Already recording it is fine. It keeps the
-    /// last `span`, and enough for what comes after the shortcut.
+    /// last `span`, and enough for what comes after the shortcut. If it can't, what was there stays.
     pub fn follow(&self, hwnd: isize, span: Duration) -> Result<()> {
         let mut session = lock(&self.session);
         if session.as_ref().is_some_and(|s| s.hwnd == hwnd && !s.control.is_finished()) {
             return Ok(());
         }
-        end(session.take());
+        // Asked first: it's tried again and again while an app opens, and starting a recording takes far more.
+        let window = Window::from_raw_hwnd(hwnd as *mut _);
+        TryInto::<GraphicsCaptureItemType>::try_into(window).map_err(|_| Error::Refused)?;
         let ring = Arc::new(Mutex::new(Ring::new(span + AFTER)));
-        let job = Job::Follow { taken: compress(ring.clone())?, fetcher: None, pace: Pace::new(RATE) };
+        let taken = compress(ring.clone())?;
+        let job = Job::Follow { taken, fetcher: None, pace: Pace::new(RATE), ring: ring.clone() };
         let control = watch(hwnd, job)?;
-        *session = Some(Session { hwnd, control, ring });
+        end(session.replace(Session { hwnd, control, ring }));
         Ok(())
     }
 
@@ -218,6 +231,7 @@ impl Recorder {
         end(lock(&self.session).take());
     }
 
+    /// The window being recorded. None once it has closed.
     pub fn window(&self) -> Option<isize> {
         lock(&self.session).as_ref().filter(|s| !s.control.is_finished()).map(|s| s.hwnd)
     }
@@ -227,17 +241,30 @@ impl Recorder {
         lock(&self.session).as_ref().and_then(|session| lock(&session.ring).latest())
     }
 
-    /// The last seconds of this window, up to `now`.
-    pub fn clip(&self, hwnd: isize, now: Instant, span: Duration) -> (Vec<ClipFrame>, Duration) {
-        match lock(&self.session).as_ref() {
-            Some(session) if session.hwnd == hwnd => lock(&session.ring).clip(now, span),
-            _ => (Vec::new(), Duration::ZERO),
-        }
+    /// What's recorded of this window, for a note.
+    pub fn recorded(&self, hwnd: isize) -> Option<Recorded> {
+        lock(&self.session)
+            .as_ref()
+            .filter(|session| session.hwnd == hwnd)
+            .map(|session| Recorded(session.ring.clone()))
+    }
+}
+
+/// The last seconds of a window. A note holds on to them, so they're still there if the app closes or
+/// you go elsewhere before the note has its clip.
+#[derive(Clone)]
+pub struct Recorded(Arc<Mutex<Ring>>);
+
+impl Recorded {
+    /// The last seconds, up to `now`, and how long that is.
+    pub fn clip(&self, now: Instant, span: Duration) -> (Vec<ClipFrame>, Duration) {
+        lock(&self.0).clip(now, span)
     }
 }
 
 fn end(session: Option<Session>) {
     if let Some(session) = session {
+        lock(&session.ring).end(Instant::now());
         let _ = session.control.stop();
     }
 }

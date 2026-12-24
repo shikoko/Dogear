@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
-import type { Overview } from "./api";
+import type { Overview, Target } from "./api";
 import { Wordmark } from "./dots";
 import { CrossIcon, GearIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, RestoreIcon } from "./icons";
 import "./styles/top-bar.css";
@@ -52,10 +52,11 @@ export function TopBar({ now, onPause, settings, onSettings, onUpdate }: Props) 
   );
 }
 
-function recordingWords({ settings, recording }: Overview): string {
+function recordingWords({ settings, recording, waitingFor }: Overview): string {
+  const project = ({ exe }: Target) => settings.apps.find((app) => app.exe === exe)?.project ?? exe;
   if (settings.paused) return "Recording is paused";
-  if (!recording) return "Not recording";
-  return `Recording ${settings.apps.find((app) => app.exe === recording.exe)?.project ?? recording.exe}`;
+  if (waitingFor) return `Waiting for ${project(waitingFor)} to open`;
+  return recording ? `Recording ${project(recording)}` : "Not recording";
 }
 
 /** Minimize, maximize and close, as the window has no frame of its own. */

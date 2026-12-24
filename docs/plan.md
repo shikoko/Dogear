@@ -17,7 +17,7 @@ All in `src-tauri/src`, with tests:
 | `settings.rs` | The shortcut, the clip's length, and which app belongs to which project |
 | `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
 | `icon.rs`, `tools/icons/` | The icon, a dog with one yellow ear, drawn for each size, and the size that fits the screen's scaling |
-| `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop |
+| `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop. `say` tells an app that's opening or closing from one that can't be recorded |
 | `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
 | `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
 | `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
@@ -196,6 +196,13 @@ Choices made on the way:
   tag goes too.
 - A video goes on for 3 seconds after the shortcut, while you type. The game's Claude asked for that, and for 30 pictures a
   second instead of 12, to see how a dog runs.
+- An app that's opening can have a window in front that Windows doesn't let anything record. The notebook says "Waiting for
+  Lantern to open" at the top, and Dogear tries again three times a second. It's only called a problem after two minutes, or
+  after 5 seconds if it's something else that goes wrong. Bogdan asked for this on 2026-12-24, as it looked like an error.
+- When an app closes, the notebook goes back to "Not recording", also while the notebook is in front.
+- A note holds on to what was recorded of its app (`Recorded`). If the app closes, or you go elsewhere, within the 3 seconds
+  after the shortcut, the video ends there.
+- A menu or a small window that can't be recorded doesn't stop the recording of the app it belongs to.
 - A video is short if you've only just come back to the window: recording starts again each time. The note says so.
 - An app can tell Dogear where you are by keeping a small file up to date. A file, because any app can write one, and it
   needs nothing from Dogear. It's always in `Dogear\.live` in the signed-in user's own folder, even when `DOGEAR_HOME` puts the
@@ -263,6 +270,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - A game that tells Dogear where you are. It was only tried with made-up live files.
 - How long a clip takes to save when the window changed its size in it, now that it resizes faster. It was about 20 seconds
   instead of 5, on Bogdan's PC.
+- "Waiting for … to open" with Feast of the Forgotten, and closing it soon after a note with a video. GitHub's Windows
+  machine tries both with a small window.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two

@@ -25,6 +25,7 @@ const target = join(root, "src-tauri", "target", "desktop-test");
 const binary = join(target, "debug", "dogear.exe");
 const output = join(here, "output");
 const TITLE = "Dogear test window";
+const OPENING = "Dogear opening window";
 const PORT = 4444;
 
 if (process.platform !== "win32") {
@@ -50,7 +51,11 @@ if (!process.argv.includes("--no-build")) {
 const notes = mkdtempSync(join(tmpdir(), "dogear-test-"));
 const claude = mkdtempSync(join(tmpdir(), "dogear-test-claude-"));
 const started = [];
-const start = (program, args, options = {}) => started.push(spawn(program, args, { stdio: ["ignore", "inherit", "inherit"], ...options }));
+function start(program, args, options = {}) {
+  const child = spawn(program, args, { stdio: ["ignore", "inherit", "inherit"], ...options });
+  started.push(child);
+  return child;
+}
 process.on("exit", () => {
   for (const child of started) child.kill();
   for (const made of [notes, claude]) rmSync(made, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
@@ -69,7 +74,7 @@ async function until(what, check, seconds = 20) {
 }
 
 start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude } });
-start("powershell", powershell("window.ps1"));
+const recorded = start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
 await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
 
@@ -81,6 +86,13 @@ const folders = () => (existsSync(project) ? readdirSync(project) : []).filter((
 const folder = () => folders()[0];
 const sameFile = (one, other) => one.toLowerCase() === other.toLowerCase();
 const note = () => JSON.parse(readFileSync(join(folder(), "note.json"), "utf8"));
+/** The note with these words, once it's as far as `ready` asks. */
+const named = (text, ready) =>
+  folders()
+    .map((path) => join(path, "note.json"))
+    .filter((path) => existsSync(path))
+    .map((path) => JSON.parse(readFileSync(path, "utf8")))
+    .find((it) => it.text === text && ready(it));
 
 /** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
 const steps = {
@@ -186,18 +198,47 @@ const steps = {
     press("w");
     await app.waitFor(".window-note textarea");
     press("It is locked{ENTER}");
-    const made = await until("Saving the note", () =>
-      folders()
-        .map((path) => join(path, "note.json"))
-        .filter((path) => existsSync(path))
-        .map((path) => JSON.parse(readFileSync(path, "utf8")))
-        .find((it) => it.text === "It is locked" && it.picture),
-    );
+    const made = await until("Saving the note", () => named("It is locked", (note) => note.picture));
     const [plan] = await ask("plans");
     const { key } = plan.sections[0].steps[1];
     if (made.plan !== plan.name || made.step !== key || plan.answers[key]?.verdict !== "wrong") {
       throw new Error(JSON.stringify({ made, plan }, null, 2));
     }
+  },
+  "keeps the whole note when the app closes right after the shortcut": async () => {
+    press("{F15}", TITLE);
+    await until("Recording again", async () => (await ask("overview")).recording?.title === TITLE);
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    press("%q");
+    await app.goTo(".window-note textarea, .window-note input");
+    await until("The note box being ready to type in", () => app.execute("return document.hasFocus();"));
+    recorded.kill();
+    press("%q");
+    await until("Changing to a video", async () => (await ask("note_box"))?.video);
+    press("It closed{ENTER}");
+    const made = await until("Saving the video", () => named("It closed", (note) => note.frames.length > 0), 60);
+    if (!made.picture || !made.clip || made.clipSecondsAfter > 3.1) throw new Error(JSON.stringify(made, null, 2));
+    await app.goTo(".notebook");
+  },
+  "says nothing when an app has closed, and waits for one that's opening": async () => {
+    /** Asks until it's so, and fails if a problem shows on the way. */
+    const calmly = (what, check, seconds) =>
+      until(
+        what,
+        async () => {
+          const now = await ask("overview");
+          if (now.recordingProblem) throw new Error(now.recordingProblem);
+          return check(now);
+        },
+        seconds,
+      );
+    await calmly("Noticing that it closed", ({ recording, waitingFor }) => !recording && !waitingFor);
+    // For its first seconds its window is in front but doesn't show, and Windows doesn't let that be recorded.
+    const opening = start("powershell", powershell("window.ps1", "-Title", OPENING, "-Opening", "5"));
+    await calmly("Waiting for it", ({ waitingFor }) => waitingFor?.title === OPENING, 40);
+    await calmly("Recording it", ({ recording, waitingFor }) => recording?.title === OPENING && !waitingFor, 40);
+    opening.kill();
+    await calmly("Noticing that it closed too", ({ recording, waitingFor }) => !recording && !waitingFor);
   },
   "connects Claude Code, and disconnects it": async () => {
     await app.goTo(".notebook");
