@@ -1,0 +1,115 @@
+//! What you've chosen, kept in `settings.json` beside the notes.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::{Error, Result};
+use crate::store::{folder_name, write_whole};
+
+/// An app Dogear may record, and the project its notes go to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppRule {
+    pub exe: String,
+    pub project: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub shortcut: String,
+    pub seconds: u64,
+    pub paused: bool,
+    pub apps: Vec<AppRule>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { shortcut: "Ctrl+F9".into(), seconds: 10, paused: false, apps: Vec::new() }
+    }
+}
+
+impl Settings {
+    pub fn project(&self, exe: &str) -> Option<&str> {
+        self.apps.iter().find(|app| app.exe.eq_ignore_ascii_case(exe)).map(|app| app.project.as_str())
+    }
+
+    /// Adds an app, or moves one that's there to another project.
+    pub fn add(&mut self, exe: &str, project: &str) -> Result<()> {
+        if exe.trim().is_empty() || project.trim().is_empty() {
+            return Err(Error::said("Give the project a name."));
+        }
+        self.apps.retain(|app| !app.exe.eq_ignore_ascii_case(exe));
+        self.apps.push(AppRule { exe: exe.to_lowercase(), project: folder_name(project) });
+        self.apps.sort_by(|a, b| (&a.project, &a.exe).cmp(&(&b.project, &b.exe)));
+        Ok(())
+    }
+
+    pub fn remove(&mut self, exe: &str) {
+        self.apps.retain(|app| !app.exe.eq_ignore_ascii_case(exe));
+    }
+
+    fn sensible(mut self) -> Self {
+        self.seconds = self.seconds.clamp(3, 30);
+        self
+    }
+}
+
+/// Where everything is kept: `Dogear` in your own folder, or `DOGEAR_HOME` for trying things.
+pub fn home() -> PathBuf {
+    std::env::var_os("DOGEAR_HOME").map_or_else(
+        || std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Dogear"),
+        PathBuf::from,
+    )
+}
+
+/// The settings, and what was wrong if they couldn't be read. The unreadable file is set
+/// aside rather than written over.
+pub fn load(root: &Path) -> (Settings, Option<String>) {
+    let path = root.join("settings.json");
+    let Ok(text) = fs::read_to_string(&path) else { return (Settings::default(), None) };
+    match serde_json::from_str::<Settings>(text.trim_start_matches('\u{feff}')) {
+        Ok(settings) => (settings.sensible(), None),
+        Err(problem) => {
+            let _ = fs::rename(&path, root.join("settings-unreadable.json"));
+            let words = format!(
+                "Your settings couldn't be read ({problem}), so these are the defaults. The old file is settings-unreadable.json."
+            );
+            (Settings::default(), Some(words))
+        }
+    }
+}
+
+pub fn save(root: &Path, settings: &Settings) -> Result<()> {
+    fs::create_dir_all(root)?;
+    write_whole(&root.join("settings.json"), &serde_json::to_vec_pretty(settings)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_has_one_project() {
+        let mut settings = Settings::default();
+        settings.add("Tributary.exe", "Tributary").unwrap();
+        settings.add("tributary.exe", "Git").unwrap();
+        assert_eq!(settings.apps.len(), 1);
+        assert_eq!(settings.project("TRIBUTARY.EXE"), Some("Git"));
+        assert!(settings.add("a.exe", "  ").is_err());
+    }
+
+    #[test]
+    fn settings_come_back_and_broken_ones_are_set_aside() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut settings = Settings { seconds: 500, ..Settings::default() };
+        settings.add("a.exe", "A").unwrap();
+        save(folder.path(), &settings).unwrap();
+        let (read, problem) = load(folder.path());
+        assert_eq!((read.seconds, read.apps.len(), problem), (30, 1, None));
+        fs::write(folder.path().join("settings.json"), "{").unwrap();
+        assert!(load(folder.path()).1.is_some());
+        assert!(folder.path().join("settings-unreadable.json").is_file());
+    }
+}

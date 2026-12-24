@@ -1,0 +1,61 @@
+[package]
+name = "dogear"
+version = "0.1.0"
+description = "Mark what's wrong in any app, with a picture and the last few seconds of video"
+authors = ["shikoko"]
+license = "MIT"
+repository = "https://github.com/shikoko/Dogear"
+edition = "2024"
+
+[lib]
+name = "dogear_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+fast_image_resize = "5"
+trash = "5"
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+# Records one window, and makes the MP4 with Windows own encoder (capture.rs, clip.rs).
+windows-capture = "2"
+# The version Tauri and windows-capture use, so window handles fit (target.rs).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+# The only exception, allowed where it is: asking Windows which window is in front (target.rs).
+unsafe_code = "deny"
+
+[lints.clippy]
+# App code reports errors instead of panicking; tests may unwrap.
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+
+# Pictures are resized and compressed several times a second, which is far too slow unoptimised.
+[profile.dev.package."*"]
+opt-level = 2
+
+# The app's own code goes through every pixel of a clip too.
+[profile.dev]
+opt-level = 1

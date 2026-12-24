@@ -1,0 +1,251 @@
+//! The notes on disk: a folder for each project, and in it a folder for each note. They're
+//! ordinary files, so Claude (or anything else) can read them without Dogear.
+
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+
+use chrono::{DateTime, Local};
+use serde::Serialize;
+
+use crate::capture::lock;
+use crate::error::{Error, Result};
+use crate::note::{Note, for_claude};
+
+/// A note and where it is. A note whose file can't be read is still listed, saying why.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Listed {
+    pub project: String,
+    pub id: String,
+    pub folder: PathBuf,
+    pub note: Note,
+    pub unreadable: String,
+}
+
+pub struct Store {
+    root: PathBuf,
+    /// One change at a time: the clip is added to a note while you may be changing it.
+    changing: Mutex<()>,
+}
+
+/// A name Windows takes for a folder.
+pub fn folder_name(name: &str) -> String {
+    let clean: String =
+        name.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { ' ' } else { c }).collect();
+    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let clean: String = clean.chars().take(60).collect();
+    let clean = clean.trim_matches([' ', '.']).to_string();
+    let stem = clean.split('.').next().unwrap_or_default().to_uppercase();
+    let numbered =
+        |word: &str| stem.strip_prefix(word).is_some_and(|n| n.len() == 1 && n != "0" && n.parse::<u8>().is_ok());
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str()) || numbered("COM") || numbered("LPT");
+    if clean.is_empty() || reserved { format!("Project {clean}").trim().to_string() } else { clean }
+}
+
+/// The start of what you said, for the folder's name: "bench-blocks-the-door".
+fn slug(text: &str) -> String {
+    let words: String = text.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
+    let words = words.split_whitespace().take(6).collect::<Vec<_>>().join("-");
+    words.chars().take(48).collect::<String>().trim_matches('-').to_string()
+}
+
+fn read(folder: &Path) -> Result<Note> {
+    let text = fs::read_to_string(folder.join("note.json"))?;
+    // PowerShell starts files with an invisible mark that JSON doesn't allow.
+    Ok(serde_json::from_str(text.trim_start_matches('\u{feff}'))?)
+}
+
+/// Written next to it first, so a crash can't leave half a file.
+pub fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
+    let draft = path.with_extension("tmp");
+    fs::write(&draft, bytes)?;
+    fs::rename(&draft, path)?;
+    Ok(())
+}
+
+fn write(folder: &Path, note: &Note) -> Result<()> {
+    write_whole(&folder.join("note.json"), &serde_json::to_vec_pretty(note)?)
+}
+
+impl Store {
+    pub fn new(root: PathBuf) -> Self {
+        Self { root, changing: Mutex::new(()) }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Starts a note with your words, before its picture and clip are made: whatever happens
+    /// to those, what you said is safe.
+    pub fn create(&self, project: &str, note: &Note, at: DateTime<Local>) -> Result<Listed> {
+        let project = folder_name(project);
+        let parent = self.root.join(&project);
+        fs::create_dir_all(&parent)?;
+        let name = format!("{} {}", at.format("%Y-%m-%d %H%M%S"), slug(&note.text)).trim().to_string();
+        let mut id = name.clone();
+        for number in 2.. {
+            match fs::create_dir(parent.join(&id)) {
+                Ok(()) => break,
+                Err(problem) if problem.kind() == ErrorKind::AlreadyExists => id = format!("{name} {number}"),
+                Err(problem) => return Err(problem.into()),
+            }
+        }
+        let folder = parent.join(&id);
+        write(&folder, note)?;
+        fs::write(folder.join("note.md"), for_claude(note))?;
+        Ok(Listed { project, id, folder, note: note.clone(), unreadable: String::new() })
+    }
+
+    /// The note's folder, making sure it is one: these names come from the window.
+    pub fn folder(&self, project: &str, id: &str) -> Result<PathBuf> {
+        let plain = |name: &str| {
+            let mut parts = Path::new(name).components();
+            matches!((parts.next(), parts.next()), (Some(Component::Normal(_)), None))
+        };
+        let folder = self.root.join(project).join(id);
+        if plain(project) && plain(id) && folder.join("note.json").is_file() {
+            Ok(folder)
+        } else {
+            Err(Error::said("That note isn't there any more."))
+        }
+    }
+
+    pub fn change(&self, project: &str, id: &str, change: impl FnOnce(&mut Note)) -> Result<Note> {
+        let _one = lock(&self.changing);
+        let folder = self.folder(project, id)?;
+        let mut note = read(&folder)?;
+        change(&mut note);
+        write(&folder, &note)?;
+        Ok(note)
+    }
+
+    /// Every note, the newest first.
+    pub fn list(&self) -> Vec<Listed> {
+        let mut notes = Vec::new();
+        for (project, parent) in folders(&self.root) {
+            for (id, folder) in folders(&parent) {
+                let (note, unreadable) = match read(&folder) {
+                    Ok(note) => (note, String::new()),
+                    Err(Error::File(problem)) if problem.kind() == ErrorKind::NotFound => continue,
+                    Err(problem) => (Note::default(), problem.to_string()),
+                };
+                notes.push(Listed { project: project.clone(), id, folder, note, unreadable });
+            }
+        }
+        // The names start with the date and time.
+        notes.sort_by(|a, b| b.id.cmp(&a.id));
+        notes
+    }
+
+    /// To the Recycle Bin, so it can be brought back.
+    pub fn bin(&self, project: &str, id: &str) -> Result<()> {
+        bin(&self.folder(project, id)?)
+    }
+
+    /// The clip takes the most room, and isn't needed once the note is closed.
+    pub fn bin_clip(&self, project: &str, id: &str) -> Result<Note> {
+        let folder = self.folder(project, id)?;
+        for name in ["clip.mp4", "frames"] {
+            if folder.join(name).exists() {
+                bin(&folder.join(name))?;
+            }
+        }
+        self.change(project, id, |note| {
+            note.clip.clear();
+            note.frames.clear();
+        })
+    }
+}
+
+fn bin(path: &Path) -> Result<()> {
+    trash::delete(path).map_err(|problem| Error::said(format!("It couldn't be moved to the Recycle Bin: {problem}")))
+}
+
+fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = fs::read_dir(parent) else { return Vec::new() };
+    entries
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note::Status;
+    use chrono::TimeZone;
+
+    fn store() -> (tempfile::TempDir, Store) {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        (folder, store)
+    }
+
+    fn at(minute: u32) -> DateTime<Local> {
+        Local.with_ymd_and_hms(2026, 12, 24, 2, minute, 0).unwrap()
+    }
+
+    fn saying(text: &str) -> Note {
+        Note { text: text.into(), ..Note::default() }
+    }
+
+    #[test]
+    fn a_note_can_be_made_changed_and_listed() {
+        let (_folder, store) = store();
+        store.create("Feast", &saying("Older"), at(1)).unwrap();
+        let made = store.create("Feast", &saying("This bench is blocking the door!"), at(2)).unwrap();
+        assert_eq!(made.id, "2026-12-24 020200 this-bench-is-blocking-the-door");
+        assert!(made.folder.join("note.md").is_file());
+        store.change("Feast", &made.id, |note| note.status = Status::Claude).unwrap();
+        let notes = store.list();
+        assert_eq!(notes.len(), 2);
+        assert_eq!((notes[0].id.as_str(), notes[0].note.status), (made.id.as_str(), Status::Claude));
+    }
+
+    #[test]
+    fn two_notes_in_the_same_second_both_stay() {
+        let (_folder, store) = store();
+        let first = store.create("A", &saying("Same"), at(1)).unwrap();
+        let second = store.create("A", &saying("Same"), at(1)).unwrap();
+        assert_ne!(first.id, second.id);
+        assert_eq!(store.list().len(), 2);
+    }
+
+    #[test]
+    fn a_file_saved_by_powershell_reads() {
+        let (_folder, store) = store();
+        let made = store.create("A", &saying("Hi"), at(1)).unwrap();
+        fs::write(made.folder.join("note.json"), "\u{feff}{ \"text\": \"Hi\", \"status\": \"check\" }").unwrap();
+        assert_eq!(store.list()[0].note.status, Status::Check);
+    }
+
+    #[test]
+    fn a_broken_file_is_listed_not_hidden() {
+        let (_folder, store) = store();
+        let made = store.create("A", &saying("Hi"), at(1)).unwrap();
+        fs::write(made.folder.join("note.json"), "{ \"text\": ").unwrap();
+        assert!(!store.list()[0].unreadable.is_empty());
+    }
+
+    #[test]
+    fn only_notes_can_be_reached() {
+        let (_folder, store) = store();
+        store.create("A", &saying("Hi"), at(1)).unwrap();
+        for (project, id) in [("..", "A"), ("A", ".."), ("A", "../A"), ("", ""), ("A", "missing")] {
+            assert!(store.folder(project, id).is_err(), "{project} / {id}");
+        }
+    }
+
+    #[test]
+    fn project_names_make_safe_folders() {
+        assert_eq!(folder_name("Feast: of/the  Forgotten?"), "Feast of the Forgotten");
+        assert_eq!(folder_name("con"), "Project con");
+        assert_eq!(folder_name("COM1.x"), "Project COM1.x");
+        assert_eq!(folder_name("Comfy"), "Comfy");
+        assert_eq!(folder_name(" .. "), "Project");
+    }
+}

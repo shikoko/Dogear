@@ -1,0 +1,222 @@
+//! Records one window at a time: a small picture several times a second into the ring, and a
+//! full-size one when asked.
+
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use fast_image_resize::images::{Image, ImageRef};
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+use jpeg_encoder::{ColorType, Encoder};
+use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
+use windows_capture::frame::Frame;
+use windows_capture::graphics_capture_api::{GraphicsCaptureApi, InternalCaptureControl};
+use windows_capture::settings::{
+    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings, MinimumUpdateIntervalSettings,
+    SecondaryWindowSettings, Settings,
+};
+use windows_capture::window::Window;
+
+use crate::error::{Error, Result};
+use crate::ring::{ClipFrame, Ring};
+
+/// Pictures a second in a clip: enough to see how something moved.
+pub const RATE: u32 = 12;
+/// The most a clip's picture measures. Text in an app stays readable at this size.
+const WIDEST: u32 = 1280;
+const TALLEST: u32 = 960;
+
+/// A full-size picture of the window.
+pub struct Still {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// The size a picture gets in a clip: within the limits, the same shape, and even, which
+/// video needs.
+pub fn clip_size(width: u32, height: u32) -> (u32, u32) {
+    let scale = f64::min(1.0, f64::min(f64::from(WIDEST) / f64::from(width), f64::from(TALLEST) / f64::from(height)));
+    let even = |side: u32| (((f64::from(side) * scale) / 2.0).round() as u32 * 2).max(2);
+    (even(width), even(height))
+}
+
+pub fn small_jpeg(resizer: &mut Resizer, rgba: &[u8], width: u32, height: u32) -> Result<Arc<[u8]>> {
+    let failed = |problem: String| Error::Capture(problem);
+    let (small_width, small_height) = clip_size(width, height);
+    let from = ImageRef::new(width, height, rgba, PixelType::U8x4).map_err(|e| failed(e.to_string()))?;
+    let mut to = Image::new(small_width, small_height, PixelType::U8x4);
+    let how = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear)).use_alpha(false);
+    resizer.resize(&from, &mut to, &how).map_err(|e| failed(e.to_string()))?;
+    let mut jpeg = Vec::with_capacity(160 * 1024);
+    Encoder::new(&mut jpeg, 80)
+        .encode(to.buffer(), small_width as u16, small_height as u16, ColorType::Rgba)
+        .map_err(|e| failed(e.to_string()))?;
+    Ok(Arc::from(jpeg))
+}
+
+enum Job {
+    /// Keep the last few seconds.
+    Follow { ring: Arc<Mutex<Ring>>, resizer: Box<Resizer>, last: Option<Instant> },
+    /// Send one full-size picture, then stop.
+    Once(SyncSender<Still>),
+}
+
+struct Grabber {
+    job: Job,
+    /// Reused for every picture, instead of asking for megabytes each time.
+    pixels: Vec<u8>,
+}
+
+impl GraphicsCaptureApiHandler for Grabber {
+    type Flags = Job;
+    type Error = Error;
+
+    fn new(context: Context<Job>) -> Result<Self> {
+        Ok(Self { job: context.flags, pixels: Vec::new() })
+    }
+
+    fn on_frame_arrived(&mut self, frame: &mut Frame, control: InternalCaptureControl) -> Result<()> {
+        let now = Instant::now();
+        if let Job::Follow { last, .. } = &mut self.job {
+            // Windows holds pictures back to the rate asked for (see `watch`). This is for
+            // versions that can't, with some slack so that the two don't fight.
+            let soonest = Duration::from_secs(1) / RATE * 7 / 10;
+            if last.is_some_and(|last| now.duration_since(last) < soonest) {
+                return Ok(());
+            }
+            *last = Some(now);
+        }
+        let (width, height) = (frame.width(), frame.height());
+        let buffer = frame.buffer().map_err(|e| Error::Capture(e.to_string()))?;
+        let rgba = buffer.as_nopadding_buffer(&mut self.pixels);
+        match &mut self.job {
+            Job::Follow { ring, resizer, .. } => {
+                let jpeg = small_jpeg(resizer, rgba, width, height)?;
+                lock(ring).push(now, jpeg);
+            }
+            Job::Once(send) => {
+                // Nobody waiting any more is fine: it took too long.
+                let _ = send.try_send(Still { width, height, rgba: rgba.to_vec() });
+                control.stop();
+            }
+        }
+        Ok(())
+    }
+}
+
+type Control = CaptureControl<Grabber, Error>;
+
+fn watch(hwnd: isize, job: Job) -> Result<Control> {
+    // The yellow border Windows draws around a recorded window, where it can be turned off.
+    let border = if GraphicsCaptureApi::is_border_settings_supported().unwrap_or(false) {
+        DrawBorderSettings::WithoutBorder
+    } else {
+        DrawBorderSettings::Default
+    };
+    let rate = match job {
+        Job::Follow { .. } if GraphicsCaptureApi::is_minimum_update_interval_supported().unwrap_or(false) => {
+            MinimumUpdateIntervalSettings::Custom(Duration::from_secs(1) / RATE)
+        }
+        _ => MinimumUpdateIntervalSettings::Default,
+    };
+    let settings = Settings::new(
+        Window::from_raw_hwnd(hwnd as *mut _),
+        CursorCaptureSettings::WithCursor,
+        border,
+        SecondaryWindowSettings::Default,
+        rate,
+        DirtyRegionSettings::Default,
+        ColorFormat::Rgba8,
+        job,
+    );
+    Grabber::start_free_threaded(settings).map_err(|e| Error::Capture(e.to_string()))
+}
+
+/// A full-size picture of the window as it is now.
+pub fn still(hwnd: isize) -> Result<Still> {
+    let (send, receive) = sync_channel(1);
+    let control = watch(hwnd, Job::Once(send))?;
+    let still = receive.recv_timeout(Duration::from_millis(1500));
+    let _ = control.stop();
+    still.map_err(|_| Error::Capture("it didn't show anything to record".into()))
+}
+
+struct Session {
+    hwnd: isize,
+    control: Control,
+    ring: Arc<Mutex<Ring>>,
+}
+
+/// The recording that's running, if one is.
+#[derive(Default)]
+pub struct Recorder {
+    session: Mutex<Option<Session>>,
+}
+
+impl Recorder {
+    /// Records this window, instead of any other. Already recording it is fine.
+    pub fn follow(&self, hwnd: isize, span: Duration) -> Result<()> {
+        let mut session = lock(&self.session);
+        if session.as_ref().is_some_and(|s| s.hwnd == hwnd && !s.control.is_finished()) {
+            return Ok(());
+        }
+        end(session.take());
+        let ring = Arc::new(Mutex::new(Ring::new(span)));
+        let job = Job::Follow { ring: ring.clone(), resizer: Box::new(Resizer::new()), last: None };
+        let control = watch(hwnd, job)?;
+        *session = Some(Session { hwnd, control, ring });
+        Ok(())
+    }
+
+    /// Stops, and forgets what was recorded.
+    pub fn stop(&self) {
+        end(lock(&self.session).take());
+    }
+
+    pub fn window(&self) -> Option<isize> {
+        lock(&self.session).as_ref().filter(|s| !s.control.is_finished()).map(|s| s.hwnd)
+    }
+
+    /// The last seconds of this window, up to `now`.
+    pub fn clip(&self, hwnd: isize, now: Instant) -> (Vec<ClipFrame>, Duration) {
+        match lock(&self.session).as_ref() {
+            Some(session) if session.hwnd == hwnd => lock(&session.ring).clip(now),
+            _ => (Vec::new(), Duration::ZERO),
+        }
+    }
+}
+
+fn end(session: Option<Session>) {
+    if let Some(session) = session {
+        let _ = session.control.stop();
+    }
+}
+
+/// A lock that a panic elsewhere doesn't take the app down with.
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clips_are_small_even_and_the_same_shape() {
+        assert_eq!(clip_size(3840, 2160), (1280, 720));
+        assert_eq!(clip_size(1081, 1921), (540, 960));
+        assert_eq!(clip_size(801, 601), (802, 602));
+        assert_eq!(clip_size(1, 1), (2, 2));
+    }
+
+    #[test]
+    fn a_picture_becomes_a_small_jpeg() {
+        let rgba = [200u8, 40, 10, 255].repeat(2000 * 1000);
+        let jpeg = small_jpeg(&mut Resizer::new(), &rgba, 2000, 1000).unwrap();
+        let read = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+        assert_eq!(read.dimensions(), (1280, 640));
+        let pixel = read.get_pixel(600, 300).0;
+        assert!(pixel[0].abs_diff(200) < 6 && pixel[1].abs_diff(40) < 6 && pixel[2].abs_diff(10) < 6, "{pixel:?}");
+    }
+}

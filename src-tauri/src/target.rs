@@ -1,0 +1,107 @@
+//! Which window is in front, and what it belongs to. The only place that talks to Windows
+//! directly, so the only place unsafe code is allowed.
+#![allow(unsafe_code)]
+
+use std::collections::HashSet;
+
+use serde::Serialize;
+use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows::Win32::System::Threading::{
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, SetForegroundWindow,
+};
+use windows::core::PWSTR;
+use windows_capture::window::Window;
+
+/// A window of some app. `exe` is the program's file name, in lower case: "tributary.exe".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Target {
+    #[serde(skip)]
+    pub hwnd: isize,
+    #[serde(skip)]
+    pub pid: u32,
+    pub exe: String,
+    pub title: String,
+}
+
+fn handle(hwnd: isize) -> HWND {
+    HWND(hwnd as *mut _)
+}
+
+fn process(hwnd: isize) -> u32 {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(handle(hwnd), Some(&mut pid)) };
+    pid
+}
+
+/// Works for programs run as administrator too, which only give out this much.
+fn program(pid: u32) -> Option<String> {
+    let mut path = [0u16; 1024];
+    let mut length = path.len() as u32;
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let read = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut length);
+        let _ = CloseHandle(process);
+        read.ok()?;
+    }
+    let path = String::from_utf16_lossy(&path[..length as usize]);
+    path.rsplit('\\').next().map(str::to_lowercase)
+}
+
+fn describe(hwnd: isize) -> Option<Target> {
+    let pid = process(hwnd);
+    let title = Window::from_raw_hwnd(hwnd as *mut _).title().unwrap_or_default();
+    Some(Target { hwnd, pid, exe: program(pid)?, title })
+}
+
+pub fn front() -> Option<Target> {
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_invalid() { None } else { describe(hwnd.0 as isize) }
+}
+
+/// Store apps leave invisible ("cloaked") windows around.
+fn cloaked(hwnd: isize) -> bool {
+    let mut cloaked = 0u32;
+    let asked = unsafe { DwmGetWindowAttribute(handle(hwnd), DWMWA_CLOAKED, (&raw mut cloaked).cast(), 4) };
+    asked.is_ok() && cloaked != 0
+}
+
+/// The apps with a window open, one window each, for choosing which to record.
+pub fn open_apps() -> Vec<Target> {
+    let mut seen = HashSet::new();
+    let windows = Window::enumerate().unwrap_or_default();
+    let mut apps: Vec<Target> = windows
+        .iter()
+        .filter(|window| window.is_valid())
+        .map(|window| window.as_raw_hwnd() as isize)
+        .filter(|hwnd| !cloaked(*hwnd))
+        .filter_map(describe)
+        .filter(|target| target.pid != std::process::id() && !target.title.is_empty())
+        .filter(|target| target.exe != "explorer.exe" && seen.insert(target.exe.clone()))
+        .collect();
+    apps.sort_by(|a, b| a.exe.cmp(&b.exe));
+    apps
+}
+
+/// Where the window is on the screen, without its shadow: left, top, right, bottom.
+pub fn place(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
+    let mut rect = RECT::default();
+    let size = size_of::<RECT>() as u32;
+    let asked =
+        unsafe { DwmGetWindowAttribute(handle(hwnd), DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut rect).cast(), size) };
+    asked.ok().map(|()| (rect.left, rect.top, rect.right, rect.bottom))
+}
+
+pub fn showing(hwnd: isize) -> bool {
+    unsafe { IsWindow(Some(handle(hwnd))).as_bool() && !IsIconic(handle(hwnd)).as_bool() }
+}
+
+/// Puts the app you were using back in front, so you can carry on.
+pub fn bring_back(hwnd: isize) {
+    if showing(hwnd) {
+        let _ = unsafe { SetForegroundWindow(handle(hwnd)) };
+    }
+}
