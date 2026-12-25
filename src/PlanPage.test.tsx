@@ -225,6 +225,23 @@ describe("a test plan", () => {
     expect(writeText).toHaveBeenCalledWith("npm run game");
   });
 
+  it("lights up the mark under the pointer, says which step it is, and opens it with a click", async () => {
+    const user = open({ answers: { "Build it": { verdict: "done" } }, on: "Tell Claude" });
+    const marks = document.querySelectorAll(".lights u");
+    const card = () => document.querySelector(".light-card")?.textContent;
+    expect(marks).toHaveLength(5);
+    await user.hover(marks[0]);
+    expect(marks[0].className).toBe("is-done lit");
+    expect(card()).toBe("Step 1 of 5DoneBuild it");
+    await user.hover(marks[1]);
+    expect(card()).toBe("Step 2 of 5You're hereTell Claude");
+    expect(document.querySelectorAll(".lights .lit")).toHaveLength(1);
+    await user.click(marks[3]);
+    await reaches("The bench");
+    await user.unhover(marks[3]);
+    expect(card()).toBeUndefined();
+  });
+
   it("presses the button you reached with Tab, instead of ticking the step", async () => {
     const user = open();
     button("Done").focus();

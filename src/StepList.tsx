@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Listed } from "./api";
 import { CopyDots, StepDots } from "./dots";
-import { left, keyOf, nameOf, stateOf, stepsOf, titleOf } from "./lib/plans";
+import { checkedAt, keyOf, kindOf, left, nameOf, SAID, stateOf, stepsOf, wordsOf } from "./lib/plans";
 import { when } from "./lib/notes";
 import type { Plan, Step } from "./planApi";
 import { Thumbnail } from "./Thumbnail";
@@ -50,7 +50,7 @@ export function StepList({ plan, others, notes, on, copied, onCopy, onStep, onTi
                   key={step.key}
                   plan={plan}
                   step={step}
-                  checks={notes.find((it) => it.project === plan.project && it.id === step.note)}
+                  checks={checkedAt(plan, step, notes)}
                   open={step.key === on}
                   waits={waits.has(step.key)}
                   onOpen={() => onStep(step.key)}
@@ -91,18 +91,15 @@ function Row({ plan, step, checks, open, waits, onOpen, onTick }: RowProps) {
     // Newer browsers return a promise from this, which an effect must not return.
     if (open) void row.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
-  const again = state === "open" && step.kind === "step" && plan.before[step.key];
-  const kind = state !== "open" ? state : step.kind !== "step" ? step.kind : again ? "again" : "open";
-  // A step for each of several notes is told by its note.
-  const words = (step.of > 1 && checks?.note.text) || titleOf(step).replaceAll("`", "") || step.commands.join(", ");
-  const said = { done: "Done", wrong: "Wrong", skipped: "Skipped", stop: "Stop", ask: "Question", again: "Test again", open: "" };
+  const kind = kindOf(plan, step);
+  const words = wordsOf(step, checks);
   return (
     <div className="row" ref={row}>
       <button
         type="button"
         className={`step is-${kind}${waits && !open ? " waits" : ""}`}
         aria-current={open}
-        aria-label={said[kind] ? `${said[kind]}: ${words}` : words}
+        aria-label={SAID[kind] ? `${SAID[kind]}: ${words}` : words}
         title={step.title ? step.text : words}
         onClick={onOpen}
       >

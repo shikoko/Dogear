@@ -151,6 +151,8 @@ steps, the commands, the points to stop at and the questions.
   In a plan without those lines, a menu is still found in the step's words, and the step keeps its answer.
 - A step that checks a note shows it, with Before and After, and answers it: Done closes it and Wrong sends it back, with a
   new picture beside the first. A step that checks several is one step for each, so that each gets its own answer.
+- Under the branch is a light for each step (`Lights.tsx`). The one under the pointer glows, as the marks beside
+  Tributary's list do, a card says which step it is, and a click opens it.
 - At a stop, Enter copies the results. Only **G** goes on, so holding Enter down can't run past it.
 - `Version:` in the plan is the version to test. The small box says so if the app in front tells Dogear another one, and
   the page does if an older one is running.

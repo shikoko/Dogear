@@ -50,6 +50,24 @@ export async function copyResults(plan: Plan): Promise<void> {
 /** What to call a step. */
 export const titleOf = (step: Step) => step.title || step.text;
 
+/** The note it checks. */
+export const checkedAt = (plan: Plan, step: Step, notes: Listed[]) =>
+  notes.find((it) => it.project === plan.project && it.id === step.note);
+
+/** A step in a few words. One for each of several notes is told by its note. */
+export const wordsOf = (step: Step, checks: Listed | undefined): string =>
+  (step.of > 1 && checks?.note.text) || titleOf(step).replaceAll("`", "") || step.commands.join(", ");
+
+/** What a step says about itself in a list of them. */
+export const SAID = { done: "Done", wrong: "Wrong", skipped: "Skipped", stop: "Stop", ask: "Question", again: "Test again", open: "" };
+
+export function kindOf(plan: Plan, step: Step): keyof typeof SAID {
+  const state = stateOf(plan, step);
+  if (state !== "open") return state;
+  if (step.kind !== "step") return step.kind;
+  return plan.before[step.key] ? "again" : "open";
+}
+
 /** The other notes of the same step, each with the step to answer it at. */
 export const besides = (plan: Plan, step: Step): Step[] =>
   step.of > 1 ? stepsOf(plan).filter((it) => it.of > 1 && it.text === step.text && it.key !== step.key) : [];
