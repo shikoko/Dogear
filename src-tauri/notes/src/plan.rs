@@ -43,6 +43,9 @@ pub struct Step {
     pub commands: Vec<String>,
     /// What it takes, in the order it happens.
     pub parts: Vec<Part>,
+    /// Without words, it goes by its commands. These are the ones it had before the places were taken out (plan_there.rs).
+    #[serde(skip)]
+    pub bare: Vec<String>,
     /// The folder of the note it checks.
     pub note: String,
     /// A step that checks several notes is one step for each. Which of them this is, from 1, and how many there are. Both
@@ -69,7 +72,11 @@ impl Step {
         let commands = self.commands.join(between);
         let first =
             self.parts.iter().flat_map(|part| [part.text.clone(), part.menu.join(" > "), part.commands.join(between)]);
-        [self.text.clone(), commands].into_iter().chain(first).find(|words| !words.is_empty()).unwrap_or_default()
+        [self.text.clone(), self.bare.join(between), commands]
+            .into_iter()
+            .chain(first)
+            .find(|words| !words.is_empty())
+            .unwrap_or_default()
     }
 }
 
@@ -256,12 +263,12 @@ impl Reading {
         }
     }
 
-    /// The step's last line goes on. Not into a command to run: that's only what's on its own line.
+    /// The step's last line goes on. Not into a command to run or to go there: that's only what's on its own line.
     fn go_on(&mut self, words: &str) {
         let (in_part, at) = (self.in_part, self.at);
         let Some(step) = self.last_step() else { return };
         step.lines.end = at + 1;
-        if in_part && step.parts.last().is_some_and(|part| part.what == What::Run) {
+        if in_part && step.parts.last().is_some_and(|part| matches!(part.what, What::Run | What::There)) {
             step.parts.push(Part::default());
         }
         let line = step.parts.last_mut().filter(|_| in_part).map_or(&mut step.text, |part| &mut part.text);

@@ -73,10 +73,13 @@ interface LineProps {
 
 function Line({ line, from, numbers, children }: LineProps) {
   const [{ what, menu, commands, new: isNew }] = line;
-  const hasCommand = what === "do" && line.some((part) => part.commands.length > 0);
+  const has = (kind: Part["what"]) => line.some((part) => part.what === kind && part.commands.length > 0);
+  const kind = what !== "do" ? what : has("do") || has("run") ? "run" : has("there") ? "there" : "do";
+  // A place is only in a line of its own, or in one without a command, so its number is the line's too.
+  const places = line.slice(1).flatMap((part) => (part.what === "there" ? part.commands : []));
   return (
     <div className={["menu", "wait", "see"].includes(what) ? "part" : "part run"}>
-      <PartDots kind={hasCommand ? "run" : what} small />
+      <PartDots kind={kind} small />
       {what === "menu" ? (
         <MenuPath menu={menu} />
       ) : (
@@ -89,7 +92,7 @@ function Line({ line, from, numbers, children }: LineProps) {
                 <Words text={capital(part.text)} />
               </p>
             ))}
-          {what !== "run" && <BoxCommands commands={commands} from={from} numbers={numbers} />}
+          {what !== "run" && <BoxCommands commands={[...commands, ...places]} from={from} numbers={numbers} />}
           {children}
         </div>
       )}

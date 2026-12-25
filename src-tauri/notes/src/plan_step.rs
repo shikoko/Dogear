@@ -2,6 +2,7 @@
 
 use crate::plan::{Kind, Step, plain};
 use crate::plan_parts::{Part, What, found_in, is_path, menus, shown_in};
+use crate::plan_there;
 use crate::plan_ways::only_if;
 
 /// Phrases that mean "wait for me", for a plan that doesn't mark its stops.
@@ -49,8 +50,14 @@ pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
     let lines = first.lines.clone();
     let stop = Step { kind: Kind::Stop, text, commands, when, again, id, lines, ..Step::default() };
     let is_something = |step: &Step| !(step.text.is_empty() && step.commands.is_empty() && step.parts.is_empty());
-    let first = Some(first).filter(is_something).map(|step| for_each_note(step, &notes)).unwrap_or_default();
-    first.into_iter().chain(Some(stop).filter(is_something)).collect()
+    let [first, stop] = [first, stop].map(|step| Some(step).filter(is_something).map(with_places));
+    let first = first.map(|step| for_each_note(step, &notes)).unwrap_or_default();
+    first.into_iter().chain(stop).collect()
+}
+
+fn with_places(mut step: Step) -> Step {
+    plan_there::find(&mut step);
+    step
 }
 
 /// Takes out the question that Yes or No answers, if there can be one. Anything else after "Ask:" is something to do.
@@ -230,13 +237,13 @@ mod tests {
     #[test]
     fn what_there_is_to_do_keeps_its_order_and_its_commands() {
         let steps = steps(
-            "- Draw water from the well\n  Do: Go to the well: `go well`\n  See: The cat\n  Do: Lower the bucket\n    slowly\n  \
-             Do: `moon full`\n  Do: Run this\n  ```\n  one\n  ```\n  See: It shines [again: brighter]\n- `go 1`\n  Do: Look",
+            "- Draw water from the well\n  Do: Light the moon: `moon new`\n  See: The cat\n  Do: Lower the bucket\n    slowly\n  \
+             Do: `moon full`\n  Do: Run this\n  ```\n  one\n  ```\n  See: It shines [again: brighter]\n- `day 1`\n  Do: Look",
         );
         assert_eq!(
             parts(&steps[0]),
             [
-                "do go to the well [\"go well\"]",
+                "do light the moon [\"moon new\"]",
                 "see the cat",
                 "do lower the bucket slowly",
                 "do  [\"moon full\"]",
@@ -245,19 +252,19 @@ mod tests {
             ]
         );
         assert_eq!((steps[0].key.as_str(), steps[0].again.as_str()), ("draw water from the well", "brighter"));
-        assert_eq!((steps[0].commands.len(), steps[1].key.as_str()), (0, "go 1"));
+        assert_eq!((steps[0].commands.len(), steps[1].key.as_str()), (0, "day 1"));
     }
 
     #[test]
     fn a_command_to_run_is_only_what_its_line_says() {
         let steps = steps(
-            "- Pull and build. It ends well\n  Do: Get the newest code: `go 1`\n  Run: git pull && echo __a__ [note: x]\n  goes on\n  \
+            "- Pull and build. It ends well\n  Do: Get the newest code: `get 1`\n  Run: git pull && echo __a__ [note: x]\n  goes on\n  \
              Run: `npm run build`\n  ```\n  two\n  ```\n  Run:\n- See the\n  Run: a > b\n\nRun: c",
         );
         assert_eq!(
             parts(&steps[0]),
             [
-                "do get the newest code [\"go 1\"]",
+                "do get the newest code [\"get 1\"]",
                 "run  [\"git pull && echo __a__ [note: x]\"]",
                 "do goes on",
                 "run  [\"npm run build\"]",
@@ -271,7 +278,7 @@ mod tests {
     fn what_you_should_see_is_found_and_the_step_keeps_its_answer() {
         let words = "Go to the well and lower the bucket. It comes up full";
         let steps =
-            steps(&format!("- {words}: `go well`, `moon full`\n- {words}\n  See: It shines\n- Stop: Wait. The end"));
+            steps(&format!("- {words}: `moon new`, `moon full`\n- {words}\n  See: It shines\n- Stop: Wait. The end"));
         assert_eq!((steps[0].key.as_str(), steps[0].text.as_str()), (words.to_lowercase().as_str(), words));
         assert_eq!(steps[0].title, "Go to the well and lower the bucket");
         assert_eq!((parts(&steps[0]), steps[0].commands.len()), (vec!["see it comes up full".to_string()], 2));
@@ -298,13 +305,13 @@ mod tests {
     #[test]
     fn a_menu_in_the_words_is_found_and_the_step_keeps_its_answer() {
         let words = "Run Tools > Lantern Town > Try It. After some minutes it rains";
-        let steps = steps(&format!("- {words}\n- Open the levels: `Window > Levels`\n- `Tools > Rain`, `go 1 2`"));
+        let steps = steps(&format!("- {words}\n- Open the levels: `Window > Levels`\n- `Tools > Rain`, `day 1 2`"));
         assert_eq!((steps[0].key.as_str(), steps[0].text.as_str()), (words.to_lowercase().as_str(), words));
         assert_eq!(steps[0].title, "Run Try It");
         assert_eq!(parts(&steps[0]), ["menu tools/lantern town/try it", "wait some minutes", "see it rains"]);
         assert_eq!((steps[1].text.as_str(), steps[1].title.as_str()), ("Open the levels", ""));
         assert_eq!((parts(&steps[1]), steps[1].commands.len()), (vec!["menu window/levels".to_string()], 0));
-        assert_eq!((steps[2].title.as_str(), steps[2].commands.join("/").as_str()), ("Rain", "go 1 2"));
+        assert_eq!((steps[2].title.as_str(), steps[2].commands.join("/").as_str()), ("Rain", "day 1 2"));
     }
 
     #[test]

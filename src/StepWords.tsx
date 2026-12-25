@@ -1,7 +1,7 @@
 import type { Listed, Running } from "./api";
 import { Commands } from "./Command";
 import { StepDots } from "./dots";
-import { numbersOf } from "./lib/inApp";
+import { numbersOf } from "./lib/numbers";
 import { answerable, isAt, placeOf, sectionOf, titleOf } from "./lib/plans";
 import { toRun } from "./lib/runs";
 import { runningFor } from "./lib/version";
@@ -10,6 +10,8 @@ import type { Plan, Step } from "./planApi";
 import type { Runs } from "./runApi";
 import { RunsIn } from "./RunsIn";
 import { StepParts } from "./StepParts";
+import { useBeen } from "./useBeen";
+import { useKeys } from "./useKeys";
 import { useNumbers } from "./useNumbers";
 import { Words } from "./Words";
 
@@ -28,7 +30,7 @@ interface Props {
   runs: Runs | null;
   change: (asked: Promise<void>) => Promise<boolean>;
   onRun: (command: string) => void;
-  /** Space plays the videos. */
+  /** Space plays the videos, and T takes you to the next place. */
   keys: boolean;
   onNote: (note: Listed) => void;
   onStep: (key: string) => void;
@@ -41,7 +43,9 @@ export function StepWords(props: Props) {
   const last = plan.before[step.key];
   const words = titleOf(step);
   const cards = made.filter((it) => isAt(step, it) && it.id !== checks?.id);
-  const numbers = useNumbers(plan.project, numbersOf(plan.project, step, running));
+  const numbers = useNumbers(plan.project, numbersOf(plan.project, step, checks, running), useBeen(plan, step));
+  const next = numbers.next;
+  useKeys(props.keys && next ? { t: () => numbers.press(next) } : null);
   const yours = runningFor(plan.project, plan.version, running);
   return (
     <>

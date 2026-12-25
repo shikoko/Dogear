@@ -34,6 +34,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `running.rs`, `there.rs`, `src/TakeMeThere.tsx`, `src/lib/there.ts` | The apps that are running and say something about themselves, and **Go there**, which asks one to put you back where you made a note |
+| `plan_there.rs`, `src/Places.tsx`, `src/useBeen.ts` | The places of a step: finding them, their buttons, and which ones you've been to |
 | `ask.rs`, `in_app.rs`, `src/useNumbers.ts`, `src/BoxCommands.tsx`, `src/Command.tsx` | Asking a running app to do something, and a step's commands in the small box and the notebook, which have it run them |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
@@ -168,8 +169,8 @@ over the way a note goes. It only moves while Dogear is the window you're using,
 (`Dog.tsx`, with the drawings in `dogPictures.ts`).
 
 **Go there puts you back where you made a note.** Bogdan said yes to it on 2026-12-25, to check fixes in the game without
-looking for the spot again. The button is in **Check this**, in an open note, at a step that checks a note, and in the small
-box, always with **T**.
+looking for the spot again. The button is in **Check this**, in an open note, at a step that checks a note or has a place, and
+in the small box, always with **T**.
 
 - Dogear can't move anything in an app. It writes the note's place in a file beside the app's live file, and the app says in
   its live file how it went (`ask.rs`). `docs/telling-dogear.md` says what an app has to do, and has no names of one game.
@@ -177,9 +178,17 @@ box, always with **T**.
   spot**, if the app gave its command. A note without a place has neither.
 - Feast of the Forgotten brings back the spot, the view and the weather. It leaves the time of day alone, as setting the clock
   would change the saved story. So Dogear never says that the time comes back.
-- A step whose own command starts with `go ` has the button too. Bogdan asked for it on 2026-12-25. A note that the step
-  checks goes first, with everything the app said about its place. The command is sent as `goThere` with nothing else, so
-  the weather stays as it is (`wayAt` in `lib/there.ts`). It has no **Copy spot**, as the command has its own button.
+- **You never see a `go` command in a plan.** Bogdan asked for that on 2026-12-25. An agent writes it after `There:`, and
+  you get the button. A `go` command anywhere else is refused, with how to write it (`elsewhere` in `plan_there.rs`). In a
+  plan from before, it becomes the button too, and your answers stay.
+  - A step can have several places. Each has its button at its own line, as the order matters, and it gets a tick once you've
+    used it. **T** goes to the next one without a tick. After the last, the next click starts anew.
+  - In the small box each also has its number, in the same row as the commands. The box closes after **T** only if the step
+    has nothing else to do in the app.
+  - The ticks are kept on the PC for the step you're on, so they're there when you come back from the app (`useBeen.ts`).
+  - A place with numbers is sent as `goThere` with nothing else, so the weather stays as it is. One with a name, like
+    `go baker`, is a command for the app to run, as only the app knows where they are now (`wayTo` in `lib/there.ts`).
+  - A note that the step checks has more about its place. So if the step's command is the same, the note's place is sent.
 - Only you can press it, as it moves you in a game you may be playing. There's no MCP tool for it.
 - An app that doesn't answer in 5 seconds isn't waited for, and Dogear takes its file away, so that nothing moves you later.
 - The app's window comes to the front afterwards. For a note it's the one where you made it. For a step it's the one that's
@@ -545,6 +554,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.
 - The seconds after the shortcut, in the real app.
+- A step with several places in Feast of the Forgotten, and one with a name. The game doesn't run commands yet, so for a name
+  the button is **Copy spot** until it does.
 - Go there with Feast of the Forgotten, also from the small box, and with the game in full screen. The game's side is
   built, and hasn't been tried in the running game either. On GitHub's Windows machine the test itself plays the app, with a
   small window that's minimized.

@@ -4,7 +4,7 @@ import { BoxCommands } from "./BoxCommands";
 import { PartDots, RunningDots } from "./dots";
 import { address } from "./lib/address";
 import { copyText } from "./lib/clipboard";
-import { numbersOf } from "./lib/inApp";
+import { numbersOf } from "./lib/numbers";
 import { isElsewhere, nextToRun, toRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
 import { answerable, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
@@ -12,9 +12,10 @@ import { goThere, says, type Way, wayAt } from "./lib/there";
 import { isOlder } from "./lib/version";
 import { sayingYes } from "./lib/ways";
 import { NoKeys } from "./NoKeys";
-import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
+import { type Answer, answerStep, backToApp, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
 import { StepBoxParts } from "./StepBoxParts";
+import { useBeen } from "./useBeen";
 import { useKeys } from "./useKeys";
 import { useNumbers } from "./useNumbers";
 import { useRuns } from "./useRuns";
@@ -58,10 +59,10 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
   const file = checks && (checks.note.markedPicture || checks.note.picture);
   const picture = checks && file ? address(checks, file) : "";
   // The way through a menu, and what to do beside its command, take the box's whole width. The picture is small then.
-  const large = picture && !step?.parts.some((part) => ["menu", "do", "run"].includes(part.what));
+  const large = picture && !step?.parts.some((part) => ["menu", "do", "run", "there"].includes(part.what));
   const wait = step && onlyWait(step);
-  const numbered = step ? numbersOf(plan.project, step, running) : [];
-  const numbers = useNumbers(plan.project, numbered, setProblem);
+  const numbered = step ? numbersOf(plan.project, step, checks, running) : [];
+  const numbers = useNumbers(plan.project, numbered, useBeen(plan, step), setProblem);
   const reply = draft ?? plan.answers[plan.on]?.text ?? "";
 
   function attempt(asked: Promise<unknown>) {
@@ -70,8 +71,6 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
   }
   const answer = (given: Answer) => step && void attempt(answerStep(plan, step.key, given, true));
   const go = (key: string) => void attempt(goToStep(plan, key));
-  // Then you're back in the app, to paste it there.
-  const copyWay = (text: string) => void copyText(text).then(onClose, (reason: unknown) => setProblem(String(reason)));
   const results = () => void attempt(copyResults(plan).then(() => setCopied(true)));
   const run = (text: string) => step && void attempt(start(step.key, text));
   const said = () => answer(reply.trim() ? { verdict: "done", text: reply } : { verdict: "skipped" });
@@ -91,21 +90,30 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
     keys.enter = results;
     if (step) keys.g = () => answer({ verdict: "done" });
   }
-  const way = step && wayAt(plan.project, step, checks, running);
-  function take(there: Way) {
+  /** T goes to the next place that the step has, or else to where you made the note. */
+  const next = numbers.next;
+  const toNote = step && wayAt(step, checks, running);
+  const way = next === undefined ? toNote : numbers.way(next);
+  // After the last thing to do here you're in the app, and the box is in the way.
+  const isLast = numbered.length + (step ? toRun(step).length : 0) <= (next === undefined ? 0 : 1);
+  async function take(there: Way) {
     if (going) return;
     setProblem("");
-    setGoing(true);
-    // Then you're in the app, and the box is in the way.
-    goThere(there).then(onClose, (reason: unknown) => {
+    setGoing(there.goes);
+    try {
+      await (there.goes ? goThere(there, !isLast) : copyText(there.command));
+      if (isLast) onClose();
+      else if (!there.goes) await backToApp();
+    } catch (reason) {
       setProblem(String(reason));
-      setGoing(false);
-    });
+    }
+    setGoing(false);
   }
-  if (way) keys.t = () => (way.goes ? take(way) : copyWay(way.command));
+  if (next !== undefined) keys.t = () => numbers.press(next, isLast ? onClose : undefined);
+  else if (toNote) keys.t = () => void take(toNote);
   // Enter never runs anything.
-  const next = step && nextToRun(runs, step);
-  if (next !== undefined) keys.r = () => runIfSeen(() => run(next));
+  const command = step && nextToRun(runs, step);
+  if (command !== undefined) keys.r = () => runIfSeen(() => run(command));
   useKeys(keys);
 
   const place = !step ? "Test plan" : step.kind === "stop" ? "Stop" : placeOf(plan, step);
@@ -181,7 +189,7 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
         {step?.kind === "ask" && <Key name={reply.trim() ? "Enter" : ""} words={reply.trim() ? "Next" : "Skip it"} onClick={said} />}
         {(!step || step.kind === "stop") && <Key name="Enter" words="Copy results" onClick={results} />}
         {step?.kind === "stop" && <Key name="G" words="Go on" onClick={keys.g} />}
-        {way && <Key name="T" words={says(way)} busy={going} onClick={keys.t} />}
+        {way && <Key name="T" words={says(way)} busy={going || (next !== undefined && numbers.went(next) === "running")} onClick={keys.t} />}
         <Key name="Esc" words="Close" onClick={onClose} />
         <span className="end">
           <Key name="←" label="Back" onClick={back && keys.arrowleft} />

@@ -257,11 +257,11 @@ fn the_plan_in_the_guide_reads_as_the_guide_says() {
     let kinds = |kind| steps.iter().filter(|step| step.kind == kind).count();
     assert_eq!((steps.len(), kinds(plan::Kind::Stop), kinds(plan::Kind::Ask)), (12, 2, 1));
     let commands: Vec<_> = steps[8].parts.iter().map(|part| part.commands.join(" ")).collect();
-    assert_eq!(commands, ["go well", "moon full", "", ""]);
+    assert_eq!(commands, ["", "go well", "moon full", "", ""]);
     let only: Vec<_> = steps.iter().filter_map(|step| step.only.as_ref()).map(|it| (&it.step[..], it.yes)).collect();
     assert_eq!(only, [("build", true), ("build", false), ("build", false)]);
     assert!(steps[5].parts[0].is_new && steps[5].parts[0].commands == ["feature/new-houses"]);
-    assert!(crate::plan_check::mistakes(example).is_empty());
+    assert!(crate::plan_check::mistakes(example).is_empty() && crate::plan_there::elsewhere(example).is_empty());
     assert_eq!(steps[9].note, "2026-12-24 184210 the-bench-is-blocking-the-door");
     assert_eq!(steps[10].commands, ["weather rain", "weather clear"]);
     // The keys in its other example.

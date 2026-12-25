@@ -95,12 +95,12 @@ fn a_changed_step_keeps_its_answer_until_it_has_to_be_tested_again() {
     ["build", "well", "the cat sits there"].into_iter().for_each(|key| town.answer(key));
     // Without its id, and one that never had any.
     town.change(&[
-        replace("Well", "- Draw a lot of water\n  Do: Go there: `go well`"),
+        replace("Well", "- Draw a lot of water\n  There: `go well`"),
         replace("the cat sits there", "* A cat"),
     ])
     .unwrap();
     assert!(town.text().contains(
-        "\n\n- Draw a lot of water [id: well]\n  Do: Go there: `go well`\n- A cat [id: the cat sits there]\n\n## Questions"
+        "\n\n- Draw a lot of water [id: well]\n  There: `go well`\n- A cat [id: the cat sits there]\n\n## Questions"
     ));
     assert_eq!(town.plan().answers.len(), 3);
     town.change(&[replace("well", "- Draw water [again: it was empty] [id: well]"), version("0.4.13")]).unwrap();
@@ -234,4 +234,17 @@ fn mistakes_that_were_there_stop_nothing() {
     assert!(town.refused(&[replace("down", "- Down: `go 2")]).contains("- Change 1, line 1: "));
     let why = town.refused(&[add_after("up", "- Lower [id: up]")]);
     assert!(why.contains("already has a step that goes by \"up\""), "{why}");
+}
+
+#[test]
+fn a_change_cant_bring_a_place_that_you_would_have_to_read() {
+    let town = Town::with(PLAN);
+    // The plan has one from before, and that one doesn't stop another change.
+    town.change(&[replace("the cat sits there", "- A cat")]).unwrap();
+    let old = replace("well", "- Draw water\n  Do: Walk there: `go well`");
+    let why = town.refused(std::slice::from_ref(&old));
+    assert!(why.contains("- Change 1, line 2: ") && why.contains("`There: go well`"), "{why}");
+    // A server from before took it.
+    town.store.change_plan("Town", &town.plan().name, &[old], false).unwrap();
+    assert!(town.text().contains("  Do: Walk there: `go well`"));
 }

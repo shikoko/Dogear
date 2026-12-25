@@ -64,13 +64,14 @@ It can rain in Lantern Town now. Look at the lamps and the puddles, and at the o
 
 ## The old well
 - Draw water from the well [id: well]
-  Do: Go to the well: `go well`
+  Do: Go to the well
+  There: `go well`
   Do: Make the moon full: `moon full`
   Do: Lower the bucket
   See: It comes up full, and the water shines
 
 ## Your notes
-- The bench is out of the doorway: `go 120 40 8` [id: bench] [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
+- The bench is out of the doorway [id: bench] [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
 
 ## A walk in the rain
 - The lamps come on by themselves: `weather rain`, `weather clear` [id: lamps]
@@ -91,6 +92,7 @@ It can rain in Lantern Town now. Look at the lamps and the puddles, and at the o
 - **If it takes more than one action, each goes on a line under the step,** in the order they happen. The lines start with
   two spaces, and there can be several of each:
   - `Do:` is one action, with its command at the end if it has one.
+  - `There:` is where they have to be, as the command that takes them there (below).
   - `Run:` is a command that Dogear can run (below).
   - `Menu:` is the way through a menu, with `>` between the parts.
   - `Wait:` is how long it takes, in a few words.
@@ -118,11 +120,26 @@ It can rain in Lantern Town now. Look at the lamps and the puddles, and at the o
   between two. Each one gets a button that copies it, and a number that does so in the small box. If the app says that it runs
   the command (`telling-dogear.md`), both run it there, and they don't have to paste anything. Write it the same either way.
   A step can have as many as nine, but one or two are easier.
-- **A command that starts with `go ` can take them there,** like `go 120 40 8`. The step then has the button **Go there**,
-  and they don't have to paste anything. Write it exactly as the app gives it in `goThere`, which is in a note's `place`.
-  - The button shows while the app is running and says that it can (`telling-dogear.md`). The command can always be copied.
-  - If a step has several, the button takes the first. A step in another place is better as a step of its own.
-  - A step with a `[note: …]` has the button too, without a command. It goes to where they made that note.
+- **`There:` takes them to a place,** with the command that you'd type in the app for it. They get the button **Go there**
+  instead, and never see the command. Write one place on each line, right under the step or under the `Do:` that it's for:
+
+  ```markdown
+  - Go to the baker from the harbour [id: baker-far]
+    Do: Go to the harbour
+    There: `go harbour`
+    Do: Make it night: `day 22:00`
+    Do: Go to the baker
+    There: `go baker`
+    See: They light the lamp beside the oven
+  ```
+
+  - Coordinates are written exactly as the app gives them in `goThere`, which is in a note's `place`: `go 120 40 8`. If the
+    app knows a place or a person by name, use that. A person who walks around is then found where they are.
+  - A step can have several. Each has its own button, which gets a tick once they've used it.
+  - A step with a `[note: …]` doesn't need one. It has the button too, and that goes to where they made the note.
+  - The button works while the app is running and says that it can (`telling-dogear.md`). Otherwise it copies the command.
+  - **Never write a `go` command anywhere else.** `send_plan` and `change_plan` refuse it. In a plan from before, Dogear shows
+    the button in its place.
 - **`Run:` is one command for a terminal,** all of it on that line and without backticks. Dogear shows it with a **Run**
   button, runs it when they press it, and gives you what it printed, so they never have to copy a build error.
   - It only runs when they press it, each time. You can't start one, and Dogear never does by itself.

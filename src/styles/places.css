@@ -1,0 +1,25 @@
+/* The places of a step, each with the button that takes you there. */
+.step-parts .places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.step-parts h2 + .places {
+  margin-top: 0;
+}
+
+/* There's room for its words here, however small the window. */
+.step-parts .there .either {
+  display: grid;
+}
+
+.there .dots {
+  flex: none;
+}
+
+/* You've been there. You can go again. */
+.there.is-worked .dots {
+  color: var(--fixed);
+}

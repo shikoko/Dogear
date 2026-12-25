@@ -8,6 +8,7 @@ use crate::plan_commit::{self, branch_in};
 use crate::plan_keys::{by_words, normal};
 use crate::plan_parts::{What, part};
 use crate::plan_step;
+use crate::plan_there;
 use crate::plan_ways;
 use crate::run_line;
 use crate::store::{Store, folder_name};
@@ -34,6 +35,7 @@ impl Store {
     pub fn check_plan(&self, project: &str, text: &str) -> Vec<Mistake> {
         let project = folder_name(project);
         let mut found = mistakes(text);
+        found.extend(plan_there::elsewhere(text));
         let new = plan::read(text);
         let is_gone = |step: &&Step| !step.note.is_empty() && self.folder(&project, &step.note).is_err();
         let gone: Vec<_> = new.steps().filter(is_gone).collect();
@@ -67,10 +69,10 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
     // How many commands it has so far, and whether it asks something.
     let (mut commands, mut asked) = (0, false);
     let mut ids: Vec<String> = Vec::new();
-    // The line before has a command to run.
-    let mut run = false;
+    // All of the line before is a command, after this name.
+    let mut before = "";
     for (at, raw) in text.lines().enumerate().map(|(at, raw)| (at + 1, raw)) {
-        let after_run = std::mem::take(&mut run);
+        let after = std::mem::take(&mut before);
         if raw.trim().is_empty() {
             continue;
         }
@@ -81,8 +83,17 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
         if fence.is_some() {
             continue;
         }
-        // All of what's on a line with "Run:" is the command.
-        run = matches!(line(raw), Line::Bullet(said) | Line::Words(said) if part(said).is_some_and(|it| it.0 == What::Run));
+        // All of what's on a line with "Run:" is the command, and an id can't be there.
+        let what = match line(raw) {
+            Line::Bullet(said) | Line::Words(said) => part(said).map(|it| it.0),
+            _ => None,
+        };
+        let run = what == Some(What::Run);
+        before = match what {
+            Some(What::Run) => "Run:",
+            Some(What::There) => "There:",
+            _ => "",
+        };
         let (rest, id) = if run { (raw.to_string(), String::new()) } else { plan_step::own_id(raw) };
         let id = normal(&id);
         if id.is_empty() {
@@ -137,8 +148,11 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
             }
             Line::Words(words) => {
                 heading = None;
-                if after_run {
-                    add(at, "The whole command goes on the line with \"Run:\". This line isn't part of it.".into());
+                if !after.is_empty() {
+                    add(
+                        at,
+                        format!("The whole command goes on the line with \"{after}\". This line isn't part of it."),
+                    );
                 }
                 for (name, what) in [("Branch:", "the git branch"), ("Version:", "the app's version")] {
                     let said = words.get(..name.len()).filter(|start| start.eq_ignore_ascii_case(name));
@@ -161,10 +175,10 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
     found
 }
 
-/// How many keys its line takes. A branch and a commit's message are there to copy, too.
+/// How many keys its line takes. A place, a branch and a commit's message have one, too.
 fn commands_of(words: &str) -> usize {
     match part(words) {
-        Some((What::Commit | What::Message, _)) => 1,
+        Some((What::There | What::Commit | What::Message, _)) => 1,
         _ => words.matches('`').count() / 2,
     }
 }
@@ -193,6 +207,11 @@ fn in_part(words: &str, under_a_step: bool) -> Vec<String> {
     } else if which == What::Ask && !said.ends_with('?') {
         found.push(format!(
             "Write a question that Yes or No answers after \"{name}:\", and end it with a question mark."
+        ));
+    } else if which == What::There && !plan_there::is_place(said) {
+        found.push(format!(
+            "Write only the command that takes them there after \"{name}:\", as the app gives it in `goThere` or as they'd \
+             type it, like `go 120 40 8` or `go baker`."
         ));
     } else if which == What::Commit && branch_in(said).is_none() {
         found.push(format!(
@@ -302,6 +321,16 @@ mod tests {
     }
 
     #[test]
+    fn a_place_is_only_one_command() {
+        let text = "- Look\n  Do: Go to the baker\n  There: `go baker` [note: a] [again: they moved]\n  There: the baker\n  There: `go a`, `go b`\n\
+                    \x20 and wait\n  There:\nThere: go 1 2";
+        let found: Vec<_> = mistakes(text).into_iter().map(|it| (it.line, it.words)).collect();
+        assert_eq!(found.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [4, 5, 6, 7], "{found:#?}");
+        assert!(found[0].1.starts_with("Write only the command that takes them there after \"There:\""));
+        assert!(found[2].1.starts_with("The whole command goes on the line with \"There:\""));
+    }
+
+    #[test]
     fn a_step_has_as_many_commands_as_there_are_keys() {
         let five = "`a`, `b`, `c`, `d`, `e`";
         let text =
@@ -317,7 +346,7 @@ mod tests {
         let store = Store::new(folder.path().to_path_buf());
         let id = store.create("Town", &Note::default(), Local::now()).unwrap().id;
         let text = format!(
-            "# Rain\nBranch: a/b\n## Walk\nIn the town.\n- The bench: `go 1`, `go 2` [note: {id}]\n- Stop: Tell me"
+            "# Rain\nBranch: a/b\n## Walk\nIn the town.\n- The bench: `sit` [note: {id}]\n  There: go 1 2\n- Stop: Tell me"
         );
         assert_eq!(store.check_plan("Town", &text), []);
         assert_eq!(store.check_plan("Town", "Hello").len(), 1);

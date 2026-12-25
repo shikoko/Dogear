@@ -34,8 +34,12 @@ fn a_plan_written_for_dogear() {
             "Questions: Q Is the rain too heavy? | Q Should lanterns go out?",
         ]
     );
-    assert_eq!(commands(&plan)[..4], [vec!["make game".to_string()], vec![], vec![], vec!["go 120 40".into()]]);
-    assert_eq!(plan.steps().nth(3).unwrap().note, "2026-12-24 184210 the-bench");
+    assert_eq!(commands(&plan)[..4], [vec!["make game".to_string()], vec![], vec![], vec![]]);
+    let bench = plan.steps().nth(3).unwrap();
+    assert_eq!(
+        (bench.note.as_str(), &bench.parts[0].commands[..]),
+        ("2026-12-24 184210 the-bench", &["go 120 40".into()][..])
+    );
 }
 
 #[test]

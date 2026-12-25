@@ -18,6 +18,8 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
 - **A command for the app's own console runs in the app only when the user presses it,** by its number in the small box or its
   button in the notebook, and only if the app names that command in its live file. Dogear copies any other. The app runs it
   with its own code, and never as text.
+- **The user never sees a command that goes somewhere, only Go there.** An agent writes it after `There:` in a plan, and
+  Dogear refuses a plan with a `go` command anywhere else.
 - **An AI can use the notes by itself, over MCP** (`dogear.exe mcp`). It runs on the user's PC and has no AI and no key of its
   own. Whatever an AI has to know is in the server's own words, so that it works with any AI and not only Claude.
 - **The cloud copy is the user's own.** It's in their Cloudflare account, never on a server of the project's, and only has the
