@@ -15,6 +15,7 @@ use crate::pending::{JUST_ADDED, NOT_LISTED, PAUSED, Pending, View, cut_short};
 use crate::plans::Wrong;
 use crate::ring::ClipFrame;
 use crate::save::{self, Kept};
+use crate::speech;
 use crate::state::{CHANGED, Dogear};
 use crate::step_box;
 use crate::strip;
@@ -206,9 +207,20 @@ fn whole(
 }
 
 #[tauri::command(async)]
-pub fn note_box(dogear: State<'_, Dogear>) -> Option<View> {
+pub fn note_box(app: AppHandle, dogear: State<'_, Dogear>) -> Option<View> {
     let settings = dogear.settings();
-    lock(&dogear.pending).as_ref().map(|pending| step_box::view(&dogear.store, pending, &settings))
+    let view = lock(&dogear.pending).as_ref().map(|pending| step_box::view(&dogear.store, pending, &settings));
+    view.map(|view| with_talk(&app, &dogear, view))
+}
+
+/// Says if you can talk, and gets ready for it, unless it's a step that's showing.
+fn with_talk(app: &AppHandle, dogear: &Dogear, mut view: View) -> View {
+    view.talk = speech::is_on(dogear.store.root());
+    if view.talk && view.plan.is_none() {
+        let app = app.clone();
+        thread::spawn(move || app.state::<Dogear>().speech.get_ready(&app));
+    }
+    view
 }
 
 /// You said yes to recording this app: adds it to the list, and only then takes a picture.
@@ -228,7 +240,7 @@ pub fn add_and_note(app: AppHandle, dogear: State<'_, Dogear>, project: String) 
         pending.no_clip = JUST_ADDED.into();
         pending.take_still();
     }
-    Ok(Some(pending.view(&settings)))
+    Ok(Some(with_talk(&app, &dogear, pending.view(&settings))))
 }
 
 /// Saves the words, puts the app back in front, and then saves the picture, and the clip if

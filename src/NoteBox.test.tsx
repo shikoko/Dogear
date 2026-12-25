@@ -32,6 +32,7 @@ const NOTE: NoteView = {
   problem: "",
   step: "",
   back: false,
+  talk: false,
   otherVersion: "",
   plan: null,
   checks: null,

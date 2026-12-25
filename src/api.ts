@@ -23,6 +23,8 @@ export interface Settings {
   names: Record<string, string>;
   /** Look for new versions of Dogear by itself. */
   autoUpdate: boolean;
+  /** Names to listen for when you talk. The projects' own needn't be here. */
+  spokenNames: string[];
 }
 
 /** A window of some app. `exe` is the program's file name. */
@@ -90,6 +92,8 @@ export interface NoteView {
   step: string;
   /** Escape goes back to the step. */
   back: boolean;
+  /** You can hold Tab and talk. */
+  talk: boolean;
   /** The version of the app in front, if it's another one than the plan is for. */
   otherVersion: string;
   /** The test plan, while its step is showing. Then nothing is typed yet. */

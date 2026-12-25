@@ -280,6 +280,8 @@ pub fn restart_to_update(app: AppHandle) -> Result<()> {
     let _ = app.emit(CHANGED, ());
     // The setup's window and the new version open on the same screen.
     place::keep(&app);
+    // Its file is replaced too.
+    dogear.speech.stop();
     if let Err(problem) = update.install(setup) {
         lock(&dogear.updates.0).failed(String::new());
         return Err(Error::said(format!("The new version couldn't be installed: {problem}")));

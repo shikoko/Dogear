@@ -1,13 +1,14 @@
 import * as api from "./api";
 import { PlanShortcut } from "./PlanShortcut";
 import { Shortcuts } from "./Shortcuts";
+import { Talking } from "./Talking";
 
 interface Props {
   now: api.Overview;
   change: (asked: Promise<void>) => Promise<boolean>;
 }
 
-/** The shortcuts, how long a video is, and where the notes are. */
+/** The shortcuts, how long a video is, where the notes are, and talking instead of typing. */
 export function MakingNotes({ now, change }: Props) {
   const { settings, folder, secondsRange } = now;
   const [shortest, longest] = secondsRange;
@@ -29,6 +30,7 @@ export function MakingNotes({ now, change }: Props) {
         <span>Notes are saved in</span>
         <strong className="folder">{folder}</strong>
       </div>
+      <Talking names={settings.spokenNames} change={change} />
     </div>
   );
 }

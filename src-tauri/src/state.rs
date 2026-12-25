@@ -16,6 +16,8 @@ use crate::run_now::Now;
 use crate::running::Running;
 use crate::saving::Saving;
 use crate::settings::{self, Settings};
+use crate::speech::Speech;
+use crate::speech_page::Getting;
 use crate::store::Store;
 use crate::strip::Strip;
 use crate::target::Target;
@@ -63,6 +65,10 @@ pub struct Dogear {
     pub running: Mutex<Vec<Running>>,
     /// The copy of the notes in your Cloudflare account, if you have one.
     pub cloud: Cloud,
+    /// The program that writes down what you say.
+    pub speech: Speech,
+    /// The download that it needs.
+    pub getting: Getting,
     recording: Mutex<Recording>,
     settings: Mutex<Settings>,
 }
@@ -86,6 +92,8 @@ impl Dogear {
             command: Now::default(),
             strip: Strip::default(),
             running: Mutex::new(Vec::new()),
+            speech: Speech::default(),
+            getting: Getting::default(),
             recording: Mutex::new(Recording::default()),
             settings: Mutex::new(settings),
         }

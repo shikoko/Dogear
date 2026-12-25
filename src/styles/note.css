@@ -55,13 +55,21 @@ body.window-note {
   background: #0a0c11e6;
 }
 
+.note .typing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 0 0 15px;
+}
+
 .note label {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-  padding: 12px 0 0 15px;
+  min-height: 0;
 }
 
 .note label strong {

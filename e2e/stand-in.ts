@@ -19,6 +19,8 @@ export interface Answers {
   /** Every line a command printed. */
   printed?: string[];
   info?: Info;
+  /** What you say to the note box. */
+  said?: string;
   /** Commands that fail, and what they say. */
   fails?: Record<string, string>;
   /** Commands that never come back, to look at the progress. */
@@ -93,8 +95,18 @@ function standIn(answers: Answers) {
   const RUNS = /^(runs|printed|open_printed|run_in_words|run_command|stop_command|use_folder|choose_folder)$/;
   const PLANS = /^(plans|(add|delete)_plan|plan_(guide|results)|told_results|(answer|wrong_at|go_to|write_on|back_to)_step)$/;
 
-  function tell(event: string) {
-    for (const id of listeners[event] ?? []) callbacks.get(id)?.({ event, id, payload: null });
+  function tell(event: string, payload: unknown = null) {
+    for (const id of listeners[event] ?? []) callbacks.get(id)?.({ event, id, payload });
+  }
+  /** What the program that listens tells. */
+  let talk = 0;
+  function hear(command: string, args: Record<string, unknown>) {
+    if (command === "listen_to_me") {
+      talk = Number(args.number);
+      tell("talk", { told: "listening", number: talk, microphone: "Microphone" });
+      for (const loud of [0.1, 0.4, 0.9, 1, 0.7, 0.2, 0, 0.6, 0.8, 0.3]) tell("talk", { told: "loud", number: talk, loud });
+    }
+    if (command === "write_it_down") tell("talk", { told: "said", number: talk, text: answers.said ?? "" });
   }
   function changed() {
     tell("changed");
@@ -144,6 +156,7 @@ function standIn(answers: Answers) {
     if (command === "fixed_notes") return answers.fixed ?? [];
     if (PLANS.test(command)) return plan(command, args);
     if (RUNS.test(command)) return run(command, args);
+    if (/^(listen_to_me|write_it_down)$/.test(command)) hear(command, args);
     if (command === "note_box") return structuredClone(box);
     if (command === "info") return answers.info;
     if (command === "check_folder") return { ok: true, problem: null };

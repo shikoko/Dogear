@@ -5,7 +5,7 @@ use tauri::Manager;
 use crate::state::Dogear;
 use crate::{
     cloud, cloud_page, commands, connect, follow, icon, note_box, notes, place, plan_page, run_page, settings,
-    shortcut, step_box, there, told, tray, updates, windows,
+    shortcut, speech_page, step_box, there, told, tray, updates, windows,
 };
 
 pub fn run() {
@@ -81,6 +81,13 @@ pub fn run() {
             run_page::use_folder,
             run_page::choose_folder,
             run_page::told_run,
+            speech_page::speaking,
+            speech_page::turn_on_speaking,
+            speech_page::turn_off_speaking,
+            speech_page::set_spoken_names,
+            speech_page::listen_to_me,
+            speech_page::write_it_down,
+            speech_page::forget_it,
             updates::check_for_update,
             updates::restart_to_update,
             updates::set_auto_update,

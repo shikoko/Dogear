@@ -1,12 +1,21 @@
 import type { ReactNode } from "react";
+import "./styles/room.css";
 
 const WIDE = 36;
 
-/** How full something is, from 0 to 1, in little lights. It's red when there's hardly any room left. */
-export function Room({ full, children }: { full: number; children: ReactNode }) {
+interface Props {
+  /** From 0 to 1. */
+  full: number;
+  /** Red, by default when there's hardly any room left. */
+  tight?: boolean;
+  children: ReactNode;
+}
+
+/** How full something is, or how far, in little lights. */
+export function Room({ full, tight = full > 0.95, children }: Props) {
   // One is lit as soon as there's something.
   const lit = full > 0 ? Math.max(1, Math.round(WIDE * full)) : 0;
-  const colour = full > 0.95 ? "danger" : "accent";
+  const colour = tight ? "danger" : "accent";
   return (
     <div className="room">
       <svg width={WIDE * 5} height="15" viewBox={`0 0 ${WIDE * 3} 9`} aria-hidden="true">
