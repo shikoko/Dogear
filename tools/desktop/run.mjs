@@ -180,6 +180,15 @@ const steps = {
     // The video stays for a week, in case it's checked again.
     if (!note().fixedAt || !existsSync(join(folder(), "clip.mp4"))) throw new Error("The video wasn't kept");
   },
+  "counts the fixed note in the statistics": async () => {
+    await app.click(".sidebar button", "Statistics");
+    await app.waitFor("main", { text: "1 of 1" });
+    const [counted] = await ask("fixed_notes");
+    const moves = counted.moved.map(({ to }) => to).join();
+    if (counted.tries !== 1 || counted.fixedAt !== note().fixedAt || moves !== "claude,check,fixed") throw new Error(JSON.stringify(counted, null, 2));
+    await app.click(".sidebar button", "Home");
+    await app.waitFor("main", { text: "Every note is fixed" });
+  },
   "notices a test plan by itself, and shows its step over the app": async () => {
     mkdirSync(join(project, "plans"), { recursive: true });
     writeFileSync(join(project, "plans", "doors.md"), "# Doors\n\n- Open the door\n  Do: Walk up to it: `go door`\n  Menu: Tools > Doors > Open\n  See: It opens\n- Walk through it\n");

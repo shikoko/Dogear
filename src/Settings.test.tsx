@@ -7,6 +7,7 @@ import { Notebook } from "./Notebook";
 const api = vi.hoisted(() => ({
   overview: vi.fn(),
   notes: vi.fn(),
+  fixedNotes: vi.fn(),
   openApps: vi.fn(),
   appPicture: vi.fn(),
   addApp: vi.fn(),
@@ -47,6 +48,7 @@ beforeEach(() => {
   api.onChanged.mockResolvedValue(() => {});
   api.onShortcut.mockResolvedValue(() => {});
   api.notes.mockResolvedValue([]);
+  api.fixedNotes.mockResolvedValue([]);
   api.connection.mockResolvedValue({ claude: "off", other: "", claudeUsed: "", another: null, settings: "", message: "" });
   api.openApps.mockResolvedValue([
     { exe: "lantern.exe", title: "Lantern" },

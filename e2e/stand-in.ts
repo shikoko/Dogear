@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { Listed, NoteView, Overview, Status } from "../src/api";
+import type { Fixed, Listed, NoteView, Overview, Status } from "../src/api";
 import type { Answer, Plan } from "../src/planApi";
 import type { Info } from "../src-tauri/setup/ui/api";
 
@@ -9,6 +9,7 @@ export interface Answers {
   label: "notebook" | "note" | "setup";
   overview?: Overview;
   notes?: Listed[];
+  fixed?: Fixed[];
   noteBox?: NoteView;
   /** The first one is what the note box shows, if it shows a step. */
   plans?: Plan[];
@@ -102,6 +103,7 @@ function standIn(answers: Answers) {
     if (answers.others && command in answers.others) return answers.others[command];
     if (command === "overview") return answers.overview;
     if (command === "notes") return structuredClone(notes);
+    if (command === "fixed_notes") return answers.fixed ?? [];
     if (PLANS.test(command)) return plan(command, args);
     if (command === "note_box") return structuredClone(box);
     if (command === "info") return answers.info;

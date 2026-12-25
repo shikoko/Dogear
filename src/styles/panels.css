@@ -1,0 +1,29 @@
+/* What the pages about all of it are made of: Home and Statistics. */
+.panel {
+  min-width: 0;
+  padding: 16px 20px 18px;
+  background: var(--bg-panel);
+  border-radius: 6px;
+}
+
+.panel h2 {
+  margin: 0 0 14px;
+}
+
+.panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+/* A number made of lights. */
+.big {
+  display: flex;
+  align-items: flex-end;
+  gap: 11px;
+}
+
+.big.none .lit {
+  fill: var(--text-faint);
+}

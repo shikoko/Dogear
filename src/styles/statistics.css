@@ -1,0 +1,242 @@
+.statistics {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow: auto;
+  padding: 0 14px 14px 2px;
+  container-type: inline-size;
+}
+
+.statistics > * {
+  flex: none;
+}
+
+.statistics header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+}
+
+.statistics header h1 {
+  margin: 0 2px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 10px;
+}
+
+.three .big {
+  height: 56px;
+  margin-bottom: 14px;
+}
+
+.three .big > span {
+  display: flex;
+  align-items: flex-end;
+  gap: 11px;
+}
+
+.unit {
+  font: 500 16px/1 var(--mono);
+  text-box: trim-both cap alphabetic;
+  color: var(--text-secondary);
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 11px 14px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.bars > div {
+  display: contents;
+}
+
+.bars dd {
+  margin: 0;
+}
+
+.bars dd:last-child {
+  font: 500 14px/20px var(--mono);
+  text-align: right;
+  color: var(--text);
+}
+
+/* Beside long words the lights get narrower, all of them the same, so the rows can still be compared. */
+.bars dd[aria-hidden] {
+  display: grid;
+  gap: 3px;
+}
+
+.bars i {
+  height: 10px;
+  background: currentColor;
+  border-radius: 1px;
+}
+
+.records {
+  display: grid;
+  gap: 8px;
+}
+
+.records .card {
+  margin: 0;
+  padding: 9px;
+  background: var(--bg-hover);
+}
+
+.records .card:hover:enabled {
+  background: var(--bg-raised);
+}
+
+.records .thumbnail {
+  width: 76px;
+  height: 50px;
+}
+
+.records .words strong {
+  -webkit-line-clamp: 1;
+  font-size: 14px;
+}
+
+.records .words small {
+  font: 500 12.5px/18px var(--mono);
+  color: var(--accent);
+}
+
+/* A light for each day, as GitHub does it. */
+.calendar .weeks {
+  position: relative;
+}
+
+.calendar .weeks > div:not(.names) {
+  position: absolute;
+  top: 0;
+  width: var(--day);
+}
+
+.calendar b,
+.calendar .names span {
+  display: block;
+  font: 400 12px/18px var(--mono);
+  white-space: nowrap;
+  color: var(--text-faint);
+}
+
+.calendar b {
+  width: 0;
+  height: 18px;
+  margin-bottom: 4px;
+}
+
+.calendar .names span {
+  height: var(--day);
+  margin-bottom: var(--gap);
+  line-height: var(--day);
+}
+
+.calendar u {
+  position: relative;
+  display: block;
+  height: var(--day);
+  background: var(--dot-off);
+  border-radius: 2px;
+}
+
+/* The space under a day is the day's too, so the pointer is always on one. */
+.calendar .weeks u {
+  margin-bottom: var(--gap);
+}
+
+.calendar .weeks u::before {
+  position: absolute;
+  inset: 0 calc(-1 * var(--gap)) calc(-1 * var(--gap)) 0;
+  content: "";
+}
+
+.calendar .weeks u:hover {
+  outline: 1px solid var(--hover-light);
+}
+
+.calendar .level-1 {
+  background: #1c5539;
+}
+
+.calendar .level-2 {
+  background: #27814f;
+}
+
+.calendar .level-3 {
+  background: #33b46c;
+}
+
+.calendar .level-4 {
+  background: var(--fixed);
+}
+
+/* The same corners as on what's chosen, as small as a day. */
+.calendar .today::after {
+  --arm: 6px;
+  --line: linear-gradient(var(--accent) 0 0);
+  position: absolute;
+  inset: -3px;
+  content: "";
+  background:
+    var(--line) left top / var(--arm) 2px no-repeat,
+    var(--line) left top / 2px var(--arm) no-repeat,
+    var(--line) right top / var(--arm) 2px no-repeat,
+    var(--line) right top / 2px var(--arm) no-repeat,
+    var(--line) left bottom / var(--arm) 2px no-repeat,
+    var(--line) left bottom / 2px var(--arm) no-repeat,
+    var(--line) right bottom / var(--arm) 2px no-repeat,
+    var(--line) right bottom / 2px var(--arm) no-repeat;
+  pointer-events: none;
+}
+
+.calendar footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.calendar .scale {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+.calendar .scale u {
+  width: 13px;
+  height: 13px;
+}
+
+@container (max-width: 760px) {
+  .three {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .three > :last-child {
+    grid-column: 1 / -1;
+  }
+}

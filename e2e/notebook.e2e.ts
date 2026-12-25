@@ -1,14 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { Mark } from "../src/lib/marks";
-import { CONNECTION, NOTES, NOTE_BOX, OVERVIEW } from "./made-up";
+import { CONNECTION, FIXED, NOTES, NOTE_BOX, OVERVIEW, PLAN } from "./made-up";
 import { cutOff, openPage, sent } from "./stand-in";
 
 const notebook = { label: "notebook" as const, overview: OVERVIEW, notes: NOTES };
-const commands = async (page: Parameters<typeof sent>[0]) => (await sent(page)).map(([command]) => command);
+const commands = async (page: Page) => (await sent(page)).map(([command]) => command);
+
+/** Dogear opens on Home, and the notes are a click away. */
+async function openNotes(page: Page, answers: Parameters<typeof openPage>[1] = notebook) {
+  await openPage(page, answers);
+  await page.getByRole("navigation").getByRole("button", { name: /^All \d/ }).click();
+}
 
 test("a note goes to Claude, comes back, and is closed", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openPage(page, notebook);
+  await openNotes(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Too dark by the well");
 
   await page.getByRole("button", { name: /The bench blocks the door/ }).click();
@@ -23,7 +29,7 @@ test("a note goes to Claude, comes back, and is closed", async ({ page, context 
 
 test("a note is changed and added to, and Claude has to get it again", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openPage(page, notebook);
+  await openNotes(page);
   await page.getByRole("button", { name: /can't be selected/ }).click();
   await page.getByRole("button", { name: "Change what you said" }).click();
   expect(await cutOff(page)).toEqual([]);
@@ -57,7 +63,7 @@ test("a round of checking ends on the answers, and one can be changed", async ({
 for (const [width, height] of [[760, 480], [1100, 740]] as const) {
   test(`a project is chosen and named at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openPage(page, notebook);
+    await openNotes(page);
     const sidebar = page.getByRole("navigation");
     await sidebar.getByRole("button", { name: "All projects" }).click();
     expect(await cutOff(page)).toEqual([]);
@@ -77,6 +83,11 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
   test(`the pages with nothing on them fit at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openPage(page, { ...notebook, notes: [] });
+    for (const [name, title] of Object.entries({ Home: "No notes yet", Statistics: "Nothing fixed yet" })) {
+      await page.getByRole("navigation").getByRole("button", { name }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+      expect(await cutOff(page)).toEqual([]);
+    }
     const titles = { All: "No notes yet", "Check this": "Nothing to check", "With Claude": "Claude has no notes", New: "No new notes", Fixed: "Nothing fixed yet" };
     for (const [group, title] of Object.entries(titles)) {
       await page.getByRole("navigation").getByRole("button", { name: `${group} 0`, exact: true }).click();
@@ -100,7 +111,7 @@ test("what to do before a fix shows is all in one row", async ({ page }) => {
 
 test("all new notes are copied at once", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openPage(page, notebook);
+  await openNotes(page);
   await page.getByRole("button", { name: /^Copy \d+ new/ }).first().click();
   await expect(page.getByText(/^Copied \d+ note/)).toBeVisible();
 });
@@ -132,6 +143,7 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
     const overview = { ...OVERVIEW, update, recording: null, waitingFor: OVERVIEW.recording };
     await openPage(page, { ...notebook, overview, others: { connection: CONNECTION } });
     await expect(page.getByRole("status")).toHaveText("Waiting for The Garden of Forgotten Things to open");
+    await page.getByRole("button", { name: /^All \d/ }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
     await page.getByRole("button", { name: "Settings" }).click();
@@ -139,6 +151,37 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
     expect(await cutOff(page)).toEqual([]);
   });
 }
+
+for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) {
+  test(`Home and Statistics fit at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openPage(page, { ...notebook, plans: [PLAN], fixed: FIXED });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Too dark by the well");
+    expect(await cutOff(page)).toEqual([]);
+    await page.getByRole("main").getByRole("button", { name: "Statistics" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Statistics");
+    expect(await cutOff(page)).toEqual([]);
+    const outside = (it: Element) => it.scrollWidth - it.clientWidth;
+    for (const bar of await page.locator(".bars dd[aria-hidden]").all()) expect(await bar.evaluate(outside)).toBe(0);
+    // The days fill the panel, up to the right edge, and none of them is over it.
+    const today = page.locator(".calendar .today");
+    const [day, panel] = [(await today.boundingBox())!, (await page.locator(".calendar").boundingBox())!];
+    expect(Math.abs(day.x + day.width - panel.x - panel.width)).toBeLessThan(1);
+    expect(Math.abs(day.width - day.height)).toBeLessThan(0.1);
+    await today.hover();
+    await expect(page.locator(".light-card")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".light-card")).toContainText("2 fixed");
+  });
+}
+
+test("Home goes to the notes to check, and on with the plan", async ({ page }) => {
+  await openPage(page, { ...notebook, plans: [PLAN] });
+  await page.getByRole("button", { name: "Check 2 notes" }).click();
+  await expect(page.getByText("Added a lamp by the well.")).toBeVisible();
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Go on" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pull and build. If it fails, stop and copy the error");
+});
 
 test("the note box saves what you type", async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 212 });

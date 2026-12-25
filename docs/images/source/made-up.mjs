@@ -63,7 +63,7 @@ export const noting = [
     after: "lightFixed",
     fix: "The lamp now casts shadows, so its light stops at the wall.",
   }),
-  note("rain", "claude", "Lantern Town", "rain", "Rain falls in front of the bag when it's open", 64),
+  note("rain", "claude", "Lantern Town", "rain", "Rain falls in front of the bag when it's open", 64, { moved: [{ to: "claude", at: at(58) }] }),
   newBench,
   note("bag", "new", "Lantern Town", "bag", "The bag cuts off long descriptions", 21),
   note("layers", "fixed", "Paintbox", "layers", "The layer list jumps when I rename one", DAY * 3),

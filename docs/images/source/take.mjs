@@ -13,6 +13,7 @@ import { clip } from "./clip.mjs";
 import { draw } from "./draw.mjs";
 import { hero } from "./hero.mjs";
 import { drawing } from "./drawing.mjs";
+import { numbers, plan } from "./numbers.mjs";
 import { FRAMES, NOW, connection, fixed, notListed, noteBox, noting, overview } from "./made-up.mjs";
 
 const images = fileURLToPath(new URL("../", import.meta.url));
@@ -22,7 +23,7 @@ const pictures = await draw(browser, address);
 const small = { ...noteBox, picture: pictures.bench, strip: pictures.benchFrames };
 
 /** Opens one of Dogear's windows, or the stage to put them on. */
-async function open(path, width, height, { notes = noting, box = small, scale = 2 } = {}) {
+async function open(path, width, height, { notes = noting, plans = [], box = small, scale = 2 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: scale,
@@ -31,7 +32,7 @@ async function open(path, width, height, { notes = noting, box = small, scale = 
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await context.clock.setFixedTime(NOW);
-  await context.addInitScript(standIn, { notes, overview, connection, noteBox: box, pictures, frames: FRAMES });
+  await context.addInitScript(standIn, { notes, plans, fixed: numbers, overview, connection, noteBox: box, pictures, frames: FRAMES });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error));
   await page.goto(`${address}${path}`);
@@ -56,10 +57,21 @@ async function save(page, name, { window = true } = {}) {
   await page.context().close();
 }
 
+const openAll = (page) => page.getByRole("button", { name: /^All \d/ }).click();
+
 const takes = {
+  async home() {
+    await save(await open("/", 1240, 740, { plans: [plan] }), "home");
+  },
+  async statistics() {
+    const page = await open("/", 1240, 730, { plans: [plan] });
+    await page.getByRole("navigation").getByRole("button", { name: "Statistics" }).click();
+    await save(page, "statistics");
+  },
   async notebook() {
     // Tall enough for all of the open note.
     const page = await open("/", 1240, 856);
+    await openAll(page);
     await page.getByRole("button", { name: /The bench is blocking the door/ }).click();
     await save(page, "notebook");
   },

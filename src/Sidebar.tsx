@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
 import type { Listed, Status } from "./api";
-import { PlanDots, StatusDots } from "./dots";
+import { BarsDots, HomeDots, PlanDots, StatusDots } from "./dots";
 import { AllIcon, PlusIcon } from "./icons";
 import { GROUPS } from "./lib/notes";
 import { keyOf, left, nameOf } from "./lib/plans";
 import type { Plan } from "./planApi";
 
+export type Overall = "home" | "statistics";
+
 interface Props {
+  /** Which of the two pages about all of it is showing, if one is. */
+  overall: Overall | null;
+  onOverall: (page: Overall) => void;
   /** The project's, or everyone's. */
   notes: Listed[];
   /** Which notes are showing: null for all of them, and undefined while something else is. */
@@ -22,10 +27,16 @@ interface Props {
   children: ReactNode;
 }
 
-export function Sidebar({ notes, status, onStatus, plans, planOn, onPlan, onAddPlan, children }: Props) {
+export function Sidebar({ overall, onOverall, notes, status, onStatus, plans, planOn, onPlan, onAddPlan, children }: Props) {
   return (
     <nav className="sidebar" aria-label="Notebook">
       {children}
+      <Item on={overall === "home"} onClick={() => onOverall("home")}>
+        <HomeDots /> <b>Home</b>
+      </Item>
+      <Item on={overall === "statistics"} onClick={() => onOverall("statistics")}>
+        <BarsDots /> <b>Statistics</b>
+      </Item>
       <h2>Test plans</h2>
       {plans.map((plan) => (
         <Item key={keyOf(plan)} on={planOn === keyOf(plan)} onClick={() => onPlan(plan)}>

@@ -7,6 +7,7 @@ import { Notebook } from "./Notebook";
 const api = vi.hoisted(() => ({
   overview: vi.fn(),
   notes: vi.fn(),
+  fixedNotes: vi.fn(),
   closeNote: vi.fn(),
   sendBack: vi.fn(),
   checkAgain: vi.fn(),
@@ -38,6 +39,7 @@ beforeEach(() => {
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
   api.overview.mockResolvedValue({ settings, folder: "", recording: null, waitingFor: null, secondsRange: [3, 30], running: [{ project: "Lantern", version: "1.4" }], update: { stage: "idle" }, ...problems });
   api.notes.mockImplementation(async () => disk);
+  api.fixedNotes.mockResolvedValue([]);
   api.onChanged.mockResolvedValue(() => {});
   api.closeNote.mockImplementation(async ({ id }: Listed) => put(id, { status: "fixed" }));
   api.checkAgain.mockImplementation(async ({ id }: Listed) => put(id, { status: "check", fix: "Tried", stillWrong: [], fixBranch: "fix/town" }));

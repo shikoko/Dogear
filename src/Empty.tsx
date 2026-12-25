@@ -11,16 +11,19 @@ interface Props {
   children?: ReactNode;
   /** A button to where there is something. */
   action?: ReactNode;
+  /** It's a part of a page with more on it. */
+  part?: boolean;
 }
 
 /** A page with nothing on it yet. */
-export function Empty({ mood, title, children, action }: Props) {
+export function Empty({ mood, title, children, action, part }: Props) {
+  const Tag = part ? "section" : "main";
   return (
-    <main className="empty">
+    <Tag className="empty">
       <Dog mood={mood} />
       <h1>{title}</h1>
       {children && <p>{children}</p>}
       {action && <div className="actions">{action}</div>}
-    </main>
+    </Tag>
   );
 }

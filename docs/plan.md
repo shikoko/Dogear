@@ -24,6 +24,8 @@ All in `src-tauri/src`, with tests:
 | `saving.rs` | Lets Quit and an update wait until every note has its picture and clip |
 | `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
+| `src/Home.tsx`, `src/BigPicture.tsx` | The page Dogear opens on: the next thing to do, over a large picture |
+| `src/Statistics.tsx`, `src/Calendar.tsx`, `src/lib/statistics.ts` | What got fixed, how fast and in how many tries, with a light for each day of the last year |
 | `moves.rs`, `fixed.rs` | When a note went to Claude, came back and was fixed, and what's kept of a fixed note once you delete it |
 | `edit.rs`, `src/Additions.tsx`, `src/WordsBox.tsx` | Changing what you said in a note after it's made, and adding to it |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
@@ -66,6 +68,17 @@ chose a switch at the top (`ProjectSwitch.tsx`) over every project under each ot
 many notes each has to check, and **All projects**. Dogear opens with the one you chose last. With only one project there's
 nothing to choose. The plans are listed by their titles: the newest, and older ones with steps left, three at most. The
 page of a plan has the rest.
+
+**Dogear opens on Home** (`Home.tsx`), which shows the next thing to do. Bogdan asked for it on 2026-12-25, and chose one big
+picture over a page of equal tiles. It's the first note to check, as Claude's picture shows it fixed. With nothing to check,
+it's the first new note. Under it are the test plan with steps left, the new notes, the ones with Claude, and how many were
+fixed in the last 7 days. Home and Statistics are about the project you chose, and choosing another one stays on the page.
+
+**Statistics** (`Statistics.tsx`) looks back at 7 days, 30 days or everything: how many notes were fixed, how many of them the
+first time, and how long it took from the note to fixed. That time is the middle one, as a note left over a weekend would
+pull an average up. Bogdan chose the page with the numbers on 2026-12-25, with the calendar from the other drawing: a light
+for each day, as GitHub does it, brighter the more was fixed. It has a whole year if the window is wide enough. Where the time
+goes, with Claude or waiting for you, is only counted for notes that Dogear saw go to Claude and come back.
 
 **A project has the name you give it,** with the pencil beside it. A game run from the Unreal editor was called
 "Unrealeditor", as the editor is its program. Dogear suggests what the game's window says. The name is in `settings.json`

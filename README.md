@@ -31,6 +31,12 @@ changed for it.
 2. **Type what's wrong** and press Enter. You're back in the app.
 3. **Copy it for Claude** when you're ready, and paste it.
 
+Dogear opens on what's next, like a fix to look at, new notes for Claude, or a test plan that's half done.
+
+<p align="center">
+  <img src="docs/images/home.webp" alt="Dogear's first page. A large picture of the game, with the note 'The lamp shines through the wall', what Claude changed, and the button Check it. Under it are a test plan with 7 of 13 steps done, 2 new notes, 1 note with Claude, and 25 fixed in the last 7 days.">
+</p>
+
 ### Draw on the picture
 
 <p align="center">
@@ -69,6 +75,15 @@ which you see beside yours. Then you choose:
 When Claude builds something, it often gives you a list of things to try. Paste the list into Dogear, or have Claude save it
 there by itself ([how to write one](docs/test-plans.md)). **Alt+A** shows the step you're on, over your app. Press Enter when
 it works, W to say what's wrong, or 1 to copy the step's command. When you're done, one button copies how it went.
+
+### See how it's going
+
+<p align="center">
+  <img src="docs/images/statistics.webp" alt="The statistics: 104 notes fixed in 30 days, 77% of them the first time, and 2 hours 37 minutes from note to fixed. A calendar has a green light for each day of the last year, brighter when more was fixed. Under it are how many tries the notes took, where the time went, and the records.">
+</p>
+
+How many notes got fixed, how many of them the first time, and how long it took. Notes you've deleted still count. Dogear only
+keeps a few dates and numbers of those, and none of your words or pictures.
 
 ## What it records
 

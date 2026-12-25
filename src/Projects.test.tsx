@@ -6,7 +6,7 @@ import { Notebook } from "./Notebook";
 import type { Plan } from "./planApi";
 import { plan } from "./testPlan";
 
-const api = vi.hoisted(() => ({ overview: vi.fn(), notes: vi.fn(), nameProject: vi.fn(), onChanged: vi.fn() }));
+const api = vi.hoisted(() => ({ overview: vi.fn(), notes: vi.fn(), fixedNotes: vi.fn(), nameProject: vi.fn(), onChanged: vi.fn() }));
 const planApi = vi.hoisted(() => ({ plans: vi.fn(), goToStep: vi.fn(), addPlan: vi.fn() }));
 vi.mock("./api", () => api);
 vi.mock("./planApi", () => planApi);
@@ -32,6 +32,7 @@ beforeEach(() => {
     const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps, names };
     return { settings, folder: "", recording: { exe: "editor.exe", title: "" }, waitingFor, secondsRange: [3, 30], running: [], update: { stage: "idle" }, ...problems };
   });
+  api.fixedNotes.mockResolvedValue([]);
   api.onChanged.mockResolvedValue(() => {});
   api.nameProject.mockImplementation(async (project: string, name: string) => void (names = { [project]: name }));
   Element.prototype.scrollIntoView = vi.fn();
@@ -43,7 +44,7 @@ async function open(notes: Listed[], plans: Plan[] = []) {
   planApi.plans.mockResolvedValue(plans);
   const user = userEvent.setup();
   render(<Notebook />);
-  await screen.findByRole("navigation");
+  await user.click(await screen.findByRole("button", { name: /^All \d/ }));
   return user;
 }
 const sidebar = () => within(screen.getByRole("navigation"));
