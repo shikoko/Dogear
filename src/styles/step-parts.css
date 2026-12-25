@@ -52,6 +52,31 @@
   font: 500 0.88em var(--mono);
 }
 
+/* The command is under the words it goes with. */
+.step-parts .commands {
+  margin-top: 9px;
+}
+
+.step-parts h2 + .commands {
+  margin-top: 0;
+}
+
+.body .step-parts .do p {
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--text);
+}
+
+.step-parts > .do > .dots {
+  top: 3px;
+}
+
+.step-parts > .do:not(:last-child)::before {
+  top: 28px;
+}
+
+.part-do,
+.part-run,
 .part-menu {
   color: var(--accent);
 }

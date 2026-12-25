@@ -2,8 +2,17 @@ import { useState } from "react";
 import { CopyDots, StepDots } from "./dots";
 import { copyText } from "./lib/clipboard";
 
+export const Commands = ({ commands }: { commands: string[] }) =>
+  commands.length > 0 && (
+    <div className="commands">
+      {commands.map((command, index) => (
+        <Command key={index} text={command} />
+      ))}
+    </div>
+  );
+
 /** A command, which a click copies. */
-export function Command({ text }: { text: string }) {
+function Command({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button

@@ -65,6 +65,44 @@
   margin-top: 5px;
 }
 
+/* Something to do, with its command beside it, or under it if there's no room. */
+.now .part.run {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--text);
+}
+
+.now .part.run > .dots {
+  margin-top: 5px;
+}
+
+.now .part.run > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+}
+
+.now .part .commands {
+  max-width: 100%;
+  max-height: none;
+  padding: 0;
+}
+
+.note .part .command {
+  gap: 7px;
+  height: 24px;
+  padding: 0 8px 0 3px;
+}
+
+.note .part .command kbd {
+  width: 18px;
+  height: 18px;
+  padding: 0.5px 0 0;
+  line-height: 18px;
+}
+
 .now .menu-path {
   gap: 5px;
 }

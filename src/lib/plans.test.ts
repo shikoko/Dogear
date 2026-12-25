@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { plan, step } from "../testPlan";
-import { besides, copyResults, inParts, kindOf, left, nameOf, placeOf, SAID, stepsOf, tally, titleOf, wordsOf } from "./plans";
+import { part, plan, step } from "../testPlan";
+import {
+  besides, commandsOf, copyResults, inParts, keyAt, kindOf, left, linesOf, nameOf, onlyWait, placeOf, SAID, stepsOf, tally, titleOf, wordsOf,
+} from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
 vi.mock("../planApi", () => api);
@@ -42,6 +44,18 @@ describe("a plan", () => {
     expect(stepsOf(again).map((it) => SAID[kindOf(again, it)])).toEqual(["Done", "Stop", "Test again", "", "Question"]);
     expect(wordsOf(step("Open `Levels`"), undefined)).toBe("Open Levels");
     expect(wordsOf(step("", { commands: ["go", "stay"] }), undefined)).toBe("go, stay");
+  });
+
+  it("has a key for each command, in the order they're needed", () => {
+    const go = part("do", "Go", ["go", "run"]);
+    const look = part("do", "Look", ["look"]);
+    const parts = [go, part("see", "a cat"), part("see", "a dog"), look, part("wait", "a minute"), part("see", "both")];
+    const walk = step("Walk", { commands: ["start"], parts });
+    expect(commandsOf(walk)).toEqual(["start", "go", "run", "look"]);
+    expect([go, look].map((it) => keyAt(walk, it))).toEqual([2, 4]);
+    expect(linesOf(walk).map((line) => line.map((it) => it.text))).toEqual([["Go"], ["a cat", "a dog"], ["Look"], ["a minute"], ["both"]]);
+    expect(onlyWait(walk)?.text).toBe("a minute");
+    expect(onlyWait(step("Wait", { parts: [part("wait", "a"), part("wait", "b")] }))).toBeUndefined();
   });
 
   it("calls a step by its title, if it has one", () => {

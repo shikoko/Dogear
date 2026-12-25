@@ -145,25 +145,25 @@ impl Server {
     ///
     /// ## Build
     /// - Pull and build. If it fails, stop and copy the error: `npm run game`
-    /// - Fill the puddles in the square
-    ///   Menu: Tools > Lantern Town > Weather > Fill the Puddles
-    ///   Wait: a few minutes
-    ///   See: A window says how many puddles it filled
     /// - Stop: Tell me it's done, so I can read the report
     ///
-    /// ## A walk in the rain
-    /// - The lamps come on by themselves: `weather rain`, `weather clear`
-    /// - Walk up to the bakery [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
+    /// ## The old well
+    /// - Draw water from the well [note: 2026-12-24 184210 the-bucket-is-empty]
+    ///   Do: Go to the well: `go well`
+    ///   Do: Make the moon full: `moon full`
+    ///   Menu: Tools > Lantern Town > Lower the Bucket
+    ///   Wait: a minute
+    ///   See: It comes up full, and the water shines
     ///
     /// ## Questions
     /// - Is the rain too heavy to see through?
     /// ```
     ///
-    /// - Each list item is one thing to do or look at, in one short sentence. The rest goes on lines under it, each only
-    ///   if it's needed: `Menu:` is the way through a menu, `Wait:` how long it takes, and each `See:` one thing they
-    ///   should see.
+    /// - Each list item is a step: one thing to test, in a few words. If it takes more than one action, put them on lines
+    ///   under it, in the order they happen: `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it
+    ///   takes, and `See:` one thing they should see.
     /// - `Branch:` is the git branch. `Version:` is the app's, if it has any.
-    /// - Commands go at the end of a step, between backticks. Each gets a button that copies it.
+    /// - A command goes between backticks at the end of the step or the `Do:` it's for. It gets a button that copies it.
     /// - `Stop:` is where they report back before going on. A section called Questions has what you want to know.
     /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
     ///   step, with a comma between several. Call `ready_to_check` for each first.

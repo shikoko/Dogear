@@ -1,23 +1,63 @@
-//! The parts of a step: the way through a menu, how long it takes, and what you should see. An agent writes each on a line
-//! of its own under the step. If it didn't, the way through a menu is still found in the step's words.
+//! The parts of a step, in the order they happen: what to do, the way through a menu, how long it takes, and what you
+//! should see. An agent writes each on a line of its own under the step. If it didn't, some are still found in the step's
+//! words.
 
-use crate::plan_step::capital;
+use serde::Serialize;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Part {
+use crate::plan_step::{capital, commands_in};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum What {
+    #[default]
+    Do,
     Menu,
     Wait,
     See,
 }
 
-const NAMES: [(&str, Part); 3] = [("menu:", Part::Menu), ("wait:", Part::Wait), ("see:", Part::See)];
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Part {
+    pub what: What,
+    /// Empty for a menu.
+    pub text: String,
+    /// The way through a menu, from the first one to what to choose.
+    pub menu: Vec<String>,
+    /// What to copy for this part.
+    pub commands: Vec<String>,
+}
+
+impl Part {
+    pub(crate) fn new(what: What, text: &str) -> Part {
+        Part { what, text: text.to_string(), ..Part::default() }
+    }
+
+    /// Now that it has all its words, finds what's in them.
+    pub(crate) fn understood(self) -> Part {
+        match self.what {
+            What::Menu => Part { menu: menus(&self.text), text: String::new(), ..self },
+            What::Do => {
+                let (text, mut commands) = commands_in(&self.text);
+                commands.extend(self.commands);
+                Part { text, commands, ..self }
+            }
+            What::Wait | What::See => self,
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.text.is_empty() && self.menu.is_empty() && self.commands.is_empty()
+    }
+}
+
+const NAMES: [(&str, What); 4] = [("do:", What::Do), ("menu:", What::Menu), ("wait:", What::Wait), ("see:", What::See)];
 
 /// "Menu: Tools > Rain" is a menu, and gives what's after the colon.
-pub(crate) fn part(words: &str) -> Option<(Part, &str)> {
+pub(crate) fn part(words: &str) -> Option<(What, &str)> {
     let words = words.trim_start_matches('*');
-    NAMES.iter().find_map(|(name, part)| {
+    NAMES.iter().find_map(|(name, what)| {
         let said = words.get(..name.len()).filter(|start| start.eq_ignore_ascii_case(name))?;
-        Some((*part, words[said.len()..].trim_start_matches('*').trim()))
+        Some((*what, words[said.len()..].trim_start_matches('*').trim()))
     })
 }
 
@@ -27,14 +67,12 @@ pub(crate) fn menus(path: &str) -> Vec<String> {
     path.replace("->", ">").split(['>', '→', '›']).map(bare).filter(|menu| !menu.is_empty()).collect()
 }
 
-/// What's in the words of a step that has the way through a menu in them.
+/// What's in the words of a step that has more than one thing in them.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Found {
-    /// The words with only the last menu in them.
+    /// The words that are left. Of the way through a menu, only the last one.
     pub title: String,
-    pub menu: Vec<String>,
-    pub wait: String,
-    pub see: Vec<String>,
+    pub parts: Vec<Part>,
 }
 
 const BETWEEN: [&str; 4] = [" > ", " → ", " › ", " -> "];
@@ -67,8 +105,10 @@ pub(crate) fn found_in(words: &str) -> Option<Found> {
         Some(before) => format!("{}{}", before.trim_end(), after.trim_start_matches(')')),
         None => format!("{before}{last}{after}"),
     };
-    let (title, wait, see) = waited(&title).unwrap_or((title, String::new(), Vec::new()));
-    Some(Found { title: title.trim().trim_end_matches('.').to_string(), menu, wait, see })
+    let rest = waited(&title).or_else(|| shown_in(&title)).unwrap_or(Found { title, parts: Vec::new() });
+    let mut parts = vec![Part { what: What::Menu, menu, ..Part::default() }];
+    parts.extend(rest.parts);
+    Some(Found { title: rest.title.trim().trim_end_matches('.').to_string(), parts })
 }
 
 /// The same for a command that's only a way through a menu, as "`Window > Levels`" is.
@@ -125,7 +165,7 @@ fn is_name(words: &str) -> bool {
 const TIMES: [&str; 9] = ["second", "seconds", "minute", "minutes", "hour", "hours", "moment", "moments", "while"];
 
 /// "Try It. After some minutes, it rains" as "Try It", "Some minutes" and "It rains".
-fn waited(words: &str) -> Option<(String, String, Vec<String>)> {
+fn waited(words: &str) -> Option<Found> {
     let sentences = words.match_indices(". ").map(|(at, mark)| at + mark.len());
     sentences.into_iter().find_map(|from| {
         let time = words[from..].strip_prefix("After ").or_else(|| words[from..].strip_prefix("In "))?;
@@ -137,17 +177,109 @@ fn waited(words: &str) -> Option<(String, String, Vec<String>)> {
         if then.is_empty() || does(then.split(' ').next()?) {
             return None;
         }
-        Some((words[..from].trim().to_string(), capital(&time[..to]), vec![capital(then)]))
+        let parts = vec![Part::new(What::Wait, &capital(&time[..to])), Part::new(What::See, &capital(then))];
+        Some(Found { title: words[..from].trim().to_string(), parts })
     })
+}
+
+/// What a sentence about something you see can start with. Any other may be one more thing to do.
+const SEEN: [&str; 23] = [
+    "a",
+    "all",
+    "an",
+    "both",
+    "each",
+    "every",
+    "everyone",
+    "everything",
+    "he",
+    "her",
+    "his",
+    "it",
+    "its",
+    "no",
+    "nobody",
+    "nothing",
+    "one",
+    "she",
+    "somebody",
+    "the",
+    "their",
+    "there",
+    "they",
+];
+/// These are in a sentence that asks something of you.
+const ASKS: [&str; 10] = ["i", "if", "me", "my", "please", "send", "so", "tell", "you", "your"];
+
+/// "Lower the bucket. It comes up full" is something to do, and what you should see then.
+pub(crate) fn shown_in(words: &str) -> Option<Found> {
+    let ends = [". ", "! ", "? "].iter().flat_map(|mark| words.match_indices(mark)).map(|(at, mark)| at + mark.len());
+    let mut starts: Vec<usize> =
+        ends.filter(|at| words[..*at].matches('`').count().is_multiple_of(2)).chain([0]).collect();
+    starts.sort_unstable();
+    let to = starts.iter().skip(1).copied().chain([words.len()]);
+    let sentences: Vec<_> = starts.iter().zip(to).map(|(from, to)| words[*from..to].trim()).collect();
+    let after = sentences.iter().rposition(|sentence| !is_seen(sentence))? + 1;
+    let title = words[..*starts.get(after)?].trim().trim_end_matches('.').to_string();
+    // "The lamps come on. They stay on" has nothing to do in it.
+    let does_something = !starts_with(sentences[0], &SEEN) && !starts_with(sentences[0], &ASKS);
+    let parts = sentences[after..].iter().map(|it| Part::new(What::See, it.trim_end_matches('.'))).collect();
+    does_something.then_some(Found { title, parts })
+}
+
+fn is_seen(sentence: &str) -> bool {
+    let asks = |word: &str| ASKS.contains(&word.trim_matches(|it: char| !it.is_alphanumeric()).to_lowercase().as_str());
+    // "The menu opens, then choose Rain"
+    let goes_on = |rest: &str| {
+        let mut words = rest.split(' ').skip_while(|word| ["and", "then"].contains(word));
+        words.next().is_some_and(does)
+    };
+    starts_with(sentence, &SEEN)
+        && !sentence.ends_with('?')
+        && !sentence.split(' ').any(asks)
+        && !sentence.split(", ").skip(1).any(goes_on)
+}
+
+fn starts_with(sentence: &str, words: &[&str]) -> bool {
+    sentence.split([' ', '\'', '’']).next().is_some_and(|first| words.contains(&first.to_lowercase().as_str()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn said(parts: &[Part], what: What) -> String {
+        let of = parts.iter().filter(|part| part.what == what);
+        of.map(|part| if what == What::Menu { part.menu.join("/") } else { part.text.clone() })
+            .collect::<Vec<_>>()
+            .join("/")
+    }
+
     fn found(words: &str) -> (String, String, String, String) {
-        let Found { title, menu, wait, see } = found_in(words).unwrap_or_else(|| panic!("{words}"));
-        (title, menu.join("/"), wait, see.join("/"))
+        let Found { title, parts } = found_in(words).unwrap_or_else(|| panic!("{words}"));
+        (title, said(&parts, What::Menu), said(&parts, What::Wait), said(&parts, What::See))
+    }
+
+    #[test]
+    fn what_you_should_see_is_told_from_what_to_do() {
+        let words = "Go to the well and lower the bucket. It comes up full. The water isn't dark";
+        let Found { title, parts } = shown_in(words).unwrap();
+        assert_eq!(title, "Go to the well and lower the bucket");
+        assert_eq!(said(&parts, What::See), "It comes up full/The water isn't dark");
+        let Found { title, parts } = shown_in("Pull. Then run `a. The b`. Nobody's there.").unwrap();
+        assert_eq!((title.as_str(), said(&parts, What::See).as_str()), ("Pull. Then run `a. The b`", "Nobody's there"));
+        for words in [
+            "Lower the bucket",
+            "Pull and build. If it fails, stop and copy the error",
+            "The lamps come on. They stay on",
+            "Look at the well. The first one can be slow, so look twice",
+            "Open the menu. The list opens, then choose Rain",
+            "Lower the bucket. It comes up full. Drink it",
+            "Lower the bucket. Is it full? The water shines, tell me",
+            "",
+        ] {
+            assert_eq!(shown_in(words), None, "{words}");
+        }
     }
 
     #[test]
@@ -178,7 +310,7 @@ mod tests {
             ("Tools > Rain. After a minute, choose Use It", "Rain. After a minute, choose Use It", "Tools/Rain"),
             ("Go to the bakery: Tools > Go To > Bakery.", "Go to the bakery", "Tools/Go To/Bakery"),
             ("Go to the bakery (Tools > Bakery), and in", "Go to the bakery, and in", "Tools/Bakery"),
-            ("Tools > Rain. The list > 4", "Rain. The list > 4", "Tools/Rain"),
+            ("Tools > Rain. Is 5 > 4", "Rain. Is 5 > 4", "Tools/Rain"),
         ] {
             assert_eq!(found(words), (title.into(), menu.into(), String::new(), String::new()), "{words}");
         }
@@ -197,9 +329,11 @@ mod tests {
 
     #[test]
     fn a_part_is_known_by_its_name() {
-        assert_eq!(part("Menu: Tools > Rain"), Some((Part::Menu, "Tools > Rain")));
-        assert_eq!(part("**See:** it rains"), Some((Part::See, "it rains")));
-        assert_eq!(part("wait:"), Some((Part::Wait, "")));
+        assert_eq!(part("Menu: Tools > Rain"), Some((What::Menu, "Tools > Rain")));
+        assert_eq!(part("**See:** it rains"), Some((What::See, "it rains")));
+        assert_eq!(part("wait:"), Some((What::Wait, "")));
+        assert_eq!(part("Do: Walk"), Some((What::Do, "Walk")));
+        assert_eq!(part("Done: Walk"), None);
         assert_eq!(part("Seen: nothing"), None);
         assert_eq!(menus("`Tools` > Rain>\"Try It\" -> "), ["Tools", "Rain", "Try It"]);
     }

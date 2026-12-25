@@ -1,21 +1,22 @@
 // A plan for the tests, with a step of each kind.
-import type { Plan, Step } from "./planApi";
+import type { Part, Plan, Step } from "./planApi";
 
 export const step = (key: string, rest: Partial<Step> = {}): Step => ({
   key,
   kind: "step",
   text: key,
   title: "",
-  menu: [],
-  wait: "",
-  see: [],
   commands: [],
+  parts: [],
   note: "",
   turn: 0,
   of: 0,
   again: "",
   ...rest,
 });
+
+export const part = (what: Part["what"], text: string, commands: string[] = []): Part => ({ what, text, menu: [], commands });
+export const menu = (...path: string[]): Part => ({ ...part("menu", ""), menu: path });
 
 export const plan = (rest: Partial<Plan> = {}): Plan => ({
   project: "Lantern",

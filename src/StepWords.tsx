@@ -1,5 +1,5 @@
 import type { Listed, Running } from "./api";
-import { Command } from "./Command";
+import { Commands } from "./Command";
 import { StepDots } from "./dots";
 import { answerable, placeOf, sectionOf, titleOf } from "./lib/plans";
 import { runningFor } from "./lib/version";
@@ -49,13 +49,7 @@ export function StepWords(props: Props) {
           <Words text={words} />
         </h1>
       )}
-      {step.commands.length > 0 && (
-        <div className="commands">
-          {step.commands.map((command, index) => (
-            <Command key={index} text={command} />
-          ))}
-        </div>
-      )}
+      {step.parts.length === 0 && <Commands commands={step.commands} />}
       {step.kind === "step" && yours.older && (
         <p className="update-first">
           This plan is for {plan.version}, and you&apos;re running {yours.versions}.

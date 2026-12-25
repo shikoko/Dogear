@@ -43,6 +43,13 @@ Version: 0.4.12
   See: The square opens, and the stones are wet
 - Stop: Tell me it's done, so I can read the copy's report
 
+## The old well
+- Draw water from the well
+  Do: Go to the well: `go well`
+  Do: Make the moon full: `moon full`
+  Do: Lower the bucket
+  See: It comes up full, and the water shines
+
 ## Your notes
 - The bench is out of the doorway: `go 120 40 8` [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
 
@@ -58,13 +65,15 @@ Version: 0.4.12
 - **`Version:` is the version of the app to test,** exactly as the app says it in its live file (`telling-dogear.md`).
   Dogear says so if another one is running, and keeps the version with each answer. Leave it out if there are none.
 - **`##` starts a section.** Keep to a few, in the order they're done.
-- **Each list item is one step:** one thing to do or to look at, in one short sentence.
-- **What else there is to say goes on lines under the step,** each only if it's needed. They start with two spaces:
+- **Each list item is one step:** one thing to test, in one short sentence.
+- **If it takes more than one action, each goes on a line under the step,** in the order they happen. The lines start with
+  two spaces, and there can be several of each:
+  - `Do:` is one action, with its command at the end if it has one.
   - `Menu:` is the way through a menu, with `>` between the parts.
   - `Wait:` is how long it takes, in a few words.
   - `See:` is one thing they should see. Write one line for each.
-- **Commands go between backticks at the end of the step,** after a colon, with a comma between two. Each one gets a button
-  and a key that copies it. A step can have as many as nine, but one or two are easier.
+- **A command goes between backticks at the end of the step, or of the `Do:` line it's for,** after a colon, with a comma
+  between two. Each one gets a button and a key that copies it. A step can have as many as nine, but one or two are easier.
 - **`Stop:` starts a step where they must report back** before they go on. Say why you need it.
 - **`[note: …]` ties a step to a note of theirs that it checks.** Write the name of the note's folder. The step then shows
   their picture and yours, and their answer closes the note or sends it back. Set the note's `status` to `"check"` first,

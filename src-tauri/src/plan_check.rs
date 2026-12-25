@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::plan::{self, Line, line};
-use crate::plan_parts::{Part, part};
+use crate::plan_parts::{What, part};
 use crate::plan_step;
 use crate::store::{Store, folder_name};
 
@@ -50,6 +50,8 @@ fn mistakes(text: &str) -> Vec<Mistake> {
     let mut heading: Option<(usize, &str)> = None;
     // There's a step in this section, for a line under it to be about.
     let mut step = false;
+    // How many commands it has so far.
+    let mut commands = 0;
     for (at, raw) in text.lines().enumerate().map(|(at, raw)| (at + 1, raw)).filter(|(_, raw)| !raw.trim().is_empty()) {
         if raw.trim_start().starts_with("```") {
             fence = if fence.is_some() { None } else { Some(at) };
@@ -70,10 +72,19 @@ fn mistakes(text: &str) -> Vec<Mistake> {
                 heading = None;
                 let under_a_step = step && (raw.starts_with([' ', '\t']) || matches!(line(raw), Line::Words(_)));
                 in_part(said, under_a_step).into_iter().for_each(|words| add(at, words));
+                let before = commands;
+                commands += commands_of(said);
+                if before <= MOST_COMMANDS && commands > MOST_COMMANDS {
+                    add(at, too_many(commands));
+                }
             }
             Line::Bullet(words) | Line::Numbered(words) => {
                 (heading, step) = (None, true);
                 in_step(words).into_iter().for_each(|words| add(at, words));
+                commands = commands_of(words);
+                if commands > MOST_COMMANDS {
+                    add(at, too_many(commands));
+                }
             }
             Line::Words(words) => {
                 heading = None;
@@ -96,6 +107,14 @@ fn mistakes(text: &str) -> Vec<Mistake> {
     found
 }
 
+fn commands_of(words: &str) -> usize {
+    words.matches('`').count() / 2
+}
+
+fn too_many(commands: usize) -> String {
+    format!("This step has {commands} commands, and {MOST_COMMANDS} is the most. Split it.")
+}
+
 fn nothing_under(name: &str) -> String {
     format!("There's nothing under \"{name}\".")
 }
@@ -111,7 +130,7 @@ fn in_part(words: &str, under_a_step: bool) -> Vec<String> {
     let length = said.chars().count();
     if said.is_empty() {
         found.push(format!("There's nothing after \"{name}:\"."));
-    } else if which == Part::Wait && length > LONGEST_WAIT {
+    } else if which == What::Wait && length > LONGEST_WAIT {
         found.push(format!("Write only how long after \"{name}:\", in {LONGEST_WAIT} letters or fewer."));
     }
     found
@@ -136,9 +155,6 @@ fn in_words(words: &str) -> Vec<String> {
     let lower = words.to_lowercase();
     if !marks.is_multiple_of(2) {
         found.push("A backtick is missing, so the command can't be copied.".into());
-    }
-    if marks / 2 > MOST_COMMANDS {
-        found.push(format!("This step has {} commands, and {MOST_COMMANDS} is the most. Split it.", marks / 2));
     }
     if length > LONGEST {
         found.push(format!(
@@ -190,6 +206,16 @@ mod tests {
         let lines: Vec<_> = found.iter().map(|(line, _)| *line).collect();
         assert_eq!(lines, [2, 5, 6, 7, 8, 9], "{found:#?}");
         assert_eq!(found[1].1, "There's nothing after \"Wait:\".");
+    }
+
+    #[test]
+    fn a_step_has_as_many_commands_as_there_are_keys() {
+        let five = "`a`, `b`, `c`, `d`, `e`";
+        let text =
+            format!("- One: {five}\n  Do: {five}\n  Do: {five}\n- Two: {five}\n  Do: `a`\n- Ten: {five}, {five}");
+        let found: Vec<_> = mistakes(&text).into_iter().map(|it| (it.line, it.words)).collect();
+        assert_eq!(found.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [2, 6], "{found:#?}");
+        assert_eq!(found[0].1, "This step has 10 commands, and 9 is the most. Split it.");
     }
 
     #[test]

@@ -42,8 +42,8 @@ pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
     if let Some(step) = plan.plan.steps().find(unwritten) {
         let _ = write!(
             words,
-            "\n\nDogear found the way through a menu in \"{}\". Steps like that are easier to read with `Menu:`, `Wait:` and \
-             `See:` on lines of their own under a short step.",
+            "\n\nDogear had to take \"{}\" apart by itself. Steps like that are easier to follow with `Do:`, `Menu:`, `Wait:` \
+             and `See:` on lines of their own under a short step, and each command at the end of the `Do:` it's for.",
             step.text
         );
     }

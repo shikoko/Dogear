@@ -286,11 +286,13 @@ fn the_plan_in_the_guide_reads_as_the_guide_says() {
     assert_eq!((plan.title.as_str(), plan.branch.as_str()), ("Rainy evenings", "feature/rainy-evenings"));
     let steps: Vec<_> = plan.steps().collect();
     let kinds = |kind| steps.iter().filter(|step| step.kind == kind).count();
-    assert_eq!((steps.len(), kinds(plan::Kind::Stop), kinds(plan::Kind::Ask)), (7, 1, 1));
-    assert_eq!(steps[4].note, "2026-12-24 184210 the-bench-is-blocking-the-door");
-    assert_eq!(steps[5].commands, ["weather rain", "weather clear"]);
+    assert_eq!((steps.len(), kinds(plan::Kind::Stop), kinds(plan::Kind::Ask)), (8, 1, 1));
+    let commands: Vec<_> = steps[4].parts.iter().map(|part| part.commands.join(" ")).collect();
+    assert_eq!(commands, ["go well", "moon full", "", ""]);
+    assert_eq!(steps[5].note, "2026-12-24 184210 the-bench-is-blocking-the-door");
+    assert_eq!(steps[6].commands, ["weather rain", "weather clear"]);
     // The keys in its other example.
-    for key in [&steps[1].key, &steps[5].key, &steps[6].key] {
+    for key in [&steps[1].key, &steps[6].key, &steps[7].key] {
         assert!(guide.contains(&format!("\"{key}\"")), "{key}");
     }
 }
