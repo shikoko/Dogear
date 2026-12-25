@@ -49,3 +49,33 @@ and the password somewhere safe. **If they're lost, no installed copy can be upd
 by hand once more.
 
 The setup isn't signed with a Windows certificate, so Windows warns about it when it's downloaded.
+
+## Your own cloud copy's server
+
+Everyone's Dogear puts the [cloud copy](cloud-copy.md)'s server in their Cloudflare account and updates it. The
+maintainer's can also be updated from GitHub: after a merge into `develop` that changes it, the **Cloud server** workflow
+builds it, tests it and puts it there. So an AI in the cloud has what's new a few minutes later, without a beta and with the
+PC off.
+
+It only replaces the server's code. The notes stay, your AI stays signed in, and GitHub never sees Dogear's own key or your
+code. A newer server is never replaced by an older one, by GitHub or by Dogear.
+
+It needs two secrets, once. Update Dogear first, as one from before this puts its own server back when it starts.
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) at Cloudflare and choose the server
+   called `dogear-` and ten letters and digits. Copy the address of that page from the browser.
+2. On GitHub, open **Settings**, **Environments**, **release**. Under **Environment secrets**, add `CLOUDFLARE_SERVER` and
+   paste the address.
+3. Open [Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens) at Cloudflare, choose **Create token** and
+   then **Start from scratch**. As the scope, choose **Specified Workers** and that server. As the access, choose **Editor**
+   and nothing else. Leave it without an expiration.
+4. Choose **Review token**, then **Create token**, and copy the key. On GitHub, add it in the same place as
+   `CLOUDFLARE_KEY`.
+5. To try it, open the newest run of **Cloud server** under **Actions** and choose **Re-run all jobs**.
+
+The key can change this one server and nothing else in your account. But whoever has it could put a server there that gives
+them your notes. So it's only in the `release` environment, which only `develop` and `main` can use, and only the step that
+puts the server there gets it. If it ever gets out, delete it at Cloudflare.
+
+If you turn the cloud copy off and set it up again, the server has another name: do steps 1 to 4 again. To stop, delete both
+secrets.

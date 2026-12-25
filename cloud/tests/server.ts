@@ -25,6 +25,8 @@ export interface Given {
   server: string;
   tools: Uint8Array;
   env: Record<string, string>;
+  /** The folder for what it keeps. Without one, that's gone when it stops. */
+  kept?: string;
 }
 
 const given = (): Given => ({
@@ -77,11 +79,12 @@ async function storage(env: Given["env"], bucket: () => ReturnType<Miniflare["ge
   return server;
 }
 
-export async function start({ server, tools, env } = given()) {
+export async function start({ server, tools, env, kept } = given()) {
   const files = await storage(env, () => mf.getR2Bucket("FILES"));
   const bucket = new URL(env.FILES_AT).pathname;
   const options = convertV4MiniflareOptions({
     port: 0,
+    resourcePersistencePath: kept,
     modules: [
       { type: "ESModule", path: "server.js", contents: server },
       { type: "CompiledWasm", path: "dogear.wasm", contents: tools },

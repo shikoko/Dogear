@@ -330,6 +330,13 @@ it. How it works:
 
 - It's in the person's own Cloudflare account: one Worker, one Durable Object with the words, and R2 with the files. Dogear
   puts it there itself with a key, and replaces it when a new Dogear has another server (`copy/src/cloudflare.rs`).
+- GitHub can replace it too, after a merge that changes it. Bogdan asked for that on 2026-12-25, so that an AI in the cloud
+  doesn't wait for a beta. The key for it can only change that one server, and Cloudflare hands on what Dogear gave the old
+  one (`copy/src/update.rs`, `docs/releasing.md`).
+- So the server can be newer than Dogear on the PC. Its version starts with when its code was committed, and Dogear only
+  replaces one that isn't newer (`copy/src/version.rs`). The server has to go on working with an older Dogear.
+- If an AI did something there that this Dogear doesn't know, or only knows a part of, it waits there. Dogear does what came
+  before it, stops copying, and says in the settings to update Dogear.
 - The server runs the same Rust code as `dogear.exe mcp`, as WebAssembly, on a folder in memory (`cloud/src/tools.ts`). So the
   tools and their checks are only written once. It answers one message each time, and is built with `npm run cloud:build`.
 - **The notes on the PC are the real ones.** The server keeps a list of what an AI did. Dogear does the same here
@@ -449,6 +456,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
   with an AI that signs in as Claude does. On GitHub's Windows machine the real app sets it up, copies a project and deletes
   it, with the same stand-in.
 - Turning the cloud copy off with a real Cloudflare account, and its server being replaced after an update of Dogear.
+- GitHub replacing the server in a real Cloudflare account. It was tried with the stand-in for its API: the notes stayed, and
+  the new server had everything the old one was given.
 - Claude using Dogear over MCP in a real session on Bogdan's PC, from "check Dogear" to a note that's ready to check. In the
   cloud, Claude Code connected and listed the tools, without a session. On GitHub's Windows machine, a small program answers
   a note over MCP, and the real Claude Code is connected and disconnected with the buttons.

@@ -8,8 +8,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use chrono::Local;
-use dogear_copy::cloudflare::{Cloudflare, Made, Secrets, can_set_up, version};
+use dogear_copy::cloudflare::{Cloudflare, Made, Secrets};
 use dogear_copy::round::Copying;
+use dogear_copy::version::{can_set_up, replaces, version};
 use dogear_copy::{Kept, Problem, turn_off};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -158,8 +159,8 @@ impl Keeper {
             none => {
                 let secrets = cloud_key::get(made)?;
                 let copying = Copying::new(secrets.server(made)?);
-                // A Dogear that was updated brings its own server.
-                if can_set_up() && copying.server.news()?.version != version() {
+                // A Dogear that was updated brings its own server. GitHub can have put a newer one there.
+                if can_set_up() && replaces(&copying.server.news()?.version) {
                     let update = secrets.cloudflare().and_then(|cloudflare| cloudflare.update(made, &secrets));
                     if let Err(problem @ Problem::Offline) = update {
                         return Err(problem);

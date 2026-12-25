@@ -30,6 +30,8 @@ pub struct Labels {
     pub part: String,
 }
 
+/// The server in the cloud can be older or newer than Dogear here. Something new in this, or in what it has, waits there
+/// until Dogear is updated. So nothing can be taken out, or it would wait forever.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "did", rename_all = "snake_case")]
 pub enum Done {

@@ -19,6 +19,8 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
   own. Whatever an AI has to know is in the server's own words, so that it works with any AI and not only Claude.
 - **The cloud copy is the user's own.** It's in their Cloudflare account, never on a server of the project's, and only has the
   projects they turned on. It has to stay within what's free there. The notes on the PC are the real ones.
+- **The cloud copy's server can be newer than the Dogear that uses it,** as GitHub puts it there after a merge. So it has to
+  go on working with the last betas, and nothing can be taken out of what it tells Dogear (`notes/src/done.rs`).
 - **Built like Tributary** (`shikoko/tributary`): Tauri 2, Rust, React and TypeScript.
 
 ## Rules

@@ -99,9 +99,12 @@ impl Copying {
         let folder = store.root().join(CAME);
         // Several notes can have the same one.
         let mut fetched = HashSet::new();
+        let (mut after, mut is_all) = (0, true);
         for did in &news.done {
-            // Something only a newer Dogear knows is passed over.
-            let Some(done) = did.done() else { continue };
+            let Some(done) = did.done() else {
+                is_all = false;
+                break;
+            };
             if let Done::Ready { project, note, answer } = &done {
                 let its = format!("{project}/{}/", note.id);
                 self.came.retain(|path| !path.starts_with(&its));
@@ -119,11 +122,22 @@ impl Copying {
                 let names = [fixed.fix_picture, fixed.fix_video].into_iter().filter(|name| !name.is_empty());
                 self.came.extend(names.map(|name| format!("{project}/{}/{name}", note.id)));
             }
+            after = did.number;
         }
         if folder.exists() {
             let _ = fs::remove_dir_all(&folder);
         }
-        Ok(news.done.last().map_or(0, |did| did.number))
+        if !is_all {
+            // The server can be newer than this Dogear. What it did so far isn't done again, and the rest waits there.
+            if after > 0 {
+                self.change(after, Vec::new(), &[])?;
+            }
+            return Err(Problem::said(
+                "Your AI did something in the cloud that only a newer Dogear knows. Nothing is lost. Update Dogear, and it \
+                 goes on from there.",
+            ));
+        }
+        Ok(after)
     }
 
     /// False if an AI did something there meanwhile.
