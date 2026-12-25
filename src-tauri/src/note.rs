@@ -60,6 +60,9 @@ pub struct Note {
     /// When you marked it fixed, with the time zone.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fixed_at: String,
+    /// Where it went and when, the oldest first (moves.rs). Older notes don't have it all.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub moved: Vec<Moved>,
     /// The fixes that didn't do it, the oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub still_wrong: Vec<Again>,
@@ -102,6 +105,15 @@ pub struct Note {
     /// Anything else in the file (added by hand, or by a later version) is left as it is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// The note went to Claude, came back, or was marked fixed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Moved {
+    pub to: Status,
+    /// When, with the time zone.
+    pub at: String,
 }
 
 /// Something you added to a note after you made it.
