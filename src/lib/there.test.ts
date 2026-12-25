@@ -13,9 +13,9 @@ it("asks an app that can take you there, and copies its command for one that can
   expect(wayThere(made(spot), [app(false), app(true)])?.goes).toBe(true);
 });
 
-it("doesn't promise less while the app is closed", () => {
-  expect(wayThere(made(spot), [])?.goes).toBe(true);
-  expect(wayThere(made(spot), [app(false, "Garden")])?.goes).toBe(true);
+it("promises nothing that no running app said it can do", () => {
+  expect(wayThere(made(spot), [])?.goes).toBe(false);
+  expect(wayThere(made(spot), [app(true, "Garden")])?.goes).toBe(false);
 });
 
 it("needs to know where it was", () => {
