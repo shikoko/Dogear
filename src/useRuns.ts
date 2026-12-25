@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onChanged } from "./api";
-import { hasCommands } from "./lib/runs";
+import { usesCode } from "./lib/runs";
 import type { Plan } from "./planApi";
 import { onRun, runCommand, type Runs, runsOf } from "./runApi";
 
-/** How a plan's commands went, read again whenever that changes. Null for a plan without any. */
+/** How a plan's commands went and which branch the code is on, read again whenever that changes. Null for a plan that needs neither. */
 export function useRuns(plan: Plan) {
   const [runs, setRuns] = useState<Runs | null>(null);
   const { project, name, unreadable } = plan;
-  const has = !unreadable && hasCommands(plan);
+  const has = !unreadable && usesCode(plan);
   const load = useCallback(async () => {
     // A plan that was just deleted has none.
     if (has) await runsOf({ project, name }).then(setRuns, () => setRuns(null));

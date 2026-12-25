@@ -1,4 +1,6 @@
 import { CrossDots, TickDots } from "./dots";
+import { saidYes } from "./lib/ways";
+import type { Answer } from "./planApi";
 import "./styles/pixel-button.css";
 import "./styles/verdict.css";
 
@@ -28,14 +30,50 @@ export const Verdict = ({ keys = false, first = "F", words = ["Fixed", "Still wr
     >
       <TickDots /> <span className="caps">{words[0]}</span> {keys && <kbd aria-hidden="true">{first}</kbd>}
     </button>
-    <button
-      type="button"
-      className="pixel verdict wrong"
-      aria-keyshortcuts={keys ? "W" : undefined}
-      aria-pressed={answer && answer === "wrong"}
-      onClick={onWrong}
-    >
-      <CrossDots /> <span className="caps">{words[1]}</span> {keys && <kbd aria-hidden="true">W</kbd>}
-    </button>
+    <Wrong keys={keys} words={words[1]} pressed={answer && answer === "wrong"} onClick={onWrong} />
+  </>
+);
+
+interface WrongProps {
+  keys: boolean;
+  words: string;
+  pressed: boolean | undefined;
+  onClick: () => void;
+}
+
+const Wrong = ({ keys, words, pressed, onClick }: WrongProps) => (
+  <button
+    type="button"
+    className="pixel verdict wrong"
+    aria-keyshortcuts={keys ? "W" : undefined}
+    aria-pressed={pressed}
+    onClick={onClick}
+  >
+    <CrossDots /> <span className="caps">{words}</span> {keys && <kbd aria-hidden="true">W</kbd>}
+  </button>
+);
+
+interface YesNoProps {
+  answer: Answer | undefined;
+  onYes: (yes: boolean) => void;
+  onWrong: () => void;
+}
+
+/** The answers to a step's question. Something can still be wrong instead. */
+export const YesNo = ({ answer, onYes, onWrong }: YesNoProps) => (
+  <>
+    {([true, false] as const).map((yes) => (
+      <button
+        type="button"
+        className="pixel either-way"
+        key={String(yes)}
+        aria-keyshortcuts={yes ? "Y" : "N"}
+        aria-pressed={answer && saidYes(answer) === yes}
+        onClick={(event) => event.detail < 2 && onYes(yes)}
+      >
+        <span className="caps">{yes ? "Yes" : "No"}</span> <kbd aria-hidden="true">{yes ? "Y" : "N"}</kbd>
+      </button>
+    ))}
+    <Wrong keys words="Wrong" pressed={answer && answer.verdict === "wrong"} onClick={onWrong} />
   </>
 );

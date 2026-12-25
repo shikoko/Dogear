@@ -1,6 +1,7 @@
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
 import type { Listed } from "./api";
 import { checkedAt, kindOf, left, placeOf, SAID, stateOf, stepsOf, wordsOf } from "./lib/plans";
+import { neededIn } from "./lib/ways";
 import type { Plan, Step } from "./planApi";
 import "./styles/lights.css";
 
@@ -46,10 +47,11 @@ export function Lights({ plan, notes, on, onStep }: Props) {
         onPointerLeave={() => setLit(null)}
       >
         {plan.sections
-          .filter((section) => section.steps.length > 0)
-          .map((section, index) => (
+          .map((section) => neededIn(plan, section))
+          .filter((some) => some.length > 0)
+          .map((some, index) => (
             <i key={index}>
-              {section.steps.map((it) => (
+              {some.map((it) => (
                 <u
                   key={it.key}
                   className={it === step ? `${colour(it)} lit` : colour(it)}

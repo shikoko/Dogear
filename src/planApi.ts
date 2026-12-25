@@ -3,14 +3,16 @@ import { invoke } from "@tauri-apps/api/core";
 
 /** One of the things a step takes, in the order they happen. */
 export interface Part {
-  /** `run` is a command that Dogear can run. */
-  what: "do" | "run" | "menu" | "wait" | "see";
-  /** Empty for a menu and for a command to run. Commands in the middle of a sentence are between backticks. */
+  /** `run` is a command that Dogear can run. `commit` is the branch to commit on, `files` what goes in, and `message` its message. */
+  what: "do" | "run" | "menu" | "wait" | "see" | "commit" | "files" | "message";
+  /** Empty for a menu, a command to run, a branch and a message. Commands in the middle of a sentence are between backticks. */
   text: string;
   /** The way through a menu, from the first one to what to choose. */
   menu: string[];
   /** What to copy for this part, or the one command to run. */
   commands: string[];
+  /** The branch to commit on isn't there yet. */
+  new: boolean;
 }
 
 export interface Step {
@@ -32,6 +34,10 @@ export interface Step {
   of: number;
   /** Why it has to be tested again. */
   again: string;
+  /** A question about how it went, which Yes or No answers. */
+  asks: string;
+  /** It's only for one answer to another step's question. */
+  only: { step: string; yes: boolean } | null;
 }
 
 export interface Section {
@@ -43,6 +49,7 @@ export interface Section {
 
 export interface Answer {
   verdict: "done" | "wrong" | "skipped";
+  /** "Yes" or "No" for a step that asks. */
   text?: string;
   /** It was in results you copied. */
   told?: boolean;

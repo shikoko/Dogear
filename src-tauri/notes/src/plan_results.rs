@@ -60,7 +60,7 @@ impl Store {
 /// `notes` are the project's. `runs` say how the commands of a step went, by its key.
 fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>) -> Results {
     let made: Vec<&Listed> = notes.iter().filter(|it| it.note.plan == plan.name).collect();
-    let finished = plan.plan.steps().all(|step| plan.answers.contains_key(&step.key));
+    let finished = plan.steps().all(|step| plan.answers.contains_key(&step.key));
     let title = [&plan.plan.title, &plan.plan.branch, &plan.name].into_iter().find(|it| !it.is_empty());
     let mut text = format!(
         "Here's how the test plan \"{}\"{} went{}, from Dogear.\nThe plan: {}\n",
@@ -70,7 +70,7 @@ fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>)
         plan.file.display()
     );
     for section in &plan.plan.sections {
-        if !section.steps.is_empty() {
+        if !plan.steps_in(section).is_empty() {
             text += &format!("\n{}\n", in_words(plan, section, notes, &made, runs));
         }
     }
@@ -78,7 +78,6 @@ fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>)
         made.iter().filter(|it| it.note.status == Status::New && it.unreadable.is_empty()).copied().collect();
     // The ones that say what's wrong at a step are there already.
     let said: Vec<_> = plan
-        .plan
         .steps()
         .filter(|step| plan.answers.get(&step.key).is_some_and(|answer| answer.verdict == Verdict::Wrong))
         .filter_map(|step| note_of(step, notes, &made))
@@ -91,7 +90,7 @@ fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>)
             text += &format!("- \"{}\"\n  {}\n", it.note.text, page_of(&it.folder));
         }
     }
-    let waiting = plan.plan.steps().find(|step| !plan.answers.contains_key(&step.key));
+    let waiting = plan.steps().find(|step| !plan.answers.contains_key(&step.key));
     if let Some(step) = waiting.filter(|step| step.kind == Kind::Stop) {
         text += &format!("\nI've stopped at \"{}\" Tell me when I can go on.\n", sentence(&step.text));
     }
@@ -124,11 +123,12 @@ fn in_words(
     runs: &BTreeMap<String, String>,
 ) -> String {
     let name = if section.name.is_empty() { "Steps" } else { &section.name };
-    let count = section.steps.len();
+    let steps = plan.steps_in(section);
+    let count = steps.len();
     let s = if count == 1 { "" } else { "s" };
-    let answers: Vec<_> = section.steps.iter().map(|step| plan.answers.get(&step.key)).collect();
+    let answers: Vec<_> = steps.iter().map(|step| plan.answers.get(&step.key)).collect();
     let fine = |answer: &Option<&Answer>| answer.is_some_and(|it| it.verdict == Verdict::Done && it.text.is_empty());
-    let ran = section.steps.iter().any(|step| runs.contains_key(&step.key));
+    let ran = steps.iter().any(|step| runs.contains_key(&step.key));
     if !ran && answers.iter().all(fine) {
         return format!("{name}: all done ({count} step{s}).");
     }
@@ -136,7 +136,7 @@ fn in_words(
         return format!("{name}: not yet ({count} step{s}).");
     }
     let mut words = format!("{name}:");
-    for (step, answer) in section.steps.iter().zip(answers) {
+    for (step, answer) in steps.into_iter().zip(answers) {
         words += &format!("\n- {}", step_in_words(step, answer, notes, made));
         if let Some(how) = runs.get(&step.key) {
             words += &format!("\n  {}", indented(how));
@@ -157,6 +157,9 @@ fn step_in_words(step: &Step, answer: Option<&Answer>, notes: &[Listed], made: &
     match (step.kind, answer.verdict) {
         (_, Verdict::Skipped) => format!("Skipped: {what}"),
         (_, Verdict::Done) if answer.text.is_empty() => format!("Done: {what}"),
+        (Kind::Step, Verdict::Done) if !step.asks.is_empty() => {
+            format!("Done: {what}\n  {} {}.", step.asks, answer.text)
+        }
         (_, Verdict::Done) => format!("{what}\n  My answer: {}", indented(&answer.text)),
         (_, Verdict::Wrong) => {
             let known = if answer.told { " (I told you before)" } else { "" };

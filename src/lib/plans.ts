@@ -1,10 +1,12 @@
 import type { Listed } from "../api";
 import { type Answer, type Part, type Plan, planResults, type Step, toldResults } from "../planApi";
 import { copyText } from "./clipboard";
+import { neededIn } from "./ways";
 
 export const keyOf = (plan: Plan) => `${plan.project}/${plan.name}`;
 
-export const stepsOf = (plan: Plan): Step[] => plan.sections.flatMap((section) => section.steps);
+/** The steps there are to do. One for another answer than yours isn't. */
+export const stepsOf = (plan: Plan): Step[] => plan.sections.flatMap((section) => neededIn(plan, section));
 
 /** What to call it. */
 export const nameOf = (plan: Plan) => plan.branch || plan.title || plan.name;

@@ -56,6 +56,11 @@
   color: var(--text-secondary);
 }
 
+.now .part.asks {
+  font-size: 15px;
+  color: var(--text);
+}
+
 /* In the middle of the first line. */
 .now .part > .dots {
   margin-top: 3px;

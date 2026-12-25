@@ -103,14 +103,20 @@ export const StepDots = ({ kind, small = false }: { kind: keyof typeof STEP; sma
 
 /**
  * The parts of a step: an arrow for something to do, a command line's sign if it has a command, a pointer for the menu, an
- * hourglass for the wait, and an eye for what you should see.
+ * hourglass for the wait, and an eye for what you should see. Then a branch and a letter for a commit, and a fork for a
+ * question that decides what comes next.
  */
+const GO = [".......", "...#...", "...##..", "######.", "...##..", "...#...", "......."];
 const PART = {
-  do: [".......", "...#...", "...##..", "######.", "...##..", "...#...", "......."],
+  do: GO,
   run: ["#......", ".#.....", "..#....", "...#...", "..#....", ".#.....", "#...###"],
   menu: [".#.....", ".##....", ".###...", ".####..", ".#####.", ".#.##..", "....##."],
   wait: ["#######", ".#...#.", "..###..", "...#...", "..#.#..", ".#.#.#.", "#######"],
   see: STATUS.check,
+  commit: ["##...##", "##...##", ".#...#.", ".#..##.", ".####..", "##.....", "##....."],
+  files: GO,
+  message: ["#######", "#.....#", "#######", "#.....#", "#.....#", "#######", ".#....."],
+  asks: ["...#...", "...#...", "..###..", ".##.##.", "##...##", "#.....#", "#.....#"],
 };
 
 export const PartDots = ({ kind, small = false }: { kind: keyof typeof PART; small?: boolean }) =>

@@ -195,27 +195,31 @@ impl Server {
     /// ## Build
     /// - Pull and build
     ///   Run: git pull && npm run build
-    /// - Stop: Tell me it's done, so I can read the report
+    ///   Ask: Did it get to the end?
+    /// - If no: Build it in the editor
+    /// - Commit the build
+    ///   Commit: new feature/rain-build
+    /// - Stop: Tell me it's done
     ///
     /// ## The old well
     /// - Draw water from the well [id: well] [note: 2026-12-24 184210 the-bucket-is-empty]
     ///   Do: Go to the well: `go well`
-    ///   Do: Make the moon full: `moon full`
-    ///   Menu: Tools > Lantern Town > Lower the Bucket
+    ///   Menu: Tools > Well > Lower the Bucket
     ///   Wait: a minute
-    ///   See: It comes up full, and the water shines
+    ///   See: It comes up full
     ///
     /// ## Questions
     /// - Is the rain too heavy to see through?
     /// ```
     ///
-    /// - Each list item is a step: one thing to test, in a few words. If it takes more than one action, put them on lines
-    ///   under it, in the order they happen: `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it
-    ///   takes, and `See:` one thing they should see.
-    /// - `Branch:` is the git branch. `Version:` is the app's, if it has any.
-    /// - A command goes between backticks at the end of the step or the `Do:` it's for. It gets a button that copies it.
-    /// - `Run:` is a command for a terminal in the project's folder, alone on its line, without backticks. It has to end by
-    ///   itself. They press Run, and `read_results` has its errors.
+    /// - Each list item is a step: one thing to test, in a few words. What it takes goes on lines under it, in order:
+    ///   `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it takes, and `See:` one thing they
+    ///   should see.
+    /// - A command goes between backticks at the end of the step or the `Do:` it's for.
+    /// - `Run:` is a command for a terminal in the project's folder, without backticks. It has to end by itself. They press
+    ///   Run, and `read_results` has its errors.
+    /// - `Ask:` is a yes or no question about the step. `If yes:` or `If no:` starts a step only for that answer.
+    /// - `Commit:` is the branch to commit on, with `new` before one they have to make.
     /// - `Stop:` is where they report back before going on. A section called Questions has what you want to know.
     /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
     ///   step, with a comma between several. Call `ready_to_check` with them first.

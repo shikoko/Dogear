@@ -8,8 +8,8 @@
 }
 
 /* What you answered has the yellow corners, a little outside it so that its own pixels stay clear. */
-.pixel.verdict[aria-pressed="true"]::after,
-.pixel.verdict[aria-pressed="true"]:hover:enabled::after {
+.pixel:is(.verdict, .either-way)[aria-pressed="true"]::after,
+.pixel:is(.verdict, .either-way)[aria-pressed="true"]:hover:enabled::after {
   inset: -5px;
   content: "";
 }

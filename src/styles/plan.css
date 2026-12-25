@@ -108,6 +108,16 @@
   color: var(--fixed);
 }
 
+/* A step where you commit something. */
+.step > .part-commit {
+  margin-top: 4px;
+  color: var(--accent);
+}
+
+.step:is(.is-done, .is-skipped) > .part-commit {
+  color: var(--text-faint);
+}
+
 .is-wrong > .dots {
   color: var(--danger);
 }

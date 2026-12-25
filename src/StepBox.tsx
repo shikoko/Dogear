@@ -7,6 +7,7 @@ import { isElsewhere, nextToRun, toRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
 import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
 import { wayThere } from "./lib/there";
+import { sayingYes } from "./lib/ways";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
 import { BoxCommands, StepBoxParts } from "./StepBoxParts";
@@ -67,7 +68,10 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, o
   };
   if (step) commandsOf(step).slice(0, 9).forEach((text, index) => (keys[index + 1] = () => command(text)));
   if (step?.kind === "step") {
-    keys.enter = () => answer({ verdict: "done" });
+    if (step.asks) {
+      keys.y = () => answer(sayingYes(true));
+      keys.n = () => answer(sayingYes(false));
+    } else keys.enter = () => answer({ verdict: "done" });
     keys.w = () => void attempt(writeOnStep());
   } else {
     keys.enter = results;
@@ -136,7 +140,14 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, o
         {alert && <span role="alert">{alert}</span>}
         {step?.kind === "step" && (
           <>
-            <Key name="Enter" words={fix ? "Fixed" : "Done"} onClick={keys.enter} />
+            {step.asks ? (
+              <>
+                <Key name="Y" words="Yes" onClick={keys.y} />
+                <Key name="N" words="No" onClick={keys.n} />
+              </>
+            ) : (
+              <Key name="Enter" words={fix ? "Fixed" : "Done"} onClick={keys.enter} />
+            )}
             <Key name="W" words={fix ? "Still wrong" : "Wrong"} onClick={keys.w} />
           </>
         )}
