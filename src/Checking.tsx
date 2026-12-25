@@ -9,6 +9,7 @@ import { JustDone } from "./JustDone";
 import { answered, asChecked, byBranch, nextAfter, sentBack } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude, keyOf } from "./lib/notes";
+import { NothingToCheck } from "./NoNotes";
 import { StillWrong } from "./StillWrong";
 import { Summary } from "./Summary";
 import { Tries } from "./Tries";
@@ -28,11 +29,13 @@ interface Props {
   running: api.Running[];
   /** To the other notes. */
   onBack: () => void;
+  /** To the ones Claude has. */
+  onClaude: () => void;
 }
 
 /** Goes through what Claude fixed, one note at a time. Notes on the same branch come one after another. The ones you've
     answered stay, so that you can go back and change your answer, and all of them are shown together at the end. */
-export function Checking({ notes, done, onDone, change, running, onBack }: Props) {
+export function Checking({ notes, done, onDone, change, running, onBack, onClaude }: Props) {
   /** Empty at the end. */
   const [picked, setPicked] = useState("");
   const [wrong, setWrong] = useState(false);
@@ -93,19 +96,14 @@ export function Checking({ notes, done, onDone, change, running, onBack }: Props
   );
   const queue = <CheckQueue branches={branches} all={all} open={open} still={wrong} onOpen={show} onEnd={end} />;
 
+  if (all.length === 0) {
+    return <NothingToCheck count={notes.filter((it) => it.note.status === "claude").length} onClaude={onClaude} />;
+  }
   if (!open || !branch || !seen) {
     return (
       <main className="checking">
-        {all.length > 0 ? (
-          <>
-            <Summary notes={all} change={change} onOpen={show} onBack={onBack} />
-            {queue}
-          </>
-        ) : (
-          <div className="nothing">
-            <h2>Nothing to check</h2>
-          </div>
-        )}
+        <Summary notes={all} change={change} onOpen={show} onBack={onBack} />
+        {queue}
       </main>
     );
   }

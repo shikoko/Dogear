@@ -14,7 +14,7 @@ interface Props {
 
 const LIT: Record<string, string> = { "#": "lit", "+": "lit yellow", o: "lit half", ".": "off" };
 
-function Dots({ rows, size, className = "", label }: Props) {
+export function Dots({ rows, size, className = "", label }: Props) {
   const width = rows[0]?.length ?? 0;
   return (
     <svg

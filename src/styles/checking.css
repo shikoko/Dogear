@@ -125,14 +125,6 @@
   color: var(--accent);
 }
 
-.checking .nothing {
-  padding-top: 60px;
-}
-
-.checking .nothing .done {
-  justify-content: center;
-}
-
 .queue {
   display: flex;
   gap: 18px;

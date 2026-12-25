@@ -115,7 +115,8 @@ describe("the notebook", () => {
     await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^New/ }));
     api.notes.mockResolvedValue([{ ...NEW, note: { ...NEW.note, status: "claude" } }, CHECK]);
     await user.click(button("Copy 1 new for Claude"));
-    await screen.findByText("Copied 1 note from Lantern. Paste it to Claude.");
+    await screen.findByText("It's from Lantern. Paste it to Claude.");
+    expect(title()).toBe("Copied 1 note");
     await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^All \d/ }));
     expect(screen.queryByText(/^Copied 1 note/)).toBeNull();
   });
@@ -198,7 +199,34 @@ describe("the notebook", () => {
 
   it("says how to make the first note", async () => {
     await open();
-    expect(screen.getByText(/Press Alt\+Q in an app/)).toBeTruthy();
+    expect(title()).toBe("No notes yet");
+    expect(screen.getByRole("main").textContent).toContain("Press Alt+Q in an app when you see something wrong");
+  });
+
+  it("says why there's nothing in a group, and what to do", async () => {
+    const user = await open(NEW);
+    const go = (name: RegExp) => user.click(within(screen.getByRole("navigation")).getByRole("button", { name }));
+    await go(/^Fixed/);
+    expect(title()).toBe("Nothing fixed yet");
+    await go(/^Check this/);
+    expect(screen.getByText("Notes come here once Claude has fixed them.")).toBeTruthy();
+    await go(/^With Claude/);
+    expect(title()).toBe("Claude has no notes");
+    const given = { ...NEW, note: { ...NEW.note, status: "claude" as const } };
+    api.notes.mockResolvedValue([given]);
+    await user.click(button("Copy 1 new for Claude"));
+    await waitFor(() => expect(title()).toBe("The bench blocks the door"));
+    expect(api.givenToClaude).toHaveBeenCalledWith(NEW);
+    await go(/^New/);
+    expect(title()).toBe("No new notes");
+  });
+
+  it("goes from an empty Check this to what Claude has", async () => {
+    const user = await open(note("1", { text: "Too dark", status: "claude" }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^Check this/ }));
+    expect(screen.getByText("Claude has 1 note. It comes here once Claude has fixed it.")).toBeTruthy();
+    await user.click(button("See what Claude has"));
+    expect(title()).toBe("Too dark");
   });
 
   it("reads the notes again when something changed", async () => {
