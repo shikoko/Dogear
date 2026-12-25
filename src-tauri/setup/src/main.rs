@@ -25,6 +25,7 @@
 
 mod launch;
 mod record;
+mod screen;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -340,8 +341,12 @@ fn main() {
                 // and it starts as Dogear closes, when Windows may leave a program
                 // started in the background behind the window in front: it stays on top.
                 .always_on_top(launch.update)
+                // It's moved to Dogear's screen first.
+                .visible(!launch.update)
                 .build()?;
             if launch.update {
+                screen::follow_dogear(&window);
+                window.show()?;
                 let _ = window.set_focus();
             }
             Ok(())

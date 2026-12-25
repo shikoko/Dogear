@@ -34,6 +34,8 @@ Add-Type -Namespace Native -Name Windows -MemberDefinition @'
 public static extern IntPtr FindWindowW(string type, string title);
 [DllImport("user32.dll")]
 public static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll")]
+public static extern bool PostMessageW(IntPtr window, uint message, IntPtr first, IntPtr second);
 '@
 function Test-Window([string]$Title) {
   $window = [Native.Windows]::FindWindowW([NullString]::Value, $Title)
@@ -44,6 +46,14 @@ function Test-Opens([string]$When) {
   Start-Sleep -Seconds 5
   if (-not (Test-Window "Dogear")) { Stop-Check "$When, Dogear's window opened and was gone 5 seconds later." }
   Write-Output "$When, Dogear's window opens."
+}
+# Where Dogear's window is. With an answer from before, it's moved there first.
+function Get-Place([string]$To) { & "$PSScriptRoot/../../tools/desktop/place.ps1" -To $To }
+# Closes the window, as its button does. Dogear keeps where it was.
+function Close-Window {
+  $close = 0x0010
+  [Native.Windows]::PostMessageW([Native.Windows]::FindWindowW([NullString]::Value, "Dogear"), $close, 0, 0) | Out-Null
+  if (-not (Wait-Until 20 { -not (Test-Window "Dogear") })) { Stop-Check "Dogear's window didn't close." }
 }
 # Not the ones that an AI works through.
 function Get-Dogear { Get-Process dogear -ErrorAction SilentlyContinue | Where-Object Id -NotIn $ais.Id }
@@ -98,6 +108,8 @@ foreach ($kind in "just me", "everyone") {
 
   Start-Process "$folder\dogear.exe"
   Test-Opens "Installed for $kind"
+  $place = Get-Place "70,50,870,550"
+  Close-Window
   Stop-Dogear
 
   # As the updater starts it when you press Restart to update: with a window, then Dogear opens again.
@@ -109,6 +121,7 @@ foreach ($kind in "just me", "everyone") {
   if (-not $update.WaitForExit(180000)) { Stop-Check "The update didn't finish in 3 minutes." }
   if (-not (Test-Path "$folder\dogear-uninstall.exe")) { Stop-Check "The update didn't install its files in $folder." }
   Test-Opens "Updated for $kind"
+  if ((Get-Place) -ne $place) { Stop-Check "Dogear was at $place, and after the update it's at $(Get-Place)." }
   Test-AIs "Updated for $kind"
   Stop-Dogear
 

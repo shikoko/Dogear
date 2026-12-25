@@ -3,7 +3,8 @@
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window, WindowEvent};
 
 use crate::error::Result;
-use crate::{icon, note_box};
+use crate::target::Edges;
+use crate::{icon, note_box, place};
 
 pub const NOTEBOOK: &str = "notebook";
 pub const NOTE: &str = "note";
@@ -46,10 +47,14 @@ pub fn any_showing(app: &AppHandle) -> bool {
 }
 
 /// Closing the notebook only hides it: Dogear carries on by the clock. Closing the note box
-/// throws the note away, like Escape. On a screen with another scale, the icon changes too.
+/// throws the note away, like Escape. On a screen with another scale, the icon changes too. Where the
+/// notebook is gets kept when you go elsewhere, as Windows can also end Dogear without a word.
 pub fn on_event(window: &Window, event: &WindowEvent) {
     if let WindowEvent::ScaleFactorChanged { .. } = event {
         icon::fit(window.app_handle());
+    }
+    if let (NOTEBOOK, WindowEvent::Focused(false) | WindowEvent::CloseRequested { .. }) = (window.label(), event) {
+        place::keep(window.app_handle());
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
@@ -60,9 +65,6 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
         }
     }
 }
-
-/// Left, top, right, bottom, in the screen's own pixels.
-pub type Edges = (i32, i32, i32, i32);
 
 /// Where the note box goes: near the bottom left of the window it's about, and always whole
 /// on the screen.
@@ -81,15 +83,17 @@ fn large(picture: (u32, u32), room: (f64, f64)) -> (f64, f64) {
     ((width * scale).max(NARROWEST).min(room.0), height * scale + UNDER)
 }
 
+pub fn edges(at: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> Edges {
+    (at.x, at.y, at.x + size.width as i32, at.y + size.height as i32)
+}
+
 /// The part of the screen the window is on that's free of the taskbar, and its scaling.
-fn screen_of(app: &AppHandle, about: Edges) -> Option<(Edges, f64)> {
+pub fn screen_of(app: &AppHandle, about: Edges) -> Option<(Edges, f64)> {
     let middle = (f64::from(about.0 + about.2) / 2.0, f64::from(about.1 + about.3) / 2.0);
     let found = app.monitor_from_point(middle.0, middle.1).ok().flatten();
     let monitor = found.or_else(|| app.primary_monitor().ok().flatten())?;
     let area = monitor.work_area();
-    let (left, top) = (area.position.x, area.position.y);
-    let edges = (left, top, left + area.size.width as i32, top + area.size.height as i32);
-    Some((edges, monitor.scale_factor()))
+    Some((edges(area.position, area.size), monitor.scale_factor()))
 }
 
 /// Shows the note box by the window it's about, ready to type in. It's large if there's a picture to draw on, of this

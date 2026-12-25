@@ -11,6 +11,7 @@ use crate::cloud::Cloud;
 use crate::error::Result;
 use crate::note_box::Wanted;
 use crate::pending::Pending;
+use crate::place::Place;
 use crate::run_now::Now;
 use crate::running::Running;
 use crate::saving::Saving;
@@ -50,6 +51,8 @@ pub struct Dogear {
     pub shortcut_problem: Mutex<String>,
     /// Held while shortcuts are turned on or off: two at once would say that the keys are taken.
     pub settling: Mutex<()>,
+    /// Where the notebook opened, or was when that was last kept.
+    pub placed: Mutex<Option<Place>>,
     /// The new version of Dogear, if there is one.
     pub updates: Updates,
     /// The command of a test plan that's running, if there is one.
@@ -78,6 +81,7 @@ impl Dogear {
             settings_problem: problem.unwrap_or_default(),
             shortcut_problem: Mutex::new(String::new()),
             settling: Mutex::new(()),
+            placed: Mutex::new(None),
             updates: Updates::default(),
             command: Now::default(),
             strip: Strip::default(),

@@ -17,6 +17,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `store.rs` | The notes on disk: create, change, list, and move to the Recycle Bin |
 | `settings.rs` | The shortcut, the clip's length, which app belongs to which project, and what you call a project |
 | `app.rs`, `state.rs`, `tray.rs`, `windows.rs` | Step 1: the app, what it holds on to, the icon by the clock, the windows and where the note box goes |
+| `place.rs`, `setup/src/screen.rs` | Where the notebook was, so that it opens there again, and the update's window on the same screen |
 | `icon.rs`, `tools/icons/` | The icon, a dog with one yellow ear, drawn for each size, and the size that fits the screen's scaling |
 | `follow.rs` | Step 2: looks three times a second, and `decide` says whether to record, leave things as they are, or stop. `say` tells an app that's opening or closing from one that can't be recorded |
 | `shortcut.rs` | Step 3: turns the shortcut on and changes it. If the new one is taken, the old one carries on |
@@ -423,6 +424,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
+- Opening again on a second screen, with two scales, after an update, and with that screen off. GitHub's Windows machine
+  has one screen: there it opens where it was, also maximized and after an update.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
 - Dragging the window by Dogear's name.
 - Claude labelling a whole list of real notes: whether it keeps to a few parts, and whether they're the ones Bogdan would use.

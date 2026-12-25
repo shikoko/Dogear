@@ -4,8 +4,8 @@ use tauri::Manager;
 
 use crate::state::Dogear;
 use crate::{
-    cloud, cloud_page, commands, connect, follow, icon, note_box, notes, plan_page, run_page, settings, shortcut,
-    step_box, told, tray, updates, windows,
+    cloud, cloud_page, commands, connect, follow, icon, note_box, notes, place, plan_page, run_page, settings,
+    shortcut, step_box, told, tray, updates, windows,
 };
 
 pub fn run() {
@@ -99,7 +99,7 @@ pub fn run() {
             notes::watch(app.handle().clone());
             updates::start(app.handle().clone());
             cloud::start(app.handle().clone());
-            windows::show_notebook(app.handle());
+            place::open(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!());

@@ -1,7 +1,7 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
 // note with the shortcut, takes the note from New to Fixed, goes through a test plan and runs its commands. An AI
 // answers the note over MCP on the way, Claude Code is connected and disconnected, if it's installed, and the notes are
-// copied to a stand-in for Cloudflare on this computer.
+// copied to a stand-in for Cloudflare on this computer. Then Dogear is started again, and opens where it was.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
@@ -13,7 +13,7 @@
 //
 // Needs tauri-driver (cargo install tauri-driver --locked) and msedgedriver.exe on the PATH
 // (.github/scripts/edge-driver.sh). The way it works is Tributary's (tools/e2e).
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { startAi } from "./ai.mjs";
 import { startCloudflare } from "./cloudflare.mjs";
 import { commandSteps } from "./commands.mjs";
+import { end, opensWhereItWas } from "./reopen.mjs";
 import { startSession } from "./webdriver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -66,6 +67,8 @@ process.on("exit", () => {
 });
 const powershell = (file, ...args) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, file), ...args];
 const press = (...args) => execFileSync("powershell", powershell("keys.ps1", ...args), { stdio: "inherit" });
+const place = (...args) => execFileSync("powershell", powershell("place.ps1", ...args), { encoding: "utf8" }).trim();
+const isOpen = (title) => spawnSync("powershell", powershell("place.ps1", "-Title", title)).status === 0;
 
 async function until(what, check, seconds = 20) {
   const end = Date.now() + seconds * 1000;
@@ -91,7 +94,7 @@ const recorded = start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
 await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
 
-const app = await startSession(server, binary);
+let app = await startSession(server, binary);
 const ask = (command, args = {}) =>
   app.executeAsync("const [command, args, done] = arguments; window.__TAURI_INTERNALS__.invoke(command, args).then(done, (error) => done({ error }));", [command, args]);
 const project = join(notes, "Lantern");
@@ -322,6 +325,24 @@ const steps = {
     if (buckets.length || servers.length || signIns.length || existsSync(join(notes, "cloud.json"))) {
       throw new Error(JSON.stringify({ buckets, servers, signIns }));
     }
+  },
+  "opens again where its window was": async () => {
+    const other = "Dogear another window";
+    start("powershell", powershell("window.ps1", "-Title", other));
+    // It comes in front by itself, so Dogear's window is only moved after that.
+    await until("Opening another window", () => isOpen(other));
+    await opensWhereItWas({
+      notes,
+      place,
+      elsewhere: () => press("{F15}", other),
+      restart: async () => {
+        await app.quit();
+        end(binary);
+        app = await startSession(server, binary);
+        await app.goTo(".notebook");
+      },
+      until,
+    });
   },
 };
 
