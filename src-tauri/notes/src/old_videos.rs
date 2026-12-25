@@ -6,6 +6,7 @@ use chrono::{DateTime, Local, TimeDelta};
 use crate::error::Result;
 use crate::fix_files::{STILL_WRONG, is_here};
 use crate::note::{Note, Status};
+use crate::old_notes::fixed_since;
 use crate::recycle::bin;
 use crate::store::{Store, read, write};
 
@@ -36,16 +37,7 @@ impl Store {
         let _turn = self.turn();
         let folder = self.folder(project, id)?;
         let mut note = read(&folder)?;
-        if note.status != Status::Fixed {
-            return Ok(false);
-        }
-        let Ok(fixed_at) = DateTime::parse_from_rfc3339(&note.fixed_at) else {
-            // An older version of Dogear didn't say when, so the week starts now.
-            note.fixed_at = now.to_rfc3339();
-            write(&folder, &note)?;
-            return Ok(false);
-        };
-        if now.signed_duration_since(fixed_at) < KEEP {
+        if note.status != Status::Fixed || !fixed_since(&folder, &mut note, KEEP, now)? {
             return Ok(false);
         }
         let mut videos = vec!["clip.mp4", "frames"];

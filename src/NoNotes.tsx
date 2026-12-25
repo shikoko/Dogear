@@ -3,6 +3,7 @@ import type { Settings, Status } from "./api";
 import type { Copied } from "./CopyNew";
 import { StatusDots } from "./dots";
 import { Empty } from "./Empty";
+import { KEPT_DAYS } from "./lib/notes";
 import { useNameOf } from "./useNameOf";
 
 interface Props {
@@ -13,12 +14,14 @@ interface Props {
   copied: Copied | null;
   /** The notes can be from more than one project. */
   mixed: boolean;
+  /** Notes were fixed before, and are deleted now. */
+  before: boolean;
   /** Copies the new notes. Nothing if there are none. */
   copyNew: ReactNode;
 }
 
 /** What the notebook shows when there's no note to list. */
-export function NoNotes({ status, settings, copied, mixed, copyNew }: Props) {
+export function NoNotes({ status, settings, copied, mixed, before, copyNew }: Props) {
   const nameOf = useNameOf();
   if (status === "new" && copied) {
     const { count, project } = copied;
@@ -47,6 +50,13 @@ export function NoNotes({ status, settings, copied, mixed, copyNew }: Props) {
       </Empty>
     );
   }
+  if (status === "fixed" && before) {
+    return (
+      <Empty mood="awake" title="Nothing fixed lately">
+        A note you mark as fixed stays here for {KEPT_DAYS} days. After that, it still counts in Statistics.
+      </Empty>
+    );
+  }
   if (status === "fixed") {
     return (
       <Empty mood="awake" title="Nothing fixed yet">
@@ -54,13 +64,13 @@ export function NoNotes({ status, settings, copied, mixed, copyNew }: Props) {
       </Empty>
     );
   }
-  return <FirstNote settings={settings} />;
+  return <FirstNote settings={settings} before={before} />;
 }
 
-/** How to make a note, when there are none. */
-export function FirstNote({ settings, part }: { settings: Settings; part?: boolean }) {
+/** How to make a note, when there are none, or none any more. */
+export function FirstNote({ settings, before, part }: { settings: Settings; before: boolean; part?: boolean }) {
   return (
-    <Empty mood="waiting" title="No notes yet" part={part}>
+    <Empty mood="waiting" title={before ? "No notes now" : "No notes yet"} part={part}>
       Press <kbd>{settings.shortcut}</kbd> in an app when you see something wrong, and say what it is.{" "}
       {settings.videoShortcut ? (
         <>

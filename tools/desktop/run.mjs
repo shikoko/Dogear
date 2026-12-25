@@ -7,7 +7,8 @@
 //
 // It opens a window of its own to record, and presses keys, so leave the computer alone for the
 // minute it takes. Your own notes and settings aren't touched, and neither are Claude Code's: it keeps
-// its own in temporary folders. Quit your Dogear first, as both would want the same shortcut.
+// its own in temporary folders. One made-up note ends up in your Recycle Bin. Quit your Dogear first, as both
+// would want the same shortcut.
 //
 // Needs tauri-driver (cargo install tauri-driver --locked) and msedgedriver.exe on the PATH
 // (.github/scripts/edge-driver.sh). The way it works is Tributary's (tools/e2e).
@@ -74,6 +75,12 @@ async function until(what, check, seconds = 20) {
   }
 }
 
+// Fixed long ago, so it goes as soon as Dogear starts.
+const old = join(notes, "Attic", `2026-01-05 100000 old-lamp-${process.pid}`);
+mkdirSync(old, { recursive: true });
+const [oldAt, oldFixedAt] = [41, 40].map((days) => new Date(Date.now() - days * 86_400_000).toISOString());
+writeFileSync(join(old, "note.json"), JSON.stringify({ text: "The old lamp", status: "fixed", at: oldAt, fixedAt: oldFixedAt }));
+
 start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude } });
 const recorded = start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
@@ -99,6 +106,14 @@ const named = (text, ready) =>
 const steps = {
   "opens its notebook": async () => {
     await app.goTo(".notebook");
+  },
+  "deletes a note that was fixed 40 days ago, and still counts it": async () => {
+    await until("Deleting it", () => !existsSync(old));
+    const list = "(New-Object -ComObject Shell.Application).Namespace(10).Items() | ForEach-Object { $_.Name }";
+    const binned = execFileSync("powershell", ["-NoProfile", "-Command", list], { encoding: "utf8" });
+    if (!binned.includes(basename(old))) throw new Error(`It isn't in the Recycle Bin:\n${binned}`);
+    const counted = await ask("fixed_notes");
+    if (counted.length !== 1 || counted[0].at !== oldAt || counted[0].fixedAt !== oldFixedAt) throw new Error(JSON.stringify(counted, null, 2));
   },
   "adds an app that's open": async () => {
     // Without an app or a note, it opens with the settings.
@@ -184,7 +199,7 @@ const steps = {
   "counts the fixed note in the statistics": async () => {
     await app.click(".sidebar button", "Statistics");
     await app.waitFor("main", { text: "1 of 1" });
-    const [counted] = await ask("fixed_notes");
+    const counted = (await ask("fixed_notes")).find((it) => it.project === "Lantern");
     const moves = counted.moved.map(({ to }) => to).join();
     if (counted.tries !== 1 || counted.fixedAt !== note().fixedAt || moves !== "claude,check,fixed") throw new Error(JSON.stringify(counted, null, 2));
     await app.click(".sidebar button", "Home");

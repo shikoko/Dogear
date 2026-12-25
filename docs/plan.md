@@ -27,7 +27,8 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
 | `src/Home.tsx`, `src/BigPicture.tsx` | The page Dogear opens on: the next thing to do, over a large picture |
 | `src/Statistics.tsx`, `src/Calendar.tsx`, `src/lib/statistics.ts` | What got fixed, how fast and in how many tries, with a light for each day of the last year |
-| `moves.rs`, `fixed.rs` | When a note went to Claude, came back and was fixed, and what's kept of a fixed note once you delete it |
+| `moves.rs`, `fixed.rs` | When a note went to Claude, came back and was fixed, and what's kept of a fixed note once it's deleted |
+| `old_videos.rs`, `old_notes.rs` | Moves a fixed note's videos to the Recycle Bin after 7 days, and the note after 30 |
 | `edit.rs`, `src/Additions.tsx`, `src/WordsBox.tsx` | Changing what you said in a note after it's made, and adding to it |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
@@ -116,6 +117,15 @@ is over once you leave with nothing left to check. After that, **Check again** o
 
 A fixed note keeps its videos for 7 days, so that checking it again brings them back too (`old_videos.rs`). `fixedAt` says
 since when. Dogear looks at the start and every hour.
+
+**A fixed note goes to the Recycle Bin after 30 days** (`old_notes.rs`). Bogdan asked for it on 2026-12-25, and opens a new
+note if something breaks again. Dogear only does it by itself for a note that's still fixed, and only once the statistics have
+its numbers. If `.fixed.json` can't be read, nothing goes. A note without `fixedAt`, from an older version, gets today's date, so
+its 30 days start then. The list says so above the fixed notes, and an open one says until when it's kept.
+
+A step of a test plan that checked a note stays as it was when the note is deleted. You can answer a note anywhere, so before
+it goes, its answer is written down in each plan that has it. The step then shows the start of what you said, which is in the
+name of the note's folder, and that the note is deleted. An agent can send the plan again with that note in it.
 
 **A fixed note still counts once it's deleted.** Bogdan asked for statistics about them on 2026-12-25. `.fixed.json`, beside
 the projects' folders, has a few dates and numbers for each note you marked fixed: its project, when you made it, when it was
@@ -340,7 +350,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Pressing the shortcut twice in the real app, slowly and quickly.
 - The view for checking notes on Bogdan's own notes. With made-up ones it worked on Windows: the video beside the After
   picture, going on to the next note and undoing Fixed and Still wrong.
-- Videos going to the Recycle Bin a week after Fixed, on Windows.
+- Videos going to the Recycle Bin a week after Fixed, on Windows. A whole note going there after 30 days is tried on GitHub's
+  Windows machine.
 - An After video in the real app: both videos starting together, and an MP4 that Claude made.
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.

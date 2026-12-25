@@ -76,8 +76,22 @@ export function when(at: string, now = new Date()): string {
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   if (made >= midnight) return made.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   if (made >= yesterday) return "Yesterday";
-  const year = made.getFullYear() === now.getFullYear() ? undefined : "numeric";
-  return made.toLocaleDateString([], { day: "numeric", month: "short", year });
+  return day(made, now);
+}
+
+/** "24 Jan", with the year if it's another one. */
+function day(date: Date, now: Date): string {
+  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString([], { day: "numeric", month: "short", year });
+}
+
+/** How many days a note stays after you marked it fixed. Then it goes to the Recycle Bin (old_notes.rs). */
+export const KEPT_DAYS = 30;
+
+/** The day a fixed note goes. Empty for one that stays. */
+export function keptUntil({ status, fixedAt }: Listed["note"], now = new Date()): string {
+  const fixed = new Date(status === "fixed" && fixedAt ? fixedAt : NaN);
+  return Number.isNaN(fixed.getTime()) ? "" : day(new Date(fixed.getTime() + KEPT_DAYS * 86_400_000), now);
 }
 
 /** When something was last used: "5 minutes ago" within the hour, or else as `when` says it. */

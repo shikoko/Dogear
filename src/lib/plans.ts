@@ -91,9 +91,16 @@ export function onlyWait(step: Step): Part | undefined {
 export const checkedAt = (plan: Plan, step: Step, notes: Listed[]) =>
   notes.find((it) => it.project === plan.project && it.id === step.note);
 
+/** The start of what you said in a note that's deleted. Its name has that: "2026-12-24 184210 the-bench-blocks-the-door". */
+export function saidIn(id: string): string {
+  const words = /^[\d-]+ \d+ (\S+)/.exec(id)?.[1]?.split("-") ?? [];
+  // The name has six words at most.
+  return words.length > 0 ? capital(words.join(" ")) + (words.length < 6 ? "" : "…") : id;
+}
+
 /** A step in a few words. One for each of several notes is told by its note. */
 export const wordsOf = (step: Step, checks: Listed | undefined): string =>
-  (step.of > 1 && checks?.note.text) || titleOf(step).replaceAll("`", "") || [...step.commands, ...step.parts.flatMap((part) => part.commands)].join(", ");
+  (step.of > 1 && (checks?.note.text ?? saidIn(step.note))) || titleOf(step).replaceAll("`", "") || [...step.commands, ...step.parts.flatMap((part) => part.commands)].join(", ");
 
 /** What a step says about itself in a list of them. */
 export const SAID = { done: "Done", wrong: "Wrong", skipped: "Skipped", stop: "Stop", ask: "Question", again: "Test again", open: "" };

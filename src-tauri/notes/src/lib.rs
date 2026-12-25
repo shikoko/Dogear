@@ -11,6 +11,7 @@ pub mod marks;
 pub mod mcp;
 mod moves;
 pub mod note;
+mod old_notes;
 mod old_videos;
 mod page;
 pub mod plan;

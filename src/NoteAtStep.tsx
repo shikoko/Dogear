@@ -2,7 +2,7 @@ import type { Listed, Running } from "./api";
 import { BeforeAfter } from "./BeforeAfter";
 import { StatusDots, StepDots } from "./dots";
 import { UpdateFirst, WhereFixed } from "./FixVersion";
-import { answerable, besides, stateOf } from "./lib/plans";
+import { answerable, besides, saidIn, stateOf } from "./lib/plans";
 import { runningFor } from "./lib/version";
 import { NoteCards } from "./NoteCards";
 import type { Plan, Step } from "./planApi";
@@ -28,14 +28,7 @@ export function NoteAtStep({ plan, step, notes, checks, running, keys, onNote, o
   return (
     <li className="note-at-step">
       <StatusDots status={note.status} />
-      <h2>
-        <span className="caps">{fixed && note.status === "check" ? "Is your note fixed?" : "Your note"}</span>
-        {step.of > 1 && (
-          <em className="caps">
-            {step.turn} of {step.of}
-          </em>
-        )}
-      </h2>
+      <Heading step={step} words={fixed && note.status === "check" ? "Is your note fixed?" : "Your note"} />
       {fixed ? (
         <>
           <p className="said">{note.text}</p>
@@ -48,26 +41,55 @@ export function NoteAtStep({ plan, step, notes, checks, running, keys, onNote, o
       ) : (
         <NoteCards notes={[checks]} onNote={onNote} />
       )}
-      {besides(plan, step).map((other) => {
-        const its = notes.find((it) => it.project === plan.project && it.id === other.note);
-        const state = stateOf(plan, other);
-        return (
-          <button type="button" className="other-note" key={other.key} onClick={() => onStep(other.key)}>
-            {its && <Thumbnail listed={its} />}
-            <span className="words">
-              <strong>{its?.note.text ?? other.note}</strong>
-              <small>
-                {other.turn} of {other.of}
-              </small>
-            </span>
-            {state !== "open" && (
-              <span className={`is-${state}`} role="img" aria-label={state === "done" ? "Fixed" : "Still wrong"}>
-                <StepDots kind={state} />
-              </span>
-            )}
-          </button>
-        );
-      })}
+      <Others plan={plan} step={step} notes={notes} onStep={onStep} />
     </li>
   );
 }
+
+/** The same for a note that's deleted. Dogear does that some time after it's fixed. */
+export function NoteGone({ plan, step, notes, onStep }: Pick<Props, "plan" | "step" | "notes" | "onStep">) {
+  const state = stateOf(plan, step);
+  return (
+    <li className={`note-at-step is-${state}`}>
+      <StepDots kind={state} />
+      <Heading step={step} words="Your note" />
+      <p className="said">{saidIn(step.note)}</p>
+      <p className="fix">This note is deleted.</p>
+      <Others plan={plan} step={step} notes={notes} onStep={onStep} />
+    </li>
+  );
+}
+
+const Heading = ({ step, words }: { step: Step; words: string }) => (
+  <h2>
+    <span className="caps">{words}</span>
+    {step.of > 1 && (
+      <em className="caps">
+        {step.turn} of {step.of}
+      </em>
+    )}
+  </h2>
+);
+
+/** The other notes the step checks. */
+const Others = ({ plan, step, notes, onStep }: Pick<Props, "plan" | "step" | "notes" | "onStep">) =>
+  besides(plan, step).map((other) => {
+    const its = notes.find((it) => it.project === plan.project && it.id === other.note);
+    const state = stateOf(plan, other);
+    return (
+      <button type="button" className="other-note" key={other.key} onClick={() => onStep(other.key)}>
+        {its && <Thumbnail listed={its} />}
+        <span className="words">
+          <strong>{its?.note.text ?? saidIn(other.note)}</strong>
+          <small>
+            {other.turn} of {other.of}
+          </small>
+        </span>
+        {state !== "open" && (
+          <span className={`is-${state}`} role="img" aria-label={state === "done" ? "Fixed" : "Still wrong"}>
+            <StepDots kind={state} />
+          </span>
+        )}
+      </button>
+    );
+  });

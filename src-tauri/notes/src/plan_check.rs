@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::plan::{self, Line, line};
+use crate::plan::{self, Line, Step, line};
 use crate::plan_keys::{by_words, normal};
 use crate::plan_parts::{What, part};
 use crate::plan_step;
@@ -29,8 +29,14 @@ impl Store {
     pub fn check_plan(&self, project: &str, text: &str) -> Vec<Mistake> {
         let project = folder_name(project);
         let mut found = mistakes(text);
-        for step in plan::read(text).steps().filter(|step| !step.note.is_empty()) {
-            if self.folder(&project, &step.note).is_err() {
+        let new = plan::read(text);
+        let is_gone = |step: &&Step| !step.note.is_empty() && self.folder(&project, &step.note).is_err();
+        let gone: Vec<_> = new.steps().filter(is_gone).collect();
+        // One the plan had before was there then. Dogear deletes a note some time after it's fixed.
+        let old = if gone.is_empty() { None } else { self.replaced_by(&project, &new) };
+        let had = |id: &str| old.as_ref().is_some_and(|old| old.plan.steps().any(|step| step.note == id));
+        for step in gone {
+            if !had(&step.note) {
                 let at = text.lines().position(|line| line.contains(&step.note)).unwrap_or_default();
                 let words = format!("There's no note called \"{}\" in {project}.", step.note);
                 found.push(Mistake { line: at + 1, words });

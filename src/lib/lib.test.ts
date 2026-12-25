@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inWords, suggestedProject } from "./names";
-import { ago, secondsFrom, when } from "./notes";
+import type { Listed } from "../api";
+import { ago, keptUntil, secondsFrom, when } from "./notes";
 import { shortcutFrom } from "./shortcut";
 
 const press = (code: string, held: string[] = []) =>
@@ -82,4 +83,13 @@ describe("when something was last used", () => {
     expect(said(2026, 11, 23, 9, 5)).toBe("yesterday");
     expect(said(2026, 11, 3, 9, 5)).toMatch(/^on .*3/);
   });
+});
+
+it("knows until when a fixed note is kept", () => {
+  const now = new Date("2026-12-25T12:00:00");
+  const until = (status: string, fixedAt?: string) => keptUntil({ status, fixedAt } as Listed["note"], now);
+  const said = (day: string, year?: "numeric") => new Date(day).toLocaleDateString([], { day: "numeric", month: "short", year });
+  expect(until("fixed", "2026-12-01T12:00:00")).toBe(said("2026-12-31T12:00:00"));
+  expect(until("fixed", "2026-12-25T12:00:00")).toBe(said("2027-01-24T12:00:00", "numeric"));
+  expect([until("check", "2026-12-01T12:00:00"), until("fixed"), until("fixed", "soon")]).toEqual(["", "", ""]);
 });

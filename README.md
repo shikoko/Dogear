@@ -67,7 +67,7 @@ Left something out? Change what you typed, or add to it. If Claude has the note 
 Claude writes what it changed and what you have to do before you see it. It's also asked for a picture or a video of the fix,
 which you see beside yours. Then you choose:
 
-- **Fixed** closes the note.
+- **Fixed** closes the note. After 30 days it goes to the Recycle Bin by itself.
 - **Still wrong** asks what's wrong now, and copies the note for Claude again, with everything that was already tried.
 
 ### Go through a test plan
@@ -85,7 +85,7 @@ only runs when you press **Run**. Claude gets what it printed with your results,
   <img src="docs/images/statistics.webp" alt="The statistics: 104 notes fixed in 30 days, 77% of them the first time, and 2 hours 37 minutes from note to fixed. A calendar has a green light for each day of the last year, brighter when more was fixed. Under it are how many tries the notes took, where the time went, and the records.">
 </p>
 
-How many notes got fixed, how many of them the first time, and how long it took. Notes you've deleted still count. Dogear only
+How many notes got fixed, how many of them the first time, and how long it took. Notes that are deleted still count. Dogear only
 keeps a few dates and numbers of those, and none of your words or pictures.
 
 ## What it records

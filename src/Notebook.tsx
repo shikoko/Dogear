@@ -206,6 +206,7 @@ export function Notebook() {
             settings={now.settings}
             copied={copied}
             mixed={!project}
+            before={ofChosen(fixed).length > 0}
             copyNew={fresh.length > 0 && copyNew(fresh)}
           />
         )}

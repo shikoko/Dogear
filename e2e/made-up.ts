@@ -78,7 +78,7 @@ export const NOTES: Listed[] = [
     fixVersion: "2026.12.25.1840",
   }),
   note("4", "claude", "Donaudampfschifffahrtsgesellschaftskapitän can't be selected"),
-  note("5", "fixed", "No sound", "Lantern", { picture: "", clip: "", frames: [], clipSeconds: 0 }),
+  note("5", "fixed", "No sound", "Lantern", { picture: "", clip: "", frames: [], clipSeconds: 0, fixedAt: "2026-12-24T12:00:00+00:00" }),
 ];
 
 export const NOTE_BOX: NoteView = {

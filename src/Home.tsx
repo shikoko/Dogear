@@ -67,7 +67,7 @@ export function Home({ notes, plans, fixed, settings, copied, onCopy, onStatus, 
           )}
         </BigPicture>
       )}
-      {!next && notes.length === 0 && <FirstNote settings={settings} part />}
+      {!next && notes.length === 0 && <FirstNote settings={settings} before={fixed.length > 0} part />}
       {!next && notes.length > 0 && (
         <Empty mood="asleep" title="Nothing needs you now" part>
           {claude.length > 0 ? "Claude is still busy." : "Every note is fixed."}
