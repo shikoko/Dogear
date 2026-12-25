@@ -298,10 +298,15 @@ jobs:
       - name: Keep the newest betas
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(.prerelease and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-beta\\.[0-9]+$")))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' |
-            while read -r old; do
+            --jq '[.[] | select(.prerelease and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-beta\\.[0-9]+$")))] | sort_by(.created_at) | reverse | .[5:] | .[] | [.id, .draft, .tag_name] | @tsv' |
+            while read -r id draft old; do
               echo "Removing $old"
-              gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              if [ "$draft" = true ]; then
+                # Left by a build that was stopped before it was out. It has no tag to remove.
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+              else
+                gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              fi
             done
 
   # The beta before updates itself to this one.
