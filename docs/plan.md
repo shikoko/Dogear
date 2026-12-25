@@ -24,6 +24,7 @@ All in `src-tauri/src`, with tests:
 | `saving.rs` | Lets Quit and an update wait until every note has its picture and clip |
 | `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
+| `moves.rs`, `fixed.rs` | When a note went to Claude, came back and was fixed, and what's kept of a fixed note once you delete it |
 | `edit.rs`, `src/Additions.tsx`, `src/WordsBox.tsx` | Changing what you said in a note after it's made, and adding to it |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
@@ -97,6 +98,14 @@ is over once you leave with nothing left to check. After that, **Check again** o
 
 A fixed note keeps its videos for 7 days, so that checking it again brings them back too (`old_videos.rs`). `fixedAt` says
 since when. Dogear looks at the start and every hour.
+
+**A fixed note still counts once it's deleted.** Bogdan asked for statistics about them on 2026-12-25. `.fixed.json`, beside
+the projects' folders, has a few dates and numbers for each note you marked fixed: its project, when you made it, when it was
+fixed, how many tries it took, and when it went to Claude and came back. It never has your words or a picture, so what you
+delete is gone. **Check again** takes a note out until it's fixed again. A note deleted before it's fixed isn't counted.
+
+`moved` in `note.json` says when the note went where (`moves.rs`). If Claude answers by writing the file itself, the file's
+own time counts. Notes from before that have only their next moves.
 
 Nothing in this view moves from note to note: only the words scroll. **←** and **→** go to the previous and next note, **F**
 is Fixed, **W** is Still wrong, **Space** plays and pauses, and **Ctrl+Z** undoes (`useKeys.ts`). None of them do anything

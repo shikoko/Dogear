@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use crate::error::{Error, Result};
 use crate::fix_files::{set_aside, stamp_of};
+use crate::moves;
 use crate::note::{Again, Note, Status};
 use crate::page::for_claude;
 use crate::plans::write_guide_beside;
@@ -88,7 +89,9 @@ pub(crate) fn write_page(folder: &Path, note: &Note) -> Result<()> {
 /// While it's your turn.
 pub(crate) fn change_in(folder: &Path, change: impl FnOnce(&mut Note)) -> Result<Note> {
     let mut note = read(folder)?;
+    let before = moves::before(folder, &mut note);
     change(&mut note);
+    moves::after(before, &mut note);
     write(folder, &note)?;
     Ok(note)
 }
@@ -175,6 +178,8 @@ impl Store {
             note.status = Status::Fixed;
             note.fixed_at = Local::now().to_rfc3339();
         })?;
+        // If it can't be counted, it's still fixed. The statistics say what's wrong.
+        let _ = self.fixed();
         Ok(())
     }
 
@@ -270,11 +275,6 @@ impl Store {
         // The names start with the date and time.
         notes.sort_by(|a, b| b.id.cmp(&a.id));
         notes
-    }
-
-    /// To the Recycle Bin, so it can be brought back.
-    pub fn bin(&self, project: &str, id: &str) -> Result<()> {
-        bin(&self.folder(project, id)?)
     }
 }
 
