@@ -7,6 +7,8 @@ const MINUTES = 60;
 export const FOR_AN_AI = 15 * MINUTES;
 /** The first copy can take a while on a slow line. */
 export const FOR_DOGEAR = 60 * MINUTES;
+/** How long what an AI sent is there for its notes, from when it got the link. The tools say so (mcp/cloud.rs). */
+export const KEPT = 24 * 60 * MINUTES;
 
 async function link(env: Env, key: string, seconds: number, method: string, headers: Record<string, string>) {
   const url = `${env.FILES_AT}/${key.split("/").map(encodeURIComponent).join("/")}?X-Amz-Expires=${seconds}`;

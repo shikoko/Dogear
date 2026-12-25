@@ -194,6 +194,33 @@ fn only_what_you_turned_on_goes_there_and_answers_come_back() {
 }
 
 #[test]
+fn a_picture_of_several_fixes_is_sent_once_and_every_note_has_it() {
+    let Some(mut there) = There::start() else { return };
+    let here = Here::new();
+    let notes = ["The door is stuck", "The door is green", "The door creaks"].map(|text| here.note("Town", text));
+    let mut copying = there.copying();
+    let first = here.round(&mut copying, &["Town"]);
+    let after = here.folder.path().join("after.png");
+    picture(&after, 2);
+    let name = send(&mut there, &after);
+    let fixed = |id: &String| json!({ "note": format!("Town/{id}"), "fix": "Another door", "after_picture": name });
+    there.ai("ready_to_check", &json!({ "notes": notes[..2].iter().map(fixed).collect::<Vec<_>>() }));
+    let answered = here.round(&mut copying, &["Town"]);
+    let has = |id: &String| fs::read(here.store.folder("Town", id).unwrap().join("fix.png")).ok();
+    let picture = fs::read(&after).ok();
+    assert_eq!((has(&notes[0]), has(&notes[1]), has(&notes[2])), (picture.clone(), picture.clone(), None));
+
+    // One is fixed, and the picture is still there for another.
+    here.store.close("Town", &notes[0]).unwrap();
+    here.round(&mut copying, &["Town"]);
+    there.ai("ready_to_check", &json!({ "notes": [fixed(&notes[2])] }));
+    let last = here.round(&mut copying, &["Town"]);
+    assert_eq!(has(&notes[2]), picture);
+    // The fixed note took its own picture and a small copy of this one with it, and the third note has another small one.
+    assert_eq!(last.used + first.used / 3, answered.used);
+}
+
+#[test]
 fn how_a_plans_command_went_is_there_without_all_it_printed() {
     let Some(mut there) = There::start() else { return };
     let here = Here::new();

@@ -35,7 +35,11 @@ impl Both {
         let picture = |name: &str| format!("Town/{}/{name}", self.id);
         let files = BTreeMap::from([(picture("picture.png"), 14_000_000), (picture("picture.png.small.jpg"), 200_000)]);
         let message = json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": with });
-        let question = Question { message, code: "c0de".into(), fresh: "fresh".into(), files };
+        let coming = BTreeMap::from([
+            ("fresh-1.png".to_string(), (Utc::now() + TimeDelta::minutes(5)).timestamp_millis()),
+            ("fresh-2.png".to_string(), 1_798_172_760_000),
+        ]);
+        let question = Question { message, code: "c0de".into(), fresh: "fresh".into(), files, coming };
         answer(self.there.root().to_path_buf(), question).unwrap()
     }
 
@@ -69,7 +73,8 @@ fn an_agent_starts_there_as_anywhere_and_is_told_what_is_different() {
     assert!(!answer.to_string().contains("full path"), "{answer:#}");
     // Something that isn't a question has no answer.
     let message = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-    let question = Question { message, code: "a".into(), fresh: "b".into(), files: BTreeMap::new() };
+    let question =
+        Question { message, code: "a".into(), fresh: "b".into(), files: BTreeMap::new(), coming: BTreeMap::new() };
     assert!(super::answer(both.there.root().to_path_buf(), question).unwrap().answer.is_none());
 }
 
@@ -107,9 +112,11 @@ fn pictures_and_files_have_a_stand_in() {
 fn a_fix_is_sent_with_its_picture_and_dogear_has_it_too() {
     let both = Both::new();
     both.catch_up(&both.call("read_note", &json!({ "note": both.id })).2);
-    let (_, words, reply) = both.call("send_files", &json!({ "files": [{ "name": "after.PNG", "size": 11 }] }));
-    assert!(words.contains("after.PNG as `fresh-0.png`") && words.contains("\"c0de-0-\""), "{words}");
-    assert_eq!(reply.wanted, [Wanted::Room { name: "fresh-0.png".into(), size: 11 }]);
+    let (_, words, reply) = both.call("send_files", &json!({ "files": [{ "name": "My (door).PNG", "size": 11 }] }));
+    assert!(words.contains("My (door).PNG as `fresh-0-my-door.png`") && words.contains("\"c0de-0-\""), "{words}");
+    let day = (Utc::now() + TimeDelta::hours(24)).format("The files stay here until %Y-%m-%d ").to_string();
+    assert!(words.contains(&day), "{words}");
+    assert_eq!(reply.wanted, [Wanted::Room { name: "fresh-0-my-door.png".into(), size: 11 }]);
     for file in [json!({ "name": "a.exe", "size": 9 }), json!({ "name": "a.mp4", "size": 60_000_000 })] {
         assert!(!both.call("send_files", &json!({ "files": [file] })).0);
     }
@@ -127,6 +134,40 @@ fn a_fix_is_sent_with_its_picture_and_dogear_has_it_too() {
     let listed = both.pc.one("Town", &both.id).unwrap();
     assert_eq!((listed.note.status, listed.note.fix.as_str()), (Status::Check, "Moved the bench"));
     assert_eq!(fs::read(listed.folder.join("fix.png")).unwrap(), PNG);
+}
+
+#[test]
+fn each_reason_a_file_isnt_there_has_its_own_words() {
+    let both = Both::new();
+    let sent = both.folder.path().join("cloud/sent");
+    fs::create_dir_all(&sent).unwrap();
+    fs::write(sent.join("fresh-3.mp4"), crate::after::tests::mp4(b"hvc1", 100)).unwrap();
+    for (name, why) in [
+        ("fresh-1.png", "\"fresh-1.png\" hasn't come yet. Send it with its link, which works until "),
+        ("fresh-2.png", "\"fresh-2.png\" never came, and its link stopped working at 04:26 UTC."),
+        ("fresh-9.png", "There's no file called \"fresh-9.png\" here."),
+        ("../notes/settings.json", "There's no file called"),
+    ] {
+        let fixed = json!({ "notes": [{ "note": both.id, "fix": "Moved the bench", "after_picture": name }] });
+        let (worked, words, reply) = both.call("ready_to_check", &fixed);
+        assert!(!worked && words.starts_with(why) && reply.done.is_empty(), "{words}");
+    }
+    let fixed = json!({ "notes": [{ "note": both.id, "fix": "Moved the bench", "after_video": "`fresh-3.mp4`" }] });
+    let (_, words, _) = both.call("ready_to_check", &fixed);
+    assert!(words.starts_with("Dogear can't play \"fresh-3.mp4\": its video isn't H.264"), "{words}");
+}
+
+#[test]
+fn what_a_file_is_called_fits_in_its_name() {
+    for (name, called) in [
+        ("The Well.mp4", "-the-well"),
+        ("../a/b.png", "-b"),
+        ("Брунар.png", ""),
+        (".png", "-png"),
+        (&format!("{} b.png", "a".repeat(39)), &format!("-{}", "a".repeat(39))),
+    ] {
+        assert_eq!(short(name), called, "{name}");
+    }
 }
 
 #[test]

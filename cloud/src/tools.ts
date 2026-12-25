@@ -2,6 +2,7 @@
 // files in a folder, so they're put in one that's only in memory, and what it changed is read back from there.
 import { ConsoleStdout, Directory, File, type Inode, OpenFile, PreopenDirectory, WASI } from "@bjorn3/browser_wasi_shim";
 import dogear from "./dogear.wasm";
+import type { Pieces } from "./sent";
 
 export interface Kept {
   text: string;
@@ -22,6 +23,7 @@ export interface Question {
   code: string;
   fresh: string;
   files: Record<string, number>;
+  coming: Record<string, number>;
 }
 
 export interface Ran {
@@ -42,6 +44,15 @@ class Dated extends File {
     const about = super.stat();
     about.mtim = BigInt(this.at) * 1_000_000n;
     return about;
+  }
+}
+
+/** One that an AI sent. */
+class Sent extends Dated {
+  constructor(pieces: Pieces) {
+    super(new Uint8Array(), Date.now());
+    // The library only asks how long it is, and for slices of it. Dogear never writes in one.
+    this.data = pieces as unknown as Uint8Array;
   }
 }
 
@@ -68,14 +79,12 @@ function* filesIn(folder: Directory, path = ""): Generator<[string, File]> {
 /** Dogear writes a note's page and how to write a plan for AIs that read the files. Here nobody can. */
 const isKept = (path: string) => /(^|\/)note\.json$|\/plans\/[^/]+\.(md|json)$/.test(path) && !path.endsWith("/how-to-write-one.md");
 
-export function run(texts: Map<string, Kept>, sent: Map<string, Uint8Array>, question: Question): Ran {
+export function run(texts: Map<string, Kept>, sent: Map<string, Pieces>, question: Question): Ran {
   const notes = new Directory(new Map());
   const uploads = new Directory(new Map());
   for (const [path, { text, at }] of texts) put(notes, path, new Dated(new TextEncoder().encode(text), at));
-  for (const [name, bytes] of sent) put(uploads, name, new Dated(bytes, Date.now()));
-  // The one place that has them, so that the pieces aren't in memory twice.
+  for (const [name, pieces] of sent) put(uploads, name, new Sent(pieces));
   const names = new Map([...uploads.contents].map(([name, file]) => [file, name]));
-  sent.clear();
 
   let said = "";
   let problem = "";

@@ -42,7 +42,7 @@ impl Server {
                 }
                 let (picture, video) = (self.after(&answer.picture)?, self.after(&answer.video)?);
                 let here = Answer { picture, video, ..answer.clone() };
-                let note = self.store.ready_to_check(&project, &id, here)?;
+                let note = self.store.ready_to_check(&project, &id, here).map_err(|problem| self.by_name(problem))?;
                 self.did(|| Done::Ready { project: project.clone(), note: Seen::of(&id, &note), answer });
                 Ok(Ready { project, id, branch: note.fix_branch })
             });

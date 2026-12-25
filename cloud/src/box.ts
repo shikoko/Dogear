@@ -4,14 +4,17 @@
 // Dogear does again with the real notes. Until it has, it can't change anything here.
 import { DurableObject } from "cloudflare:workers";
 import { type Env, random, Refused } from "./env";
-import { FOR_AN_AI, FOR_DOGEAR, toDownload, toSend } from "./links";
+import { FOR_AN_AI, FOR_DOGEAR, KEPT, toDownload, toSend } from "./links";
 import { Counter, MOST } from "./room";
+import { look, type Pieces } from "./sent";
 import { type Change, newKey, Shelf } from "./shelf";
 import { type Reply, run, type Wanted } from "./tools";
 
-/** All of the pictures and videos that are checked for one answer have to fit in the server's memory. */
-const AT_ONCE = 60 * 1024 * 1024;
 const SENT = "sent/";
+/** Cloudflare lets a server ask its storage for 1,000 things in one call, and a video takes up to three. */
+const MOST_AT_ONCE = 300;
+/** An hour more than Dogear's links work, for a file that's still on its way then. */
+const LATE = 60 * 60;
 
 export interface News {
   /** Changes with everything that's changed here. */
@@ -66,13 +69,13 @@ export class Box extends DurableObject<Env> {
   /** An AI's message, and its answer. Null if it wants none. */
   async ask(message: Message, by: string): Promise<unknown> {
     try {
-      const sent = message.params?.name === "ready_to_check" ? await this.fetchSent(message) : new Map<string, Uint8Array>();
+      const { sent, coming } = await this.lookAtSent(message);
       // Nothing waits from here until what changed is saved, so nothing comes in between.
-      const question = { message, code: random(), fresh: random().slice(0, 12), files: this.shelf.sizes() };
+      const question = { message, code: random(), fresh: random().slice(0, 12), files: this.shelf.sizes(), coming };
       const { reply, texts, taken } = run(this.shelf.texts(), sent, question);
       this.ctx.storage.transactionSync(() => {
         for (const [path, text] of texts) this.shelf.write(path, text, "cloud");
-        for (const [path, name] of taken) this.shelf.keep(path, SENT + name, "cloud");
+        this.shelf.share([...taken].map(([path, name]) => ({ path, key: SENT + name })), "cloud");
         for (const did of reply.done) this.ctx.storage.sql.exec("INSERT INTO done (did) VALUES (?)", JSON.stringify(did));
         if (texts.size + taken.size + reply.done.length) this.changed();
         this.say("asked", JSON.stringify({ by, at: new Date().toISOString() }));
@@ -85,21 +88,34 @@ export class Box extends DurableObject<Env> {
     }
   }
 
-  /** The files an AI sent that it now has an answer with. Dogear's code says what's wrong if one isn't there. */
-  private async fetchSent(message: Message): Promise<Map<string, Uint8Array>> {
-    const notes = message.params?.arguments?.notes;
+  /**
+   * The files an AI sent that it now has an answer with. For one that hasn't come, `coming` has when its link stops
+   * working. Dogear's code says what's wrong with each.
+   */
+  private async lookAtSent(message: Message): Promise<{ sent: Map<string, Pieces>; coming: Record<string, number> }> {
+    const sent = new Map<string, Pieces>();
+    const coming: Record<string, number> = {};
+    const notes = message.params?.name === "ready_to_check" ? message.params.arguments?.notes : [];
     const named = (Array.isArray(notes) ? notes : []).flatMap((note) => [note?.after_picture, note?.after_video]);
-    const names = named.filter((it) => typeof it === "string").map((it) => it.trim().replace(/^[`"]+|[`"]+$/g, ""));
-    const wanted = [...new Set(names)].filter((name) => this.shelf.promised(SENT + name) !== undefined);
-    const size = wanted.reduce((sum, name) => sum + (this.shelf.promised(SENT + name) ?? 0), 0);
-    if (size > AT_ONCE) throw new Refused("These pictures and videos are over 60 MB together. Give fewer notes in one call.");
-    this.counter.count({ reads: wanted.length });
-    const sent = new Map<string, Uint8Array>();
-    for (const name of wanted) {
-      const file = await this.env.FILES.get(SENT + name);
-      if (file && file.size === this.shelf.promised(SENT + name)) sent.set(name, new Uint8Array(await file.arrayBuffer()));
+    const texts = named.filter((it) => typeof it === "string").map((it) => it.trim().replace(/^[`"]+|[`"]+$/g, ""));
+    const names = [...new Set(texts)];
+    if (names.length > MOST_AT_ONCE) {
+      throw new Refused(`One call can have ${MOST_AT_ONCE} pictures and videos. Nothing is saved: give fewer notes at once.`);
     }
-    return sent;
+    await Promise.all(
+      names.map(async (name) => {
+        const promised = this.shelf.promised(SENT + name);
+        if (!promised) return;
+        const pieces = await look(promised.size, async (offset, length) => {
+          this.counter.count({ reads: 1 });
+          const file = await this.env.FILES.get(SENT + name, { range: { offset, length } });
+          return file?.size === promised.size ? new Uint8Array(await file.arrayBuffer()) : undefined;
+        });
+        if (pieces) sent.set(name, pieces);
+        else coming[name] = promised.until - (KEPT - FOR_AN_AI) * 1000;
+      }),
+    );
+    return { sent, coming };
   }
 
   /** Puts the links and pictures where Dogear's code left a stand-in for them. */
@@ -115,7 +131,7 @@ export class Box extends DurableObject<Env> {
 
   private async filling(wanted: Wanted): Promise<string> {
     if (wanted.put === "room") {
-      const key = this.shelf.promise(SENT + wanted.name, wanted.size, FOR_AN_AI);
+      const key = this.shelf.promise(SENT + wanted.name, wanted.size, KEPT);
       if (!key) throw new Refused("The cloud copy is full, so nothing more can be sent. Say what changed without it, with `why_no_after`.");
       this.counter.count({ changes: 1 });
       return toSend(this.env, key, wanted.size, FOR_AN_AI);
@@ -150,7 +166,7 @@ export class Box extends DurableObject<Env> {
   async room({ sizes }: { sizes: number[] }): Promise<{ key: string; link: string }[] | null> {
     if (this.shelf.used() + sizes.reduce((sum, size) => sum + size, 0) > MOST) return null;
     this.counter.count({ changes: sizes.length });
-    const keys = sizes.flatMap((size) => this.shelf.promise(newKey(), size, FOR_DOGEAR) ?? []);
+    const keys = sizes.flatMap((size) => this.shelf.promise(newKey(), size, FOR_DOGEAR + LATE) ?? []);
     await this.tidyLater();
     return Promise.all(keys.map(async (key, at) => ({ key, link: await toSend(this.env, key, sizes[at], FOR_DOGEAR) })));
   }
@@ -167,7 +183,7 @@ export class Box extends DurableObject<Env> {
   async change({ after, set, gone }: { after: number; set: Change[]; gone: string[] }): Promise<{ revision: number } | { behind: true }> {
     const keys = set.flatMap(({ key }) => key ?? []);
     this.counter.count({ reads: keys.length });
-    const came = await Promise.all(keys.map(async (key) => (await this.env.FILES.head(key))?.size === this.shelf.promised(key)));
+    const came = await Promise.all(keys.map(async (key) => (await this.env.FILES.head(key))?.size === this.shelf.promised(key)?.size));
     if (came.includes(false)) throw new Refused("Not all of a file came. Send it again.");
     const { sql } = this.ctx.storage;
     const revision = this.ctx.storage.transactionSync(() => {

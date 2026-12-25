@@ -8,6 +8,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use chrono::{DateTime, TimeDelta, Utc};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::ContentBlock;
 use rmcp::service::{RxJsonRpcMessage, TxJsonRpcMessage, serve_directly};
@@ -26,9 +27,13 @@ use crate::turns::lock;
 /// The folder with what the AI sent, beside the notes'.
 const SENT: &str = "sent";
 const ENDINGS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "mp4", "webm"];
-/// The server has to hold all of a picture or video to check it, and has 128 MB in all.
+/// The tools say so too (inputs.rs).
 const LARGEST: u64 = 50 * 1024 * 1024;
 const AT_ONCE: usize = 40;
+/// How long the server has what the AI sent (cloud/src/links.ts).
+const KEPT: TimeDelta = TimeDelta::hours(24);
+/// The most of a file's own name that's in the name it gets.
+const LONGEST: usize = 40;
 const A_MEGABYTE: f64 = 1024.0 * 1024.0;
 
 /// One message from an AI, and what the server knows.
@@ -40,6 +45,9 @@ pub struct Question {
     pub fresh: String,
     /// The size of each file in the cloud copy, by its project, note and name.
     pub files: BTreeMap<String, u64>,
+    /// The files in this message that got a link and haven't come, with when it stops working, in milliseconds.
+    #[serde(default)]
+    pub coming: BTreeMap<String, i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -66,6 +74,7 @@ pub(super) struct Cloud {
     code: String,
     fresh: String,
     files: BTreeMap<String, u64>,
+    coming: BTreeMap<String, i64>,
     wanted: Mutex<Vec<Wanted>>,
     done: Mutex<Vec<Done>>,
 }
@@ -82,6 +91,7 @@ pub fn answer(root: PathBuf, question: Question) -> error::Result<Reply> {
         code: question.code,
         fresh: question.fresh,
         files: question.files,
+        coming: question.coming,
         wanted: Mutex::default(),
         done: Mutex::default(),
     });
@@ -191,9 +201,11 @@ impl Cloud {
         if asked.files.is_empty() || asked.files.len() > AT_ONCE {
             return Err(Error::said(format!("Send 1 to {AT_ONCE} files at once.")));
         }
-        let mut words =
-            "Send each file as it is, within 15 minutes. Then give the name after \"as\" to `ready_to_check`.\n"
-                .to_string();
+        let mut words = format!(
+            "Send each file as it is, within 15 minutes. Then give the name after \"as\" to `ready_to_check`, for every note \
+             it's about. The files stay here until {} UTC.\n",
+            (Utc::now() + KEPT).format("%Y-%m-%d %H:%M")
+        );
         for (number, file) in asked.files.iter().enumerate() {
             let ending = Path::new(file.name.trim()).extension().and_then(|ending| ending.to_str()).unwrap_or_default();
             let ending = ending.to_lowercase();
@@ -204,11 +216,39 @@ impl Cloud {
                 let most = megabytes(LARGEST);
                 return Err(Error::said(format!("\"{}\" has to have something in it, and {most} at most.", file.name)));
             }
-            let name = format!("{}-{number}.{ending}", self.fresh);
+            let name = format!("{}-{number}{}.{ending}", self.fresh, short(file.name.trim()));
             let link = self.stand_in(Wanted::Room { name: name.clone(), size: file.size });
             let _ = write!(words, "\n- {} as `{name}`: `curl -fT <the file> \"{link}\"`", file.name.trim());
         }
         Ok(words)
+    }
+}
+
+/// What a file is called, in a way that fits in a link and in a note's answer: "-the-well". The AI knows it by that.
+fn short(name: &str) -> String {
+    let stem = Path::new(name).file_stem().and_then(|stem| stem.to_str()).unwrap_or_default().to_lowercase();
+    let words: Vec<_> =
+        stem.split(|letter: char| !letter.is_ascii_alphanumeric()).filter(|it| !it.is_empty()).collect();
+    let words: String = words.join("-").chars().take(LONGEST).collect();
+    if words.is_empty() { words } else { format!("-{}", words.trim_end_matches('-')) }
+}
+
+/// Why a file that an answer names isn't there.
+fn missing(name: &str, until: Option<i64>) -> String {
+    let Some(until) = until.and_then(DateTime::from_timestamp_millis) else {
+        return format!(
+            "There's no file called \"{name}\" here. Give the name that `send_files` gave after \"as\". What you send stays for \
+             a day, or until the notes that have it are fixed. After that, send it again."
+        );
+    };
+    let at = until.format("%H:%M");
+    if Utc::now() < until {
+        format!(
+            "\"{name}\" hasn't come yet. Send it with its link, which works until {at} UTC, and only for a file of exactly \
+             the size you said. Then give this note again."
+        )
+    } else {
+        format!("\"{name}\" never came, and its link stopped working at {at} UTC. Get a new one with `send_files`.")
     }
 }
 
@@ -227,7 +267,8 @@ impl Server {
     }
 
     /// Gives links to send pictures and videos of your fixes to, one for each file, before you call `ready_to_check`
-    /// with them. The links work for 15 minutes, for a file of exactly the size you say.
+    /// with them. The links work for 15 minutes, for a file of exactly the size you say. What you sent stays for a day,
+    /// and any number of notes can have it, so send each file once. One call of `ready_to_check` can have 300 files.
     #[tool(annotations(
         title = "Send pictures and videos of a fix",
         read_only_hint = false,
@@ -259,18 +300,27 @@ impl Server {
 
     /// Where a picture or a video of a fix is. In the cloud copy the AI only has the name of what it sent.
     pub(super) fn after(&self, named: &str) -> error::Result<String> {
-        if self.cloud.is_none() || named.trim().is_empty() {
-            return Ok(named.into());
-        }
+        let Some(cloud) = self.cloud.as_ref().filter(|_| !named.trim().is_empty()) else { return Ok(named.into()) };
         let name = named.trim().trim_matches(['`', '"']);
-        let path = self.store.root().with_file_name(SENT).join(name);
+        let path = self.sent().join(name);
         if !is_plain(name) || !path.is_file() {
-            return Err(Error::said(format!(
-                "There's no file called \"{named}\" here. Send it first: `send_files` gives a link for it, and the name to \
-                 give here."
-            )));
+            return Err(Error::said(missing(name, cloud.coming.get(name).copied())));
         }
         Ok(path.display().to_string())
+    }
+
+    /// What's wrong with a file, with the name the AI knows it by.
+    pub(super) fn by_name(&self, problem: Error) -> Error {
+        match problem {
+            Error::Said(words) if self.cloud.is_some() => {
+                Error::said(words.replace(&self.sent().join("").display().to_string(), ""))
+            }
+            other => other,
+        }
+    }
+
+    fn sent(&self) -> PathBuf {
+        self.store.root().with_file_name(SENT)
     }
 }
 

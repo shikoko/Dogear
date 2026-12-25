@@ -329,6 +329,10 @@ it. How it works:
 - Of a command that ran from a plan, only the words that `read_results` gives are sent. All it printed stays on the PC.
 - An AI in the cloud can't open files on the PC, so it has two more tools: `get_files` gives links to download, and
   `send_files` gives links to send an After picture or video to. The links go straight to R2 and work for 15 minutes.
+- What an AI sent stays for a day, and any number of notes can have it. It's stored once, and deleted with the last note that
+  has it (`cloud/src/shelf.ts`). To check a file, only the pieces that say what it is are fetched (`cloud/src/sent.ts`). So an
+  answer can be about many large videos, though the server has little memory. One answer can have 300 files.
+- Each file that's missing or can't be played only holds up its own note, and the AI is told which file it is and why.
 - It stays within what's free: 9 of the 10 GB, and 90% of the free reads and changes in a month (`cloud/src/room.ts`).
 - An AI signs in with OAuth, and the page asks for the code from the settings (`cloud/src/consent.ts`).
 - `cloud.json`, beside the notes, has which projects are copied and where. What's secret is in Windows' password store.
@@ -408,10 +412,11 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
-- Pictures, videos and answers through the cloud copy, with the real Claude. Bogdan set it up on 2026-12-25 with their own
-  Cloudflare account, and Claude listed the notes through its connector. The rest was tried with Cloudflare's own program for
-  running servers on a computer, with a stand-in for its API and for its storage's address, and with an AI that signs in as
-  Claude does. On GitHub's Windows machine the real app sets it up, copies a project and deletes it, with the same stand-in.
+- One video for several notes through the real cloud copy. Bogdan set the copy up on 2026-12-25 with their own Cloudflare
+  account, and Claude sent labels, 57 fixes and a test plan through its connector. Sharing a video was tried with
+  Cloudflare's own program for running servers on a computer, with a stand-in for its API and for its storage's address, and
+  with an AI that signs in as Claude does. On GitHub's Windows machine the real app sets it up, copies a project and deletes
+  it, with the same stand-in.
 - Turning the cloud copy off with a real Cloudflare account, and its server being replaced after an update of Dogear.
 - Claude using Dogear over MCP in a real session on Bogdan's PC, from "check Dogear" to a note that's ready to check. In the
   cloud, Claude Code connected and listed the tools, without a session. On GitHub's Windows machine, a small program answers

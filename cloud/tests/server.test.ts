@@ -92,7 +92,7 @@ describe.skipIf(!built)("the cloud copy's server", () => {
     const { text } = await ai.call("send_files", { files: [{ name: "after.png", size: bytes.length }] });
     const [, name, link] = /as `([^`]+)`: .* "([^"]+)"/.exec(text) ?? [];
     const fixed = { notes: [{ note: NOTE, fix: "Moved the bench", after_picture: name }], branch: "fix/door" };
-    expect((await ai.call("ready_to_check", fixed)).text).toContain("There's no file");
+    expect((await ai.call("ready_to_check", fixed)).text).toContain(`"${name}" hasn't come yet`);
     expect((await fetch(link, { method: "PUT", body: Buffer.concat([bytes, bytes]) })).status).toBe(403);
     expect((await fetch(link, { method: "PUT", body: bytes })).status).toBe(200);
     expect((await ai.call("ready_to_check", fixed)).text).toContain("now under Check this");
