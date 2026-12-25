@@ -1,6 +1,6 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
-// note with the shortcut, takes the note from New to Fixed, and goes through a test plan. An AI answers the
-// note over MCP on the way, and Claude Code is connected and disconnected, if it's installed.
+// note with the shortcut, takes the note from New to Fixed, goes through a test plan and runs its commands. An AI
+// answers the note over MCP on the way, and Claude Code is connected and disconnected, if it's installed.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startAi } from "./ai.mjs";
+import { commandSteps } from "./commands.mjs";
 import { startSession } from "./webdriver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -215,6 +216,7 @@ const steps = {
       throw new Error(JSON.stringify({ made, plan }, null, 2));
     }
   },
+  ...commandSteps({ app, press, until, binary, notes, project, window: { title: TITLE, pid: recorded.pid } }),
   "keeps the whole note when the app closes right after the shortcut": async () => {
     press("{F15}", TITLE);
     await until("Recording again", async () => (await ask("overview")).recording?.title === TITLE);

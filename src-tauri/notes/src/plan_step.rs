@@ -236,6 +236,25 @@ mod tests {
     }
 
     #[test]
+    fn a_command_to_run_is_only_what_its_line_says() {
+        let steps = steps(
+            "- Pull and build. It ends well\n  Do: Get the newest code: `go 1`\n  Run: git pull && echo __a__ [note: x]\n  goes on\n  \
+             Run: `npm run build`\n  ```\n  two\n  ```\n  Run:\n- See the\n  Run: a > b\n\nRun: c",
+        );
+        assert_eq!(
+            parts(&steps[0]),
+            [
+                "do get the newest code [\"go 1\"]",
+                "run  [\"git pull && echo __a__ [note: x]\"]",
+                "do goes on",
+                "run  [\"npm run build\"]",
+            ]
+        );
+        assert_eq!((steps[0].note.as_str(), steps[0].commands.join("/").as_str()), ("", "two"));
+        assert_eq!((steps[0].title.as_str(), parts(&steps[1])), ("", vec!["run  [\"a > b\"]".to_string()]));
+    }
+
+    #[test]
     fn what_you_should_see_is_found_and_the_step_keeps_its_answer() {
         let words = "Go to the well and lower the bucket. It comes up full";
         let steps =

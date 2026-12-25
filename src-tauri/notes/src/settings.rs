@@ -34,6 +34,8 @@ pub struct Settings {
     pub apps: Vec<AppRule>,
     /// What you call a project, by the name of its folder. The folder keeps its name, as an AI may have been told it.
     pub names: BTreeMap<String, String>,
+    /// Where each project's code is on this PC, by the name of its folder here. A test plan's commands run there.
+    pub folders: BTreeMap<String, String>,
     /// Look for new versions of Dogear by itself.
     pub auto_update: bool,
     /// Get betas too. Until you choose, a beta gets betas and a release doesn't.
@@ -50,6 +52,7 @@ impl Default for Settings {
             paused: false,
             apps: Vec::new(),
             names: BTreeMap::new(),
+            folders: BTreeMap::new(),
             auto_update: true,
             betas: None,
         }

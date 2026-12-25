@@ -3,11 +3,14 @@ import * as api from "./api";
 import { PartDots } from "./dots";
 import { address } from "./lib/address";
 import { copyText } from "./lib/clipboard";
+import { isElsewhere, nextToRun, toRun } from "./lib/runs";
+import { runIfSeen } from "./lib/runIfSeen";
 import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
 import { BoxCommands, StepBoxParts } from "./StepBoxParts";
 import { useKeys } from "./useKeys";
+import { useRuns } from "./useRuns";
 import { Words } from "./Words";
 import "./styles/step-box.css";
 
@@ -29,6 +32,7 @@ interface Props {
 export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged, onClose }: Props) {
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState(false);
+  const { runs, start } = useRuns(plan);
   const steps = stepsOf(plan);
   const step = steps.find((it) => it.key === plan.on);
   const at = step ? steps.indexOf(step) : steps.length;
@@ -38,7 +42,7 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
   const file = checks && (checks.note.markedPicture || checks.note.picture);
   const picture = checks && file ? address(checks, file) : "";
   // The way through a menu, and what to do beside its command, take the box's whole width. The picture is small then.
-  const large = picture && !step?.parts.some((part) => part.what === "menu" || part.what === "do");
+  const large = picture && !step?.parts.some((part) => ["menu", "do", "run"].includes(part.what));
   const wait = step && onlyWait(step);
   const reply = draft ?? plan.answers[plan.on]?.text ?? "";
 
@@ -51,6 +55,7 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
   // Then you're back in the app, to paste it there.
   const command = (text: string) => void copyText(text).then(onClose, (reason: unknown) => setProblem(String(reason)));
   const results = () => void attempt(copyResults(plan).then(() => setCopied(true)));
+  const run = (text: string) => step && void attempt(start(step.key, text));
   const said = () => answer(reply.trim() ? { verdict: "done", text: reply } : { verdict: "skipped" });
 
   const keys: Record<string, () => void> = {
@@ -65,11 +70,18 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
     keys.enter = results;
     if (step) keys.g = () => answer({ verdict: "done" });
   }
+  // Enter never runs anything.
+  const next = step && nextToRun(runs, step);
+  if (next !== undefined) keys.r = () => runIfSeen(() => run(next));
   useKeys(keys);
 
   const place = !step ? "Test plan" : step.kind === "stop" ? "Stop" : placeOf(plan, step);
   const words = step ? titleOf(step) : "That's the whole plan";
+  const branch =
+    runs && step && toRun(step).length > 0 && isElsewhere(runs, plan) && `The code is on ${runs.branch}, and the plan is for ${plan.branch}.`;
   const version = otherVersion && `This is ${otherVersion}, and the plan is for ${plan.version}.`;
+  const folder = runs?.problem && step && toRun(step).length > 0 && "Commands can't run now. Open the notebook to see why.";
+  const alert = problem || folder || branch || version;
   return (
     <>
       <div className="middle">
@@ -107,14 +119,14 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
             </p>
             {step?.again && <small>{step.again}</small>}
             {copied && <small role="status">Copied. Paste it to Claude.</small>}
-            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} onCommand={command} />}
+            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} onCommand={command} runs={runs} onRun={run} />}
           </div>
           {step?.kind === "ask" && <Reply key={step.key} text={reply} onText={onDraft} onSend={said} />}
           {step?.parts.length === 0 && <BoxCommands commands={step.commands} from={1} onCommand={command} />}
         </div>
       </div>
       <footer>
-        {(problem || version) && <span role="alert">{problem || version}</span>}
+        {alert && <span role="alert">{alert}</span>}
         {step?.kind === "step" && (
           <>
             <Key name="Enter" words={fix ? "Fixed" : "Done"} onClick={keys.enter} />

@@ -76,6 +76,9 @@ When Claude builds something, it often gives you a list of things to try. Paste 
 there by itself ([how to write one](docs/test-plans.md)). **Alt+A** shows the step you're on, over your app. Press Enter when
 it works, W to say what's wrong, or 1 to copy the step's command. When you're done, one button copies how it went.
 
+A step can also have a command that Dogear runs for you, like the one that builds your app. You see all of it first, and it
+only runs when you press **Run**. Claude gets what it printed with your results, so you never have to copy a build error.
+
 ### See how it's going
 
 <p align="center">

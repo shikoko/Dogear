@@ -1,6 +1,6 @@
 //! Dogear's own windows.
 
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Window, WindowEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window, WindowEvent};
 
 use crate::error::Result;
 use crate::{icon, note_box};
@@ -36,6 +36,15 @@ pub fn notebook_showing(app: &AppHandle) -> bool {
         .is_some_and(|window| window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false))
 }
 
+pub fn note_showing(app: &AppHandle) -> bool {
+    app.get_webview_window(NOTE).is_some_and(|window| window.is_visible().unwrap_or(false))
+}
+
+/// You can see one of the two.
+pub fn any_showing(app: &AppHandle) -> bool {
+    notebook_showing(app) || note_showing(app)
+}
+
 /// Closing the notebook only hides it: Dogear carries on by the clock. Closing the note box
 /// throws the note away, like Escape. On a screen with another scale, the icon changes too.
 pub fn on_event(window: &Window, event: &WindowEvent) {
@@ -53,7 +62,7 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
 }
 
 /// Left, top, right, bottom, in the screen's own pixels.
-type Edges = (i32, i32, i32, i32);
+pub type Edges = (i32, i32, i32, i32);
 
 /// Where the note box goes: near the bottom left of the window it's about, and always whole
 /// on the screen.
@@ -93,14 +102,26 @@ pub fn show_note(app: &AppHandle, about: Option<Edges>, picture: Option<(u32, u3
         let room = (side(screen.0, screen.2), side(screen.1, screen.3));
         let size = picture.map_or(BOX, |picture| large(picture, room));
         let size = (scaled(size.0), scaled(size.1));
-        let (left, top) = spot(about.unwrap_or(screen), screen, size, scaled(GAP));
-        // Moving to a screen with other scaling resizes a window, so the size comes second.
-        window.set_position(PhysicalPosition::new(left, top))?;
-        window.set_size(PhysicalSize::new(size.0 as u32, size.1 as u32))?;
+        put(&window, spot(about.unwrap_or(screen), screen, size, scaled(GAP)), size)?;
     }
     window.show()?;
     window.set_focus()?;
     Ok(())
+}
+
+fn put(window: &WebviewWindow, (left, top): (i32, i32), size: (i32, i32)) -> Result<()> {
+    // Moving to a screen with other scaling resizes a window, so the size comes second.
+    window.set_position(PhysicalPosition::new(left, top))?;
+    window.set_size(PhysicalSize::new(size.0 as u32, size.1 as u32))?;
+    Ok(())
+}
+
+/// Puts a window of this size in the bottom left corner of the one it's about. What it shows keeps its own distance from
+/// the edges.
+pub fn put_in_corner(window: &WebviewWindow, about: Option<Edges>, size: (f64, f64)) -> Result<()> {
+    let Some((screen, scale)) = screen_of(window.app_handle(), about.unwrap_or_default()) else { return Ok(()) };
+    let size = ((size.0 * scale).round() as i32, (size.1 * scale).round() as i32);
+    put(window, spot(about.unwrap_or(screen), screen, size, 0), size)
 }
 
 pub fn hide_note(app: &AppHandle) {

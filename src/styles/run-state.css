@@ -1,0 +1,27 @@
+/* How a command goes: running, worked, failed or stopped. */
+.is-running .dots.turning {
+  color: var(--accent);
+}
+
+/* From one place to the next, so that every light stays in its row. */
+.turning {
+  animation: turn 1.6s steps(4) infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turning {
+    animation: none;
+  }
+}
+
+.took {
+  flex: none;
+  font: 400 13px/18px var(--mono);
+  color: var(--text-muted);
+}

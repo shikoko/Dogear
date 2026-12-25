@@ -59,7 +59,12 @@ const STEP = {
   again: ["..####.", ".#....#", "#......", "#...###", "#....##", ".#..#.#", "..##..."],
 };
 
-export const StepDots = ({ kind }: { kind: keyof typeof STEP }) => <Dots rows={STEP[kind]} size={18 / 7} />;
+export const StepDots = ({ kind, small = false }: { kind: keyof typeof STEP; small?: boolean }) =>
+  small ? (
+    <Dots rows={STEP[kind].map((row) => row.replaceAll(".", " "))} size={13 / 7} />
+  ) : (
+    <Dots rows={STEP[kind]} size={18 / 7} />
+  );
 
 /**
  * The parts of a step: an arrow for something to do, a command line's sign if it has a command, a pointer for the menu, an
@@ -134,6 +139,31 @@ export const PencilDots = () => (
 export const CircleDots = () => (
   <Dots rows={["  ###  ", " #   # ", "#     #", "#     #", "#     #", " #   # ", "  ###  "]} size={13 / 7} />
 );
+
+/** Starts a command. */
+export const PlayDots = () => <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} />;
+
+export const StopDots = () => <Dots rows={["#####", "#####", "#####", "#####", "#####"]} size={13 / 7} />;
+
+/** A command is running. It turns (run.css). */
+export const RunningDots = ({ small = false }: { small?: boolean }) =>
+  small ? (
+    <Dots rows={STATUS.claude.map((row) => row.replaceAll(".", " "))} size={13 / 7} className="turning" />
+  ) : (
+    <Dots rows={STATUS.claude} size={18 / 7} className="turning" />
+  );
+
+export const FolderDots = () => (
+  <Dots rows={["###    ", "#  ####", "#     #", "#     #", "#     #", "#######"]} size={13 / 7} className="folder" />
+);
+
+export const WarningDots = () => (
+  <Dots rows={["   #   ", "  ###  ", "  # #  ", " ## ## ", " ## ## ", "#######", "### ###"]} size={13 / 7} />
+);
+
+export const UpDots = () => <Dots rows={["   #   ", "  ###  ", " ## ## ", "##   ##"]} size={13 / 7} />;
+
+export const DownDots = () => <Dots rows={["##   ##", " ## ## ", "  ###  ", "   #   "]} size={13 / 7} />;
 
 export const ArrowDots = () => (
   <Dots rows={["   #   ", "    #  ", "     # ", "#######", "     # ", "    #  ", "   #   "]} size={13 / 7} />

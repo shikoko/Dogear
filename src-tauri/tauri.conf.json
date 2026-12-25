@@ -38,6 +38,25 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "theme": "Dark"
+      },
+      {
+        "label": "strip",
+        "title": "Dogear command",
+        "create": false,
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "width": 720,
+        "height": 96,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "theme": "Dark"
       }
     ],
     "security": {

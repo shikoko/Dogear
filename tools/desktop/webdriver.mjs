@@ -120,8 +120,9 @@ class Session {
     const until = Date.now() + timeout;
     for (;;) {
       for (const handle of await this.call("GET", "/window/handles")) {
-        await this.call("POST", "/window", { handle });
-        if (await this.execute("return Boolean(document.querySelector(arguments[0]));", [css]).catch(() => false)) return;
+        // One can close meanwhile: the line over the app is only there for a few seconds.
+        const isThere = await this.call("POST", "/window", { handle }).then(() => true, () => false);
+        if (isThere && (await this.execute("return Boolean(document.querySelector(arguments[0]));", [css]).catch(() => false))) return;
       }
       if (Date.now() > until) throw new Error(`No window has ${css} after ${timeout / 1000} s`);
       await new Promise((resolve) => setTimeout(resolve, 200));

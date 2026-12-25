@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Listed, Running } from "./api";
 import { AnswerBar } from "./AnswerBar";
 import { answerable, checkedAt, copyResults, draftAt, madeOn, stateOf, stepsOf } from "./lib/plans";
+import { nextToRun } from "./lib/runs";
+import { runIfSeen } from "./lib/runIfSeen";
 import { type Answer, answerStep, deletePlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
 import { Reply } from "./Reply";
@@ -9,6 +11,7 @@ import { SoFar } from "./SoFar";
 import { StepList } from "./StepList";
 import { StepWords } from "./StepWords";
 import { useKeys } from "./useKeys";
+import { useRuns } from "./useRuns";
 import { useSameStep } from "./useSameStep";
 import "./styles/open-note.css";
 import "./styles/plan.css";
@@ -33,6 +36,8 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   const [copied, setCopied] = useState("");
   /** What you typed and haven't saved, by the steps' keys. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  const { runs, start } = useRuns(plan);
 
   const steps = stepsOf(plan);
   const step = steps.find((it) => it.key === on) ?? steps.find((it) => it.was.includes(on));
@@ -72,6 +77,8 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
     keys.w = () => setWrong(true);
     if (stateOf(plan, step) !== "open") keys["ctrl+z"] = () => void answer(step, null, false);
   }
+  const next = step && nextToRun(runs, step);
+  if (step && next !== undefined) keys.r = () => runIfSeen(() => void change(start(step.key, next)));
   useKeys(wrong || plan.unreadable ? null : keys);
 
   return (
@@ -106,6 +113,9 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
                 notes={notes}
                 made={madeOn(plan, notes)}
                 running={running}
+                runs={runs}
+                change={change}
+                onRun={(command) => void change(start(step.key, command))}
                 keys={!wrong}
                 onNote={onNote}
                 onStep={go}

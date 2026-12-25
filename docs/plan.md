@@ -38,6 +38,10 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `plan.rs`, `plan_step.rs`, `plan_parts.rs`, `plan_check.rs` | Reads a test plan written in Markdown, what each step says and the menu in it, and tells an agent what's wrong with one |
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
 | `plan_keys.rs`, `plan_answers.rs` | Which step an answer belongs to, also after the agent wrote the step in another way |
+| `run_line.rs`, `runner.rs`, `run_now.rs`, `run_page.rs`, `src/RunCard.tsx`, `src/BoxRuns.tsx` | Runs a step's command when you press Run: what a `Run:` line may say, starting and stopping it, and its card |
+| `printed.rs`, `says_error.rs`, `runs.rs`, `run_words.rs`, `src/Printed.tsx` | What a command printed, the lines that say error, how each one went, and that in words for an agent |
+| `code_folder.rs`, `src/WhereCode.tsx` | The folder a project's commands run in, which you choose once |
+| `strip.rs`, `src/Strip.tsx` | The line over the app you're in when a command ends |
 | `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
 | `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say which ones are ready to check, send a test plan and read how it went |
@@ -195,6 +199,27 @@ steps, the commands, the points to stop at and the questions.
 - `Version:` in the plan is the version to test. The small box says so if the app in front tells Dogear another one, and
   the page does if an older one is running.
 
+**A step's command can run from Dogear,** and Claude gets what it printed. Bogdan chose this from drawings on 2026-12-25, so
+that a build error never has to be copied again.
+
+- Only a `Run:` line in the plan gets the button. A command between backticks is still copied, because it can be for the
+  game's own console, and Dogear can't tell.
+- **It only runs when you press Run, or R,** each time, and all of the command is on the screen first. An AI can't start
+  one. Enter never does, so ticking steps off can't run anything. It runs what was on the screen: if the plan changed
+  meanwhile, it asks you to look again.
+- A command with a character that can't be seen is refused. In the small box a long command is only named, and runs from
+  the notebook.
+- It runs in the project's folder. You choose it once, and Dogear suggests the one the app gives in its live file. A plan
+  can't set it. Dogear says so when the folder is on another branch than the plan.
+- One command runs at a time, in `cmd`, without a window, an answer or administrator rights. It goes on while the notebook is
+  closed. Stop ends it with everything it started, and so does Quit. Dogear doesn't update while one runs.
+- A program that a command leaves open, like a game, stays open.
+- All it printed is in `<name>.printed` beside the plan, up to 20 MB of each. The notebook shows the newest lines while it
+  runs, then the lines that say error, or the last one. **Show all** opens at the first error.
+- When it ends while you're in another app, a line says so for a few seconds. It never takes the keyboard, and `Alt+A`
+  goes to its step.
+- A step isn't ticked off by itself. `read_results` and **Copy results** say how each command went, with its errors.
+
 **An AI can use Dogear by itself,** over MCP. Bogdan asked for it on 2026-12-24, to stop copying things between Dogear and
 Claude. It's connected once, in the settings. After that, "check Dogear" is enough.
 
@@ -339,6 +364,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Choosing and naming a project in the real app, and adding a finished game beside its editor.
 - Test plans in the real app, beyond what GitHub's Windows machine does: Alt+A over a full-screen game, the game back in
   front after a command is copied, and a plan that an agent writes while Dogear is open.
+- A step's command on Bogdan's PC: `git pull`, the game's build and its errors, choosing the folder in Windows' own window,
+  and the line over a full-screen game when it ends. GitHub's Windows machine tries small commands.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.
 
 ## Checking from Linux

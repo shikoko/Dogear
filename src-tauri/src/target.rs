@@ -10,7 +10,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconFromResourceEx, DestroyIcon, GetForegroundWindow, GetWindowThreadProcessId, HICON, ICON_BIG, IsIconic,
-    IsWindow, LR_DEFAULTCOLOR, SendMessageW, SetForegroundWindow, WM_SETICON,
+    IsWindow, LR_DEFAULTCOLOR, SW_SHOWNOACTIVATE, SendMessageW, SetForegroundWindow, ShowWindow, WM_SETICON,
 };
 use windows::core::PWSTR;
 use windows_capture::window::Window;
@@ -116,6 +116,11 @@ pub fn bring_back(hwnd: isize) {
     if showing(hwnd) {
         let _ = unsafe { SetForegroundWindow(handle(hwnd)) };
     }
+}
+
+/// Shows one of Dogear's own windows, and leaves the keyboard to the app in front.
+pub fn show_quietly(hwnd: isize) {
+    let _ = unsafe { ShowWindow(handle(hwnd), SW_SHOWNOACTIVATE) };
 }
 
 /// Gives one of Dogear's own windows the icon that the taskbar shows for it, which Tauri leaves

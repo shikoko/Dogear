@@ -13,6 +13,8 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
 - **Notes are plain files** in `%USERPROFILE%\Dogear` (`DOGEAR_HOME` changes it, for trying things). Not in AppData: a
   session of the Claude app sees its own private copy of that.
 - **Claude never closes a note.** It sets `status` to `check`; the user decides `fixed`.
+- **A test plan's command only runs when the user presses Run,** each time, with the whole command in view. An AI can write
+  one in a plan, but can never start it, and there's no MCP tool for that. Only the user chooses the folder it runs in.
 - **An AI can use the notes by itself, over MCP** (`dogear.exe mcp`). It runs on the user's PC and has no AI and no key of its
   own. Whatever an AI has to know is in the server's own words, so that it works with any AI and not only Claude.
 - **Built like Tributary** (`shikoko/tributary`): Tauri 2, Rust, React and TypeScript.

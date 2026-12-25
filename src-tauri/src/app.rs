@@ -4,14 +4,15 @@ use tauri::Manager;
 
 use crate::state::Dogear;
 use crate::{
-    commands, connect, follow, icon, note_box, notes, plan_page, settings, shortcut, step_box, told, tray, updates,
-    windows,
+    commands, connect, follow, icon, note_box, notes, plan_page, run_page, settings, shortcut, step_box, told, tray,
+    updates, windows,
 };
 
 pub fn run() {
     let app = tauri::Builder::default()
         // First, so a second copy does nothing but bring up the one that's running.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_notebook(app)))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -60,6 +61,15 @@ pub fn run() {
             plan_page::told_results,
             plan_page::delete_plan,
             plan_page::plan_guide,
+            run_page::runs,
+            run_page::run_command,
+            run_page::stop_command,
+            run_page::printed,
+            run_page::open_printed,
+            run_page::run_in_words,
+            run_page::use_folder,
+            run_page::choose_folder,
+            run_page::told_run,
             updates::check_for_update,
             updates::restart_to_update,
             updates::set_auto_update,
@@ -70,6 +80,7 @@ pub fn run() {
             icon::fit(app.handle());
             shortcut::settle(app.handle());
             show_pictures(app)?;
+            app.state::<Dogear>().store.nothing_runs();
             // Apps only say where you are if this is there. Dogear works without it.
             if let Some(live) = told::live_folder() {
                 let _ = std::fs::create_dir_all(live);

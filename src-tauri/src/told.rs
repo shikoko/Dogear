@@ -53,13 +53,24 @@ pub fn by(live: &Path, pid: u32) -> Told {
 
 /// The version each app says it is, by its process id, for the ones that are running and say it.
 pub fn versions(live: &Path) -> Vec<(u32, String)> {
+    let versions = all(live).into_iter().map(|(pid, said)| (pid, version_of(&said)));
+    versions.filter(|(_, version)| !version.is_empty()).collect()
+}
+
+/// The folder each running app says it's made in.
+pub fn folders(live: &Path) -> Vec<(u32, PathBuf)> {
+    let folder = |said: &Map<String, Value>| Some(PathBuf::from(said.get("folder")?.as_str()?));
+    all(live).into_iter().filter_map(|(pid, said)| Some((pid, folder(&said)?))).collect()
+}
+
+/// What every running app says now.
+fn all(live: &Path) -> Vec<(u32, Map<String, Value>)> {
     let files = fs::read_dir(live).into_iter().flatten().flatten().map(|file| file.path());
     files
         .filter(|path| path.extension().is_some_and(|ending| ending == "json"))
         .filter_map(|path| {
             let pid = path.file_stem()?.to_str()?.parse().ok()?;
-            let version = version_of(&said_again(&path).ok()??);
-            (!version.is_empty()).then_some((pid, version))
+            Some((pid, said_again(&path).ok()??))
         })
         .collect()
 }
@@ -133,7 +144,7 @@ fn end_of(path: &Path) -> Result<String, String> {
 }
 
 /// The branch that's checked out in this folder, or in one it's inside.
-fn branch(folder: &Path) -> Result<String, String> {
+pub fn branch(folder: &Path) -> Result<String, String> {
     let git = folder.ancestors().map(|folder| folder.join(".git")).find(|git| git.exists());
     let mut git = git.ok_or_else(|| format!("there's no git in {}", folder.display()))?;
     // In a worktree it's a file that says where the real one is.
@@ -224,6 +235,9 @@ mod tests {
         fs::write(live.path().join("44.json"), r#"{ "vers"#).unwrap();
         fs::write(live.path().join("45.tmp"), r#"{ "version": "2" }"#).unwrap();
         assert_eq!(versions(live.path()), [(PID, "1.4".to_string())]);
+        fs::write(live.path().join("43.json"), r#"{ "folder": "D:\\Town" }"#).unwrap();
+        assert_eq!(folders(live.path()), [(43, PathBuf::from("D:\\Town"))]);
+        fs::remove_file(live.path().join("43.json")).unwrap();
         // Left behind by an app that stopped.
         let file = File::options().write(true).open(live.path().join("42.json")).unwrap();
         file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();

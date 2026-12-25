@@ -266,6 +266,10 @@ pub fn restart_to_update(app: AppHandle) -> Result<()> {
     if lock(&dogear.pending).is_some() {
         return Err(Error::said("You're writing a note. Save it or throw it away first."));
     }
+    let command = dogear.command.command();
+    if !command.is_empty() {
+        return Err(Error::said(format!("`{command}` is still running. Stop it, or wait until it ends.")));
+    }
     // A note that's being saved gets its picture and clip.
     let _saved = dogear.saving.all_saved();
     let ready = lock(&dogear.updates.0).take();

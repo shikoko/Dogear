@@ -1,5 +1,6 @@
 //! What goes back to your coding agent: how a test plan went, in words, and the notes that go with it.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
@@ -9,6 +10,8 @@ use crate::note::Status;
 use crate::plan::{Kind, Section, Step};
 use crate::plan_answers::{Answer, Verdict};
 use crate::plans::ListedPlan;
+use crate::run_words;
+use crate::runs::{commands, run_of};
 use crate::store::{Listed, Store};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -38,12 +41,24 @@ impl Store {
             return Err(Error::said(plan.unreadable));
         }
         let notes: Vec<_> = self.list().into_iter().filter(|note| note.project == project).collect();
-        Ok(results(&plan, &notes))
+        Ok(results(&plan, &notes, &self.runs_in_words(&plan)))
+    }
+
+    /// How a step's commands went, by the step's key. Only for steps with one you ran.
+    fn runs_in_words(&self, plan: &ListedPlan) -> BTreeMap<String, String> {
+        let runs = self.runs(&plan.project, &plan.name);
+        let in_words = |step: &Step| {
+            let of_step = commands(step).filter_map(|command| run_of(&runs, step, command));
+            let file = |number: u32| self.printed_file(&plan.project, &plan.name, number).unwrap_or_default();
+            let words: Vec<_> = of_step.map(|run| run_words::in_words(run, &file(run.number))).collect();
+            (step.key.clone(), words.join("\n"))
+        };
+        plan.plan.steps().map(in_words).filter(|(_, words)| !words.is_empty()).collect()
     }
 }
 
-/// `notes` are the project's.
-fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
+/// `notes` are the project's. `runs` say how the commands of a step went, by its key.
+fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>) -> Results {
     let made: Vec<&Listed> = notes.iter().filter(|it| it.note.plan == plan.name).collect();
     let finished = plan.plan.steps().all(|step| plan.answers.contains_key(&step.key));
     let title = [&plan.plan.title, &plan.plan.branch, &plan.name].into_iter().find(|it| !it.is_empty());
@@ -56,7 +71,7 @@ fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
     );
     for section in &plan.plan.sections {
         if !section.steps.is_empty() {
-            text += &format!("\n{}\n", in_words(plan, section, notes, &made));
+            text += &format!("\n{}\n", in_words(plan, section, notes, &made, runs));
         }
     }
     let new: Vec<_> =
@@ -100,22 +115,32 @@ fn sentence(text: &str) -> String {
     if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
 }
 
-/// A section where everything went well, or that you haven't started, takes one line.
-fn in_words(plan: &ListedPlan, section: &Section, notes: &[Listed], made: &[&Listed]) -> String {
+/// A section where everything went well, or that you haven't started, takes one line. Not if you ran a command there.
+fn in_words(
+    plan: &ListedPlan,
+    section: &Section,
+    notes: &[Listed],
+    made: &[&Listed],
+    runs: &BTreeMap<String, String>,
+) -> String {
     let name = if section.name.is_empty() { "Steps" } else { &section.name };
     let count = section.steps.len();
     let s = if count == 1 { "" } else { "s" };
     let answers: Vec<_> = section.steps.iter().map(|step| plan.answers.get(&step.key)).collect();
     let fine = |answer: &Option<&Answer>| answer.is_some_and(|it| it.verdict == Verdict::Done && it.text.is_empty());
-    if answers.iter().all(fine) {
+    let ran = section.steps.iter().any(|step| runs.contains_key(&step.key));
+    if !ran && answers.iter().all(fine) {
         return format!("{name}: all done ({count} step{s}).");
     }
-    if answers.iter().all(Option::is_none) {
+    if !ran && answers.iter().all(Option::is_none) {
         return format!("{name}: not yet ({count} step{s}).");
     }
     let mut words = format!("{name}:");
     for (step, answer) in section.steps.iter().zip(answers) {
         words += &format!("\n- {}", step_in_words(step, answer, notes, made));
+        if let Some(how) = runs.get(&step.key) {
+            words += &format!("\n  {}", indented(how));
+        }
     }
     words
 }
@@ -149,7 +174,9 @@ fn indented(text: &str) -> String {
 mod tests {
     use super::*;
     use crate::note::Note;
+    use crate::runs::{Run, State};
     use chrono::Local;
+    use std::io::Write;
 
     const PLAN: &str = "# Rain\nVersion: 0.4.12\n## Build\n- Pull\n- Build\n## Copy\n- Look only at the rain\n- Stop: Tell me it's done\n\
                         ## Walk\n- The lamps come on\n## Questions\n- Too heavy?\n- Too loud?\n";
@@ -222,6 +249,32 @@ mod tests {
             results.text.contains(&format!("\"Still there\"\n  {}", page_of(&folder.path().join("Town").join(&id))))
         );
         assert!(results.notes.is_empty(), "it's with the agent already");
+    }
+
+    #[test]
+    fn a_command_you_ran_is_there_with_what_it_printed() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let plan = "- Pull and build\n  Run: git pull\n  Run: npm run build\n## Walk\n- Look";
+        let name = store.add_plan("Town", plan, Local::now()).unwrap().name;
+        for (command, state, printed) in
+            [("npm run build", State::Failed, "error: no\n"), ("git pull", State::Worked, "")]
+        {
+            let run = Run { step: "pull and build".into(), command: command.into(), ..Run::default() };
+            let (run, mut file) = store.start_run("Town", &name, run).unwrap();
+            file.write_all(printed.as_bytes()).unwrap();
+            let lines = printed.lines().count();
+            store.end_run("Town", &name, &Run { state, seconds: 3, lines, folder: "D:\\Town".into(), ..run }).unwrap();
+        }
+        let results = store.results("Town", Some(&name)).unwrap();
+        let steps = "- Not yet: Pull and build\n  `git pull` worked, in 3 s.\n  It printed nothing.\n  \
+                     `npm run build` failed after 3 s, in D:\\Town.\n  It printed:\n    error: no\n";
+        assert!(results.text.contains(steps), "{}", results.text);
+        assert!(results.text.contains("Walk: not yet"));
+        store.answer_step("Town", &name, "pull and build", Some((Verdict::Done, "")), true).unwrap();
+        assert!(
+            store.results("Town", Some(&name)).unwrap().text.contains("- Done: Pull and build\n  `git pull` worked")
+        );
     }
 
     #[test]

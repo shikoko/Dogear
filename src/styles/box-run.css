@@ -1,0 +1,79 @@
+/* A step's commands in the small box: the one that R runs, and how the others went. */
+.note .part .command.runs,
+.note .part .command.runs:hover:enabled {
+  height: auto;
+  min-height: 24px;
+  text-align: left;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.note .part .command.runs:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.note .part .command.runs kbd {
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.note .part :is(.command.runs code, .box-command) {
+  padding: 2px 0;
+  font-size: 13px;
+  line-height: 20px;
+  /* All of it is there before you run it. */
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.now .part .box-command {
+  color: var(--text-muted);
+}
+
+.box-run {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.note .box-run.is-worked .dots {
+  color: var(--fixed);
+}
+
+.note .box-run.is-failed :is(.dots, .took) {
+  color: var(--danger);
+}
+
+.note .box-run.is-running .took {
+  color: var(--accent);
+}
+
+.now .part .matters {
+  width: 100%;
+}
+
+.now .matters .last {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  font: 400 12.5px/18px var(--mono);
+  color: var(--text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.now .matters .last.bad {
+  padding-left: 9px;
+  color: var(--danger-text);
+  border-left: 3px solid var(--danger);
+  -webkit-line-clamp: 2;
+}
+
+.now .what .part small {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 18px;
+}
