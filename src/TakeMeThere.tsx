@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { RunningDots, ThereDots } from "./dots";
 import { copyText } from "./lib/clipboard";
-import { goThere, says, type Way } from "./lib/there";
+import { goThere, type Way } from "./lib/there";
+import { ThereButton } from "./ThereButton";
 import { useKeys } from "./useKeys";
-import "./styles/pixel-button.css";
-import "./styles/there.css";
 
 interface Props {
   way: Way | null;
@@ -13,7 +11,7 @@ interface Props {
   keys?: boolean;
 }
 
-/** To the spot in the app where you made a note, or where a step is tested. It isn't there if nothing says where that is. */
+/** To the spot in the app where you made a note. It isn't there if nothing says where that is. */
 export function TakeMeThere({ way, change, keys = false }: Props) {
   const [going, setGoing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -28,28 +26,6 @@ export function TakeMeThere({ way, change, keys = false }: Props) {
   useKeys(keys && way ? { t: () => void go() } : null);
 
   if (!way) return null;
-  const goes = way.note ? "Go back to where you made this note" : `Go where "${way.command}" takes you`;
-  const done = copied && !way.goes;
-  return (
-    <button
-      type="button"
-      className="pixel there"
-      title={way.goes ? goes : `Copy "${way.command}", to paste in the app`}
-      aria-label={done ? "Copied" : says(way)}
-      aria-keyshortcuts={keys ? "T" : undefined}
-      aria-busy={going}
-      onClick={() => void go()}
-    >
-      {going && way.goes ? <RunningDots /> : <ThereDots />}
-      <span className="either">
-        <span className="caps" aria-hidden={done}>
-          {says(way)}
-        </span>
-        <span className="caps" aria-hidden={!done}>
-          Copied
-        </span>
-      </span>
-      {keys && <kbd aria-hidden="true">T</kbd>}
-    </button>
-  );
+  const went = way.goes ? going && "running" : copied && "copied";
+  return <ThereButton way={way} went={went || undefined} isT={keys} onClick={() => void go()} />;
 }

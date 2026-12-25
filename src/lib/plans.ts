@@ -102,19 +102,22 @@ export const titleOf = (step: Step) => step.title || step.text;
 
 const copied = (parts: Part[]) => parts.filter((part) => part.what !== "run").flatMap((part) => part.commands);
 
-/** Everything there is to copy in it, in the order it's needed. A command that Dogear can run isn't copied. */
+/** Everything there is to copy or to go to in it, in the order it's needed. A command that Dogear can run isn't copied. */
 export const commandsOf = (step: Step): string[] => [...step.commands, ...copied(step.parts)];
 
-/** What goes with the part before it: the next thing to see, or the command to run for something to do. */
-const goesWith = (part: Part, first: Part) =>
-  (part.what === "see" && first.what === "see") || (part.what === "run" && (first.what === "do" || first.what === "run"));
+/** What goes with the parts before it: the next thing to see, the command to run for something to do, or where to go for it. */
+const goesWith = (part: Part, first: Part, last: Part) =>
+  (part.what === "see" && first.what === "see") ||
+  (part.what === "run" && (first.what === "do" || first.what === "run")) ||
+  // After a command, the place is what comes next.
+  (part.what === "there" && (last.what === "there" || (last.what === "do" && last.commands.length === 0)));
 
 /** Its parts, with the ones that go together in one line. */
 export function linesOf(step: Step): [Part, ...Part[]][] {
   const lines: [Part, ...Part[]][] = [];
   for (const part of step.parts) {
-    const last = lines.at(-1);
-    if (last && goesWith(part, last[0])) last.push(part);
+    const line = lines.at(-1);
+    if (line && goesWith(part, line[0], line.at(-1) ?? line[0])) line.push(part);
     else lines.push([part]);
   }
   return lines;
@@ -141,9 +144,13 @@ export function saidIn(id: string): string {
   return words.length > 0 ? capital(words.join(" ")) + (words.length < 6 ? "" : "…") : id;
 }
 
+/** One without words goes by its commands. */
+const inCommands = (step: Step) =>
+  [...step.commands, ...step.parts.flatMap((part) => (part.what === "there" ? ["Go there"] : part.commands))].join(", ");
+
 /** A step in a few words. One for each of several notes is told by its note. */
 export const wordsOf = (step: Step, checks: Listed | undefined): string =>
-  (step.of > 1 && (checks?.note.text ?? saidIn(step.note))) || titleOf(step).replaceAll("`", "") || [...step.commands, ...step.parts.flatMap((part) => part.commands)].join(", ");
+  (step.of > 1 && (checks?.note.text ?? saidIn(step.note))) || titleOf(step).replaceAll("`", "") || inCommands(step);
 
 /** What a step says about itself in a list of them. */
 export const SAID = { done: "Done", wrong: "Wrong", skipped: "Skipped", stop: "Stop", ask: "Question", again: "Test again", open: "" };

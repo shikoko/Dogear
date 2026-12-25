@@ -1,28 +1,73 @@
-//! Go there: asks an app to put you back where you made a note, or where a step of a test plan is tested. The app
-//! says in its live file that it can, and Dogear asks it for the place (ask.rs).
+//! Go there: asks an app to put you back where you made a note, or at a place that a step of a test plan has. The app says
+//! in its live file that it can, and Dogear asks it for the place (ask.rs). A place with a name is a command like any
+//! other, so for that one the app has to say that it runs those.
 
-use serde_json::{Map, Value};
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
 use tauri::{AppHandle, State};
 
-use crate::ask::{self, GO};
+use crate::ask::{self, GO, Kind, RUN};
 use crate::error::{Error, Result};
+use crate::run_line::hidden;
 use crate::state::Dogear;
+use crate::turns::lock;
 use crate::{note_box, target};
 
+/// What to ask, and the app that can do it. None if the ones that are running can't.
+struct Ask {
+    app: Option<(PathBuf, u32)>,
+    kind: Kind,
+    wants: Value,
+}
+
+/// With `stays`, the step in the small box has more to do, so the box doesn't close.
 #[tauri::command(async)]
-pub fn take_me_there(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
+pub fn take_me_there(
+    app: AppHandle,
+    dogear: State<'_, Dogear>,
+    project: String,
+    id: String,
+    stays: bool,
+) -> Result<()> {
     let note = dogear.store.one(&project, &id)?.note;
     if note.place.is_empty() {
         return Err(Error::said("This note doesn't say where you made it."));
     }
-    go(&app, &dogear, &project, &note.place, &note.window)
+    let can = ask::first(&dogear.settings(), &project, |app| app.takes_you_there)?;
+    let ask = Ask { app: can, kind: GO, wants: note.place.into() };
+    go(&app, &dogear, &project, ask, &note.window, stays)
 }
 
-/// To where a command of a test plan's step goes: the one that was on the screen when you pressed the button.
+/// To a place that a step has: the one that was on the screen when you pressed its button.
 #[tauri::command(async)]
-pub fn take_me_to(app: AppHandle, dogear: State<'_, Dogear>, project: String, command: String) -> Result<()> {
-    let place = place_of(&command).ok_or_else(|| Error::said("This command doesn't say where to go."))?;
-    go(&app, &dogear, &project, &place, &usual_window(&dogear, &project))
+pub fn take_me_to(
+    app: AppHandle,
+    dogear: State<'_, Dogear>,
+    project: String,
+    command: String,
+    stays: bool,
+) -> Result<()> {
+    let command = command.trim();
+    if hidden(command).is_some() || !command.contains(' ') {
+        return Err(Error::said("This step doesn't say where to go."));
+    }
+    let settings = dogear.settings();
+    let by_numbers =
+        if has_numbers(command) { ask::first(&settings, &project, |app| app.takes_you_there)? } else { None };
+    let ask = if by_numbers.is_some() {
+        Ask { app: by_numbers, kind: GO, wants: json!({ "goThere": command }) }
+    } else {
+        let runs = ask::first(&settings, &project, |app| app.runs(command))?;
+        Ask { app: runs, kind: RUN, wants: command.into() }
+    };
+    go(&app, &dogear, &project, ask, &usual_window(&dogear, &project), stays)
+}
+
+/// "go 120 40 8" has only numbers, and "go baker" a name. lib/there.ts says the same.
+fn has_numbers(command: &str) -> bool {
+    let number = |word: &str| !word.contains(char::is_alphabetic) && word.parse::<f64>().is_ok();
+    command.split_whitespace().skip(1).all(number)
 }
 
 /// The title of the window that you test a project in: the one that's recorded, or else the one of your newest note. An
@@ -34,40 +79,42 @@ fn usual_window(dogear: &Dogear, project: &str) -> String {
     recorded.map(|window| window.title).or_else(|| noted().map(|it| it.note.window)).unwrap_or_default()
 }
 
-/// A command as the place of a note that has nothing else. It's all on one line, and starts with "go ".
-fn place_of(command: &str) -> Option<Map<String, Value>> {
-    let command = command.trim();
-    let goes = command.starts_with("go ") && !command.contains(char::is_control);
-    goes.then(|| Map::from_iter([("goThere".into(), command.into())]))
-}
-
-/// Has the project's app go to this place, and puts its window in front: the one with this title, or else its largest.
-fn go(app: &AppHandle, dogear: &Dogear, project: &str, place: &Map<String, Value>, window: &str) -> Result<()> {
+/// Has the app take you there, and puts its window in front: the one with this title, or else its largest.
+fn go(app: &AppHandle, dogear: &Dogear, project: &str, ask: Ask, window: &str, stays: bool) -> Result<()> {
     let settings = dogear.settings();
     let name = settings.name_of(project);
-    let Some((live, pid)) = ask::first(&settings, project, |app| app.takes_you_there)? else {
+    let Some((live, pid)) = ask.app else {
         return Err(Error::said(format!("{name} can't take you there by itself yet.")));
     };
-    ask::ask(&live, pid, &GO, place.clone().into(), name, "take you there")?;
-    if let Some(window) = target::window_of(pid, window) {
+    if stays {
+        // First, as it may do a part of it and then say that it couldn't.
+        note_box::went_on(app);
+    }
+    ask::ask(&live, pid, &ask.kind, ask.wants, name, "take you there")?;
+    let under = lock(&dogear.pending).as_ref().map(|pending| pending.target.pid);
+    // The small box is over the app already, and keeps the keyboard for what's next.
+    if !(stays && under == Some(pid))
+        && let Some(window) = target::window_of(pid, window)
+    {
         target::bring_up(window);
     }
-    note_box::leave_step(app);
+    if !stays {
+        note_box::leave_step(app);
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]
-    fn a_steps_command_is_a_place_without_anything_else() {
-        let place = place_of(" go -7939.4 -81767.2 6011.1 -124.9 -22.0 ").unwrap();
-        assert_eq!(Value::from(place), json!({ "goThere": "go -7939.4 -81767.2 6011.1 -124.9 -22.0" }));
-        for other in ["", "go", "gone 1 2 3", "weather rain", "go 1 2 3\nquit"] {
-            assert_eq!(place_of(other), None, "{other}");
+    fn a_place_has_numbers_or_a_name() {
+        for command in ["go -7939.4 -81767.2 6011.1 -124.9 -22.0", "go 1", "teleport +.5  2."] {
+            assert!(has_numbers(command), "{command}");
+        }
+        for command in ["go baker", "go 1 2 well", "go 1, 2", "go inf", "go 1e5"] {
+            assert!(!has_numbers(command), "{command}");
         }
     }
 }

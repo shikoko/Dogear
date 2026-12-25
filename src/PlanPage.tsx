@@ -201,7 +201,7 @@ export function PlanPage({ plan, others, next, onNext, notes, running, change, o
                 onBack={back}
                 onNext={after !== undefined ? () => go(after) : undefined}
               >
-                {step && <TakeMeThere way={wayAt(plan.project, step, checks, running)} change={change} keys={!wrong} />}
+                {step && <TakeMeThere way={wayAt(step, checks, running)} change={change} keys={!wrong} />}
               </AnswerBar>
             )}
           </main>

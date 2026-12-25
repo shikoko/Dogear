@@ -123,7 +123,7 @@ const named = (text, ready) =>
     .map((path) => JSON.parse(readFileSync(path, "utf8")))
     .find((it) => it.text === text && ready(it));
 
-const there = thereSteps({ app, place, front, until, note, project, window: { title: TITLE, pid: recorded.pid } });
+const there = thereSteps({ app, press, place, front, until, note, project, window: { title: TITLE, pid: recorded.pid } });
 
 /** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
 const steps = {
@@ -252,7 +252,8 @@ const steps = {
     press("%a", TITLE);
     await app.goTo(".window-note .now");
     await app.waitFor(".now", { text: "Open the door" });
-    await app.waitFor(".now .part.run .command", { text: "go door" });
+    // The app doesn't say that it can go there, so its number copies the way.
+    await app.waitFor(".now .part.run .command", { text: "Copy spot" });
     await app.waitFor(".now .menu-path li:last-child", { text: "Open" });
     const fits = "const what = document.querySelector('.note:not(.resizing) .what'); return Boolean(what) && innerHeight > 252 && what.scrollHeight <= what.clientHeight;";
     await until("The small box being as tall as the step", () => app.execute(fits));

@@ -102,13 +102,16 @@ export const StepDots = ({ kind, small = false }: { kind: keyof typeof STEP_LIGH
   );
 
 /**
- * The parts of a step: an arrow for something to do, a command line's sign if it has a command, a pointer for the menu, an
- * hourglass for the wait, and an eye for what you should see. Then a branch and a letter for a commit, and a fork for a
+ * The parts of a step: an arrow for something to do, a command line's sign if it has a command, a pin for a place, a pointer
+ * for the menu, an hourglass for the wait, and an eye for what you should see. Then a branch and a letter for a commit, and a fork for a
  * question that decides what comes next.
  */
 const GO = [".......", "...#...", "...##..", "######.", "...##..", "...#...", "......."];
+/** A place on a map. */
+const PLACE = ["..###..", ".#####.", ".##.##.", ".#####.", "..###..", "...#...", "...#..."];
 const PART = {
   do: GO,
+  there: PLACE,
   run: ["#......", ".#.....", "..#....", "...#...", "..#....", ".#.....", "#...###"],
   menu: [".#.....", ".##....", ".###...", ".####..", ".#####.", ".#.##..", "....##."],
   wait: ["#######", ".#...#.", "..###..", "...#...", "..#.#..", ".#.#.#.", "#######"],
@@ -191,10 +194,7 @@ export const CircleDots = () => (
   <Dots rows={["  ###  ", " #   # ", "#     #", "#     #", "#     #", " #   # ", "  ###  "]} size={13 / 7} />
 );
 
-/** A place on a map. */
-export const ThereDots = () => (
-  <Dots rows={["  ###  ", " ##### ", " ## ## ", " ##### ", "  ###  ", "   #   ", "   #   "]} size={18 / 7} />
-);
+export const ThereDots = () => <Dots rows={PLACE.map((row) => row.replaceAll(".", " "))} size={18 / 7} />;
 
 /** Starts a command. */
 export const PlayDots = () => <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} />;

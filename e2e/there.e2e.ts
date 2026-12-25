@@ -30,7 +30,7 @@ test("the way back to a note's spot has room beside the answers", async ({ page 
   const there = page.getByRole("button", { name: "Go there" });
   await there.click();
   await page.keyboard.press("t");
-  await expect.poll(() => asked(page)).toEqual([3, 3].map((id) => ({ project: "The Garden of Forgotten Things", id: `${id}` })));
+  await expect.poll(() => asked(page)).toEqual([3, 3].map((id) => ({ project: "The Garden of Forgotten Things", id: `${id}`, stays: false })));
   expect(await tooNarrow(page)).toEqual([]);
   // What you answered last is in the same row. The other note doesn't say where it was made.
   await page.keyboard.press("f");
@@ -71,19 +71,18 @@ test("the way back has room in a test plan", async ({ page }) => {
 });
 
 const WELL = "go -134234.5 -185501.25 11661 94 -12";
-/** One of each kind, with a command that takes you there. */
+/** One of each kind, with the note that it's about. One that asks something can't have a note. */
 const STEPS = {
-  "that asks": step("Draw water from the well", { commands: [WELL], asks: "Did the bucket come up full?" }),
-  "to do": step("Draw water", { commands: ["moon full", WELL] }),
-  "to stop at": step("Tell me it's done", { kind: "stop", commands: [WELL] }),
-  "with a question": step("Is it too dark?", { kind: "ask", commands: [WELL] }),
+  "to do": step("Draw water", { note: "1", commands: ["moon full"] }),
+  "to stop at": step("Tell me it's done", { kind: "stop", note: "1" }),
+  "with a question": step("Is it too dark?", { kind: "ask", note: "1" }),
 };
 const AT_THE_WELL = { ...PLAN, sections: [{ name: "The well", about: "", steps: Object.values(STEPS) }], before: {} };
 const lantern = { project: "Lantern", version: "0.4.11", takesYouThere: true };
 
-test("a step's own command has the way there too, with room for it", async ({ page }) => {
+test("the way back has room at a step of any kind", async ({ page }) => {
   const overview = { ...OVERVIEW, running: [lantern] };
-  await openPage(page, { ...notebook, overview, plans: [{ ...AT_THE_WELL, on: STEPS["that asks"].key }] });
+  await openPage(page, { ...notebook, overview, plans: [{ ...AT_THE_WELL, on: STEPS["to do"].key }] });
   await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).click();
   const there = page.getByRole("button", { name: "Go there" });
   const words = page.getByRole("heading", { level: 1 });
@@ -93,12 +92,10 @@ test("a step's own command has the way there too, with room for it", async ({ pa
     expect(await tooNarrow(page), text).toEqual([]);
     await page.keyboard.press("ArrowRight");
   }
-  await page.locator(".list").getByRole("button", { name: /Draw water from the well/ }).first().click();
-  await expect(words).toHaveText(STEPS["that asks"].text);
-  await page.keyboard.press("t");
-  await expect.poll(async () => (await sent(page)).filter(([command]) => command === "take_me_to")).toEqual([["take_me_to", { project: "Lantern", command: WELL }]]);
+  await page.locator(".list").getByRole("button", { name: /Draw water/ }).first().click();
+  await expect(words).toHaveText(STEPS["to do"].text);
   // With an answer there's Undo too.
-  for (const [key, { text }] of [["y", STEPS["that asks"]], ["Enter", STEPS["to do"]], ["g", STEPS["to stop at"]]] as const) {
+  for (const [key, { text }] of [["Enter", STEPS["to do"]], ["g", STEPS["to stop at"]]] as const) {
     await expect(words).toHaveText(text);
     await page.keyboard.press(key);
     await expect(words).not.toHaveText(text);
@@ -130,7 +127,7 @@ for (const [kind, { key }] of Object.entries(STEPS)) {
   test(`the small box has all its keys on one line at a step ${kind}`, async ({ page }) => {
     await page.setViewportSize({ width: 520, height: 212 });
     const plan = { ...AT_THE_WELL, on: key };
-    await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, running: [lantern] }, plans: [plan] });
+    await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, checks: NOTES[0]!, running: [lantern] }, plans: [plan] });
     await expect(page.getByRole("button", { name: "Go there" })).toBeVisible();
     expect(await lines(page)).toBe(1);
     expect(await cutOff(page)).toEqual([]);

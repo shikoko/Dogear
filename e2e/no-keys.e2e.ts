@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
+import { part } from "../src/testPlan";
 import { NOTE_BOX, PLAN, step } from "./made-up";
 import { cutOff, openPage } from "./stand-in";
 
 const WELL = "go -134234.5 -185501.25 11661 94 -12";
-const plan = { ...PLAN, sections: [{ name: "", about: "", steps: ["Look down", "Draw water", "Look up"].map((text) => step(text, { commands: ["moon full", WELL] })) }], on: "draw water", before: {} };
+const plan = { ...PLAN, sections: [{ name: "", about: "", steps: ["Look down", "Draw water", "Look up"].map((text) => step(text, { parts: [part("do", "", ["moon full"]), part("there", "", [WELL])] })) }], on: "draw water", before: {} };
 const running = [{ project: "Lantern", version: "0.4.11", takesYouThere: true }];
 
 test.use({ viewport: { width: 520, height: 212 } });
@@ -48,7 +49,7 @@ test("the box you type a note in says so too", async ({ page }) => {
 
 test("Go there turns until the app answers, and nothing moves", async ({ page }) => {
   await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, running }, plans: [plan], hangs: ["take_me_to"] });
-  const there = page.getByRole("button", { name: "Go there" });
+  const there = page.getByRole("button", { name: "Go there" }).last();
   await expect(there).toBeVisible();
   const before = await spots(page);
   await page.keyboard.press("t");

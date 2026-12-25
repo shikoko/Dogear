@@ -204,7 +204,8 @@ impl Server {
     ///
     /// ## The old well
     /// - Draw water from the well [id: well] [note: 2026-12-24 184210 the-bucket-is-empty]
-    ///   Do: Go to the well: `go 120 40 8`
+    ///   Do: Go to the well
+    ///   There: `go 120 40 8`
     ///   Menu: Tools > Well > Lower the Bucket
     ///   Wait: a minute
     ///   See: It comes up full
@@ -217,8 +218,8 @@ impl Server {
     /// - Each list item is a step: one thing to test, in a few words. What it takes goes under it, in order:
     ///   `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it takes, and `See:` one thing to
     ///   see.
-    /// - A command goes between backticks at the end of the step or the `Do:` it's for. With a `[note: …]`, or a command
-    ///   that starts with `go `, the step has Go there if the app can.
+    /// - A command goes between backticks at the end of the step or the `Do:` it's for.
+    /// - `There:` is the command to a place, shown as a button. `go` anywhere else is refused.
     /// - `Run:` is a command for a terminal in the project's folder, without backticks. It has to end by itself. They run
     ///   it, and `read_results` has its errors.
     /// - `Ask:` is a yes or no question about the step. `If yes:` or `If no:` starts a step only for that answer.

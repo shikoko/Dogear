@@ -6,6 +6,7 @@ import { PartDots, StepDots } from "./dots";
 import { capital, keyAt, linesOf } from "./lib/plans";
 import { MenuPath } from "./MenuPath";
 import { NoteAtStep, NoteGone } from "./NoteAtStep";
+import { Places } from "./Places";
 import type { Part, Plan, Step } from "./planApi";
 import type { Runs } from "./runApi";
 import { RunCards } from "./RunCard";
@@ -23,7 +24,7 @@ interface Props {
   runs: Runs | null;
   change: (asked: Promise<void>) => Promise<boolean>;
   onRun: (command: string) => void;
-  /** The commands that the app runs. */
+  /** The commands that the app runs, and the places it takes you to. */
   numbers: Numbers;
   /** Space plays the videos. */
   keys: boolean;
@@ -57,11 +58,20 @@ export function StepParts(props: Props) {
 function Line({ line, ...props }: { line: Part[] } & Props) {
   const [{ what, text, menu, commands }] = line as [Part];
   const toRun = line.filter((part) => part.what === "run").flatMap((part) => part.commands);
+  const to = line.filter((part) => part.what === "there");
+  const places = to[0] && <Places from={keyAt(props.step, to[0])} count={to.length} numbers={props.numbers} />;
   const own = { commands, from: keyAt(props.step, line[0] as Part), numbers: props.numbers };
   if (what === "menu") {
     return (
       <Named kind="menu" name="In the menu">
         <MenuPath menu={menu} />
+      </Named>
+    );
+  }
+  if (what === "there") {
+    return (
+      <Named kind="there" name="Where to go">
+        {places}
       </Named>
     );
   }
@@ -75,13 +85,15 @@ function Line({ line, ...props }: { line: Part[] } & Props) {
   if (what === "do") {
     const cards = toRun.length > 0 && <RunCards commands={toRun} {...props} />;
     if (!text) return <ToCopy {...own}>{cards}</ToCopy>;
+    const kind = commands.length > 0 || cards ? "run" : places ? "there" : "do";
     return (
       <li className="do">
-        <PartDots kind={commands.length > 0 || cards ? "run" : "do"} />
+        <PartDots kind={kind} />
         <p>
           <Words text={capital(text)} />
         </p>
         <Commands {...own} />
+        {places}
         {cards}
       </li>
     );

@@ -125,3 +125,12 @@
   font-size: 13.5px;
   line-height: 18px;
 }
+
+/* A place. It has words where the others have a command. */
+.note .command .caps {
+  font-size: 13.5px;
+}
+
+.note :is(.part, .commands) .command.runs .caps {
+  color: inherit;
+}

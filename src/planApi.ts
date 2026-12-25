@@ -3,9 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 
 /** One of the things a step takes, in the order they happen. */
 export interface Part {
-  /** `run` is a command that Dogear can run. `commit` is the branch to commit on, `files` what goes in, and `message` its message. */
-  what: "do" | "run" | "menu" | "wait" | "see" | "commit" | "files" | "message";
-  /** Empty for a menu, a command to run, a branch and a message. Commands in the middle of a sentence are between backticks. */
+  /** `run` is a command that Dogear can run, and `there` one that takes you to a place, which is only a button. `commit` is the branch to commit on, `files` what goes in, and `message` its message. */
+  what: "do" | "run" | "there" | "menu" | "wait" | "see" | "commit" | "files" | "message";
+  /** Empty for a menu, a command to run, a place, a branch and a message. Commands in the middle of a sentence are between backticks. */
   text: string;
   /** The way through a menu, from the first one to what to choose. */
   menu: string[];

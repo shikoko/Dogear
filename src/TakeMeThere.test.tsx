@@ -3,11 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Listed, Running } from "./api";
-import { type Way, wayAt, wayThere } from "./lib/there";
+import { type Way, wayThere } from "./lib/there";
 import { TakeMeThere } from "./TakeMeThere";
-import { step } from "./testPlan";
 
-const api = vi.hoisted(() => ({ takeMeThere: vi.fn(), takeMeTo: vi.fn() }));
+const api = vi.hoisted(() => ({ takeMeThere: vi.fn() }));
 vi.mock("./api", () => api);
 
 const listed = { project: "Lantern", id: "bench", note: { place: { goThere: "go 1 2 3" } } } as unknown as Listed;
@@ -15,7 +14,6 @@ const writeText = vi.fn<(text: string) => Promise<void>>();
 
 beforeEach(() => {
   api.takeMeThere.mockReset().mockResolvedValue(undefined);
-  api.takeMeTo.mockReset().mockResolvedValue(undefined);
   writeText.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -47,7 +45,7 @@ it("asks the app once, with the button or with T", async () => {
   const user = open(true);
   await user.click(screen.getByRole("button", { name: "Go there" }));
   await user.keyboard("t");
-  expect(api.takeMeThere.mock.calls).toEqual([[{ project: "Lantern", id: "bench" }]]);
+  expect(api.takeMeThere.mock.calls).toEqual([[{ project: "Lantern", id: "bench" }, false]]);
   expect(screen.getByRole("button").getAttribute("aria-busy")).toBe("true");
   there();
   await waitFor(() => expect(screen.getByRole("button").getAttribute("aria-busy")).toBe("false"));
@@ -73,13 +71,4 @@ it("copies the command for an app that can't do it by itself", async () => {
 it("isn't there for a note without a place", () => {
   render(<Page way={wayThere({ ...listed, note: {} } as Listed, app(true))} />);
   expect(screen.queryByRole("button")).toBeNull();
-});
-
-it("goes where a step's command does", async () => {
-  render(<Page way={wayAt("Lantern", step("Walk", { commands: ["go 4 5 6"] }), undefined, app(true))} />);
-  const there = screen.getByRole("button", { name: "Go there" });
-  expect(there.title).toBe('Go where "go 4 5 6" takes you');
-  await userEvent.click(there);
-  expect(api.takeMeTo.mock.calls).toEqual([["Lantern", "go 4 5 6"]]);
-  expect(api.takeMeThere).not.toHaveBeenCalled();
 });

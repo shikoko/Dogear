@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::plan_commit::branch_in;
 use crate::plan_step::{capital, commands_in};
+use crate::plan_there::place_in;
 use crate::run_line;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -15,6 +16,8 @@ pub enum What {
     Do,
     /// A command that Dogear can run in a terminal, when you press its button.
     Run,
+    /// Where to go. Its command is only behind a button (plan_there.rs).
+    There,
     Menu,
     Wait,
     See,
@@ -33,7 +36,7 @@ pub struct Part {
     pub text: String,
     /// The way through a menu, from the first one to what to choose.
     pub menu: Vec<String>,
-    /// What to copy for this part, or the one command to run. For a commit, its branch or its message.
+    /// What to copy for this part, or the one command to run or to go there. For a commit, its branch or its message.
     pub commands: Vec<String>,
     /// The branch to commit on isn't there yet.
     #[serde(rename = "new")]
@@ -52,11 +55,15 @@ impl Part {
     pub(crate) fn understood(self) -> Part {
         match self.what {
             What::Menu => Part { menu: menus(&self.text), text: String::new(), ..self },
-            What::Do => {
-                let (text, mut commands) = commands_in(&self.text);
-                commands.extend(self.commands);
-                Part { text, commands, ..self }
-            }
+            What::Do | What::There => match place_in(&self.text).filter(|_| self.what == What::There) {
+                Some(place) => Part { commands: vec![place], text: String::new(), ..self },
+                // Anything else after "There:" is something to do.
+                None => {
+                    let (text, mut commands) = commands_in(&self.text);
+                    commands.extend(self.commands);
+                    Part { what: What::Do, text, commands, ..self }
+                }
+            },
             What::Commit => match branch_in(&self.text) {
                 Some((branch, is_new)) => Part { text: String::new(), commands: vec![branch], is_new, ..self },
                 None => self,
@@ -71,9 +78,10 @@ impl Part {
     }
 }
 
-const NAMES: [(&str, What); 9] = [
+const NAMES: [(&str, What); 10] = [
     ("do:", What::Do),
     ("run:", What::Run),
+    ("there:", What::There),
     ("menu:", What::Menu),
     ("wait:", What::Wait),
     ("see:", What::See),
