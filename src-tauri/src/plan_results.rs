@@ -7,7 +7,8 @@ use serde::Serialize;
 use crate::error::{Error, Result};
 use crate::note::Status;
 use crate::plan::{Kind, Section, Step};
-use crate::plans::{Answer, ListedPlan, Verdict};
+use crate::plan_answers::{Answer, Verdict};
+use crate::plans::ListedPlan;
 use crate::store::{Listed, Store};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -87,7 +88,7 @@ fn results(plan: &ListedPlan, notes: &[Listed]) -> Results {
 
 /// The note that says what's wrong at a step: the newest made there, or the one it checks.
 fn note_of<'a>(step: &Step, notes: &'a [Listed], made: &[&'a Listed]) -> Option<&'a Listed> {
-    let own = made.iter().find(|it| it.note.step == step.key).copied();
+    let own = made.iter().find(|it| step.is(&it.note.step)).copied();
     own.or_else(|| notes.iter().find(|it| !step.note.is_empty() && it.id == step.note))
 }
 

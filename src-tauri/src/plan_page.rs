@@ -9,8 +9,9 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::error::{Error, Result};
 use crate::note::Note;
+use crate::plan_answers::Verdict;
 use crate::plan_results::Results;
-use crate::plans::{ListedPlan, Verdict};
+use crate::plans::ListedPlan;
 use crate::shortcut;
 use crate::state::{CHANGED, Dogear};
 

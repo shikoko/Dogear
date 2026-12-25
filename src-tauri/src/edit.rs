@@ -4,7 +4,7 @@ use chrono::{DateTime, Local};
 
 use crate::error::{Error, Result};
 use crate::note::{Added, Note, Status};
-use crate::plans::Answer;
+use crate::plan_answers::Answer;
 use crate::store::{Store, read, write, write_page};
 
 impl Store {
@@ -60,11 +60,13 @@ impl Store {
         // You may have deleted the plan.
         let Ok(plan) = self.plan(project, &note.plan) else { return Ok(()) };
         let is_its = |answer: &Answer| answer.note == id && answer.text == before.trim();
-        if !plan.answers.get(&note.step).is_some_and(is_its) {
+        // The agent may have written the step in another way since.
+        let Some(key) = plan.step(&note.step).map(|step| step.key.as_str()) else { return Ok(()) };
+        if !plan.answers.get(key).is_some_and(is_its) {
             return Ok(());
         }
         self.change_answers(&plan, |answers| {
-            if let Some(answer) = answers.steps.get_mut(&note.step).filter(|answer| is_its(answer)) {
+            if let Some(answer) = answers.steps.get_mut(key).filter(|answer| is_its(answer)) {
                 answer.text.clone_from(&note.text);
                 answer.told = false;
             }
@@ -84,7 +86,7 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::plans::Verdict;
+    use crate::plan_answers::Verdict;
     use crate::store::Listed;
 
     fn made(text: &str) -> (tempfile::TempDir, Store, Listed) {
@@ -156,5 +158,10 @@ mod tests {
         store.answer_step("Town", "rain", "look at the rain", Some((Verdict::Wrong, "It snows")), true).unwrap();
         store.edit("Town", &id, "It rains in the bakery").unwrap();
         assert_eq!(said(), "It snows");
+        // The agent gave the step an id.
+        store.edit("Town", &id, "It snows").unwrap();
+        fs::write(folder.path().join("Town/plans/rain.md"), "# Rain\n\n- Look at the rain [id: rain]\n").unwrap();
+        store.edit("Town", &id, "It snows inside").unwrap();
+        assert_eq!(store.plan("Town", "rain").unwrap().answers["rain"].text, "It snows inside");
     }
 }

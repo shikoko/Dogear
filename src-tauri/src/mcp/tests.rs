@@ -8,7 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use super::*;
 use crate::note::Note;
-use crate::plans::Verdict;
+use crate::plan_answers::Verdict;
 use crate::settings::Settings;
 
 struct Agent {
@@ -57,6 +57,10 @@ impl Agent {
         })
     }
 
+    fn ready(&self, notes: &[Value], branch: &str) -> (bool, String) {
+        self.call("ready_to_check", json!({ "notes": notes, "branch": branch }))
+    }
+
     /// Starts as Claude Code did before July 2026, and calls one tool.
     fn call(&self, tool: &str, with: Value) -> (bool, String) {
         let answer = self.say(&[
@@ -86,6 +90,8 @@ fn an_agent_of_either_kind_is_told_what_dogear_is() {
     assert!(answers[0]["result"]["instructions"].as_str().unwrap().starts_with("Dogear keeps"), "{}", answers[0]);
     let tools = answers[1]["result"]["tools"].as_array().unwrap();
     let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
+    // Not every AI's program looks up what a tool takes somewhere else in its own description.
+    assert!(!answers[1].to_string().contains("$ref"), "{}", answers[1]);
     assert_eq!(names, ["list_notes", "read_note", "read_results", "ready_to_check", "see_pictures", "send_plan"]);
     // Claude Code cuts what a tool says about itself at this length, too.
     let longest = tools.iter().filter_map(|tool| tool["description"].as_str()).map(str::len).max().unwrap();
@@ -121,12 +127,12 @@ fn from_a_new_note_to_one_thats_ready_to_check() {
     assert!(!read.contains("set `status`"), "{read}");
     assert!(agent.call("list_notes", json!({})).1.contains(&format!("`{name}`: with you")));
 
-    let (worked, why) = agent.call("ready_to_check", json!({ "note": name, "fix": "Moved the bench." }));
+    let (worked, why) = agent.ready(&[json!({ "note": name, "fix": "Moved the bench." })], "");
     assert!(!worked && why.contains("`after_picture`"), "{why}");
     let picture = agent.folder.path().join("shot.png");
     fs::write(&picture, b"\x89PNG\r\n\x1a\n...").unwrap();
     let fixed = json!({ "note": name, "fix": "Moved the bench.", "after_picture": picture });
-    let (worked, said) = agent.call("ready_to_check", fixed);
+    let (worked, said) = agent.ready(&[fixed], "");
     assert!(worked, "{said}");
     let note = agent.store.list().into_iter().find(|listed| listed.project == "Lantern Town").unwrap().note;
     assert_eq!((note.status, note.fix_picture.as_str()), (Status::Check, "fix.png"));
@@ -149,12 +155,12 @@ fn a_change_has_to_be_read_before_the_note_is_answered() {
     let (_, listed) = agent.call("list_notes", json!({}));
     assert!(listed.contains("changed since you read it") && listed.contains("Added later: > Only after"), "{listed}");
     let fixed = json!({ "note": name, "fix": "Moved the bench.", "why_no_after": "It's night." });
-    let (worked, why) = agent.call("ready_to_check", fixed.clone());
+    let (worked, why) = agent.ready(std::slice::from_ref(&fixed), "");
     assert!(!worked && why.contains("Call `read_note` again"), "{why}");
     assert_eq!(agent.store.one("Lantern Town", id).unwrap().note.status, Status::Claude);
 
     assert!(agent.call("read_note", json!({ "note": name })).1.contains("> Only after loading a save"));
-    assert!(agent.call("ready_to_check", fixed).0);
+    assert!(agent.ready(&[fixed], "").0);
 }
 
 #[test]
@@ -165,8 +171,8 @@ fn the_version_is_only_asked_for_where_there_are_versions() {
     agent.store.change("Lantern Town", id, |note| _ = note.place.insert("version".into(), json!("0.4.12"))).unwrap();
     assert!(agent.call("read_note", json!({ "note": with })).1.contains("say in `version`"));
     assert!(!agent.call("read_note", json!({ "note": without })).1.contains("`version`"));
-    let fixed = json!({ "note": with, "fix": "Added a lamp.", "version": "0.4.13", "why_no_after": "It's night." });
-    assert!(agent.call("ready_to_check", fixed).0);
+    let fixed = json!({ "note": with, "fix": "Added a lamp.", "why_no_after": "It's night." });
+    assert!(agent.call("ready_to_check", json!({ "notes": [fixed], "version": "0.4.13" })).0);
     assert_eq!(agent.store.one("Lantern Town", id).unwrap().note.fix_version, "0.4.13");
 }
 
@@ -231,9 +237,8 @@ fn a_plan_is_told_which_notes_it_leaves_out() {
         name.strip_prefix("Town/").unwrap().to_string()
     });
     let fixed = |id: &str, branch: &str| {
-        let with =
-            json!({ "note": format!("Town/{id}"), "fix": "Moved.", "branch": branch, "why_no_after": "It's a sound." });
-        let (worked, said) = agent.call("ready_to_check", with);
+        let with = json!({ "note": format!("Town/{id}"), "fix": "Moved.", "why_no_after": "It's a sound." });
+        let (worked, said) = agent.ready(&[with], branch);
         assert!(worked, "{said}");
         said
     };
@@ -259,6 +264,62 @@ fn a_plan_is_told_which_notes_it_leaves_out() {
     );
     let (_, said) = agent.call("send_plan", json!({ "project": "Town", "plan": plan }));
     assert!(said.contains("3 of 3") && said.ends_with("how it went."), "{said}");
+}
+
+#[test]
+fn many_notes_are_ready_in_one_call_and_a_mistake_in_one_is_only_its_own() {
+    let mut agent = Agent::new();
+    let names: Vec<_> = (0..57).map(|at| agent.note("Town", &format!("Number {at}"), 0.0)).collect();
+    let closed = names[3].split_once('/').unwrap().1;
+    agent.store.close("Town", closed).unwrap();
+    let plan = format!("# Rain\nBranch: rain\n\n- Look [note: {}]\n", names[0].split_once('/').unwrap().1);
+    assert!(agent.call("send_plan", json!({ "project": "Town", "plan": plan })).0);
+    let fixed = |name: &str| json!({ "note": name, "fix": "Moved it.", "why_no_after": "It's a sound." });
+    let mut notes: Vec<_> = names.iter().map(|name| fixed(name)).collect();
+    notes[1]["why_no_after"] = json!("");
+    notes.extend([fixed("Town/missing"), fixed(&names[5])]);
+
+    let (worked, said) = agent.ready(&notes, "rain");
+    assert!(worked && said.starts_with("4 of the 59 notes aren't saved."), "{said}");
+    for (name, why) in [
+        (&names[1], "Show the fix"),
+        (&names[3], "The person already marked this note fixed"),
+        (&"Town/missing".to_string(), "There's no note called"),
+        (&names[5], "This note is in the call twice"),
+    ] {
+        assert!(said.contains(&format!("\n- `{name}`: {why}")), "{name}\n\n{said}");
+    }
+    assert!(said.contains("55 notes are now under Check this"), "{said}");
+    // The plan has one of them.
+    assert_eq!(said.matches("`[note: ").count(), 54, "{said}");
+    let count = |status| agent.store.list().iter().filter(|it| it.note.status == status).count();
+    assert_eq!((count(Status::Check), count(Status::New), count(Status::Fixed)), (55, 1, 1));
+    let listed = agent.store.list().remove(0).note;
+    assert_eq!((listed.fix.as_str(), listed.fix_branch.as_str()), ("Moved it.", "rain"));
+
+    let (worked, why) = agent.ready(&notes[57..], "");
+    assert!(worked && why.contains("1 of the 2 notes"), "{why}");
+    let (worked, why) = agent.ready(&[fixed("a"), fixed("b")], "");
+    assert!(!worked && why.starts_with("None of the 2 notes") && why.contains("\n- `b`: "), "{why}");
+    assert!(!agent.ready(&[], "").0);
+}
+
+#[test]
+fn an_agent_is_told_which_answers_a_plan_lost_and_how_to_keep_them() {
+    let mut agent = Agent::new();
+    agent.note("Town", "Too dark", 0.0);
+    let send = |steps: &str| {
+        let plan = format!("# Rain\nBranch: rain\n\n{steps}\n");
+        agent.call("send_plan", json!({ "project": "Town", "plan": plan })).1
+    };
+    send("- Press [E] at the well\n- The lamps come on [id: lamps]\n- Look\n- Stop here");
+    for key in ["press [e] at the well", "lamps", "look"] {
+        agent.store.answer_step("Town", "rain", key, Some((Verdict::Done, "")), true).unwrap();
+    }
+    let said = send("- Talk at the well\n- The lamps go on [id: lamps]\n- Look\n- Stop there");
+    assert!(said.contains("2 of 4") && said.ends_with("\n- [id: press [e] at the well]"), "{said}");
+    let said = send("- Talk at the well [id: press [e] at the well]\n- The lamps go on [id: lamps]\n- Look");
+    assert!(said.contains("0 of 3") && !said.contains("[id:"), "{said}");
 }
 
 #[test]

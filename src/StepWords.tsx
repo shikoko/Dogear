@@ -1,7 +1,7 @@
 import type { Listed, Running } from "./api";
 import { Commands } from "./Command";
 import { StepDots } from "./dots";
-import { answerable, placeOf, sectionOf, titleOf } from "./lib/plans";
+import { answerable, isAt, placeOf, sectionOf, titleOf } from "./lib/plans";
 import { runningFor } from "./lib/version";
 import { NoteCards } from "./NoteCards";
 import type { Plan, Step } from "./planApi";
@@ -31,7 +31,7 @@ export function StepWords(props: Props) {
   const section = sectionOf(plan, step);
   const last = plan.before[step.key];
   const words = titleOf(step);
-  const cards = made.filter((it) => it.note.step === step.key && it.id !== checks?.id);
+  const cards = made.filter((it) => isAt(step, it) && it.id !== checks?.id);
   const yours = runningFor(plan.project, plan.version, running);
   return (
     <>

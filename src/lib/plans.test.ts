@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Listed } from "../api";
 import { part, plan, step } from "../testPlan";
 import {
-  besides, commandsOf, copyResults, inParts, keyAt, kindOf, left, linesOf, nameOf, onlyWait, placeOf, SAID, stepsOf, tally, titleOf, wordsOf,
+  besides, commandsOf, copyResults, inParts, isAt, keyAt, kindOf, left, linesOf, nameOf, onlyWait, placeOf, SAID, stepsOf, tally, titleOf, wordsOf,
 } from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
@@ -37,6 +38,12 @@ describe("a plan", () => {
     const it = plan({ sections: [{ name: "", about: "", steps: [...some, step("Walk")] }] });
     expect(some.map((one) => besides(it, one).map((other) => other.key))).toEqual([["walk 2"], ["walk 1"]]);
     expect(besides(it, step("Walk"))).toEqual([]);
+  });
+
+  it("knows a note from a step that has another key now", () => {
+    const lamps = step("lamps", { was: ["the lamps come on"] });
+    const at = (key?: string) => isAt(lamps, { note: { step: key } } as Listed);
+    expect([at("lamps"), at("the lamps come on"), at("look"), at()]).toEqual([true, true, false, false]);
   });
 
   it("says where a step stands, and what it's about", () => {

@@ -11,13 +11,15 @@ const WAITS: [&str; 6] =
 /// becomes a stop of its own, and a step that checks several notes becomes one for each.
 pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
     // They can be at the end of any line.
-    let (mut notes, mut again) = (Vec::new(), String::new());
+    let (mut notes, mut again, mut id) = (Vec::new(), String::new(), String::new());
     for words in [&mut step.text].into_iter().chain(step.parts.iter_mut().map(|part| &mut part.text)) {
-        let (rest, linked) = linked(words);
+        let (rest, own) = own_id(words);
+        let (rest, linked) = linked(&rest);
         let (rest, why) = said_aside(&rest, "again");
         *words = plain(&rest);
         notes.extend(linked);
         again = if again.is_empty() { why } else { again };
+        id = if id.is_empty() { plain(&own).split_whitespace().collect::<Vec<_>>().join(" ") } else { id };
     }
     let words = std::mem::take(&mut step.text);
     let marked = ["Stop:", "STOP:", "stop:", "Stop.", "STOP."].iter().find_map(|mark| words.strip_prefix(mark));
@@ -35,12 +37,12 @@ pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
     let (text, mut commands) = commands_in(words);
     commands.append(&mut step.commands);
     let parts = step.parts.drain(..).map(Part::understood).filter(|part| !part.is_empty()).collect();
-    let mut first = Step { kind, text, commands, parts, again: again.clone(), ..step };
+    let mut first = Step { kind, text, commands, parts, again: again.clone(), id: id.clone(), ..step };
     if kind == Kind::Step {
         find_parts(&mut first);
     }
     let (text, commands) = commands_in(stop);
-    let stop = Step { kind: Kind::Stop, text, commands, again, ..Step::default() };
+    let stop = Step { kind: Kind::Stop, text, commands, again, id, ..Step::default() };
     let is_something = |step: &Step| !(step.text.is_empty() && step.commands.is_empty() && step.parts.is_empty());
     let first = Some(first).filter(is_something).map(|step| for_each_note(step, &notes)).unwrap_or_default();
     first.into_iter().chain(Some(stop).filter(is_something)).collect()
@@ -133,6 +135,30 @@ pub(crate) fn said_aside(words: &str, name: &str) -> (String, String) {
         }
     }
     (words.to_string(), String::new())
+}
+
+/// Takes "[id: something]" out of the words. A command can have the same in it, and that one stays. The id can be the
+/// step's old words, with brackets of their own: "[id: press [e] to talk]". What the line starts with stays.
+pub(crate) fn own_id(words: &str) -> (String, String) {
+    const OPEN: &str = "[id:";
+    let lower = words.to_ascii_lowercase();
+    let in_words = |from: &usize| words[..*from].matches('`').count().is_multiple_of(2);
+    let found = lower.match_indices(OPEN).map(|(from, _)| from).find(in_words);
+    let Some((from, length)) = found.and_then(|from| closes(&words[from..]).map(|length| (from, length))) else {
+        return (words.to_string(), String::new());
+    };
+    let rest = format!("{} {}", words[..from].trim_end(), words[from + length + 1..].trim_start());
+    (rest.trim_end().to_string(), words[from + OPEN.len()..from + length].trim().to_string())
+}
+
+/// Where the bracket that these words start with closes. If the ones in it don't add up, at the first that does.
+fn closes(words: &str) -> Option<usize> {
+    let mut open = 0;
+    let whole = words.char_indices().find(|(_, letter)| {
+        open += i32::from(*letter == '[') - i32::from(*letter == ']');
+        open == 0
+    });
+    whole.map(|(at, _)| at).or_else(|| words.find(']'))
 }
 
 /// Takes the commands out of a step's words. One in the middle of a sentence is also left in it, or the sentence

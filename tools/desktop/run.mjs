@@ -168,7 +168,7 @@ const steps = {
     if (!listed.includes(name)) throw new Error(`The note isn't in the list:\n${listed}`);
     const read = await ai.use("read_note", { note: name });
     if (!read.includes("The door is stuck again") || !read.includes("Only after loading")) throw new Error(`The note doesn't have its words:\n${read}`);
-    await ai.use("ready_to_check", { note: name, fix: "Oiled the hinges", why_no_after: "There's no real door." });
+    await ai.use("ready_to_check", { notes: [{ note: name, fix: "Oiled the hinges", why_no_after: "There's no real door." }] });
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
     await ai.stop();
   },

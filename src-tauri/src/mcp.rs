@@ -7,6 +7,7 @@ mod asked;
 mod inputs;
 mod pages;
 mod pictures;
+mod ready;
 mod testing;
 
 use std::path::{Component, Path};
@@ -24,7 +25,6 @@ use rmcp::{RoleServer, ServerHandler, ServiceExt, tool, tool_handler, tool_route
 pub use asked::Asked;
 use inputs::{ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
 
-use crate::answer::Answer;
 use crate::error::{self, Error};
 use crate::note::Status;
 use crate::settings;
@@ -40,8 +40,8 @@ Dogear, asks you to look at or fix what they noted, when you've fixed something 
 that is, ask.
 2. `read_note` gives everything about one, and shows the person that you have it. Its pictures, video and log are files \
 in the folder it names. Open them there, or look at pictures with `see_pictures`.
-3. When it's fixed, `ready_to_check` puts it in front of the person, with a picture or a video of the fix. Only the \
-person decides that a note is fixed.
+3. When it's fixed, `ready_to_check` puts it in front of the person, with a picture or a video of the fix. It takes many \
+notes at once. Only the person decides that a note is fixed.
 
 When you've built something they should try, give them the steps with `send_plan` instead of only saying them. \
 `read_results` says how it went. Look there when they say they've tested it, or that they're at a stop.
@@ -113,13 +113,13 @@ impl Server {
         in_words(self.pictures(&asked)).map(CallToolResult::success)
     }
 
-    /// Tells the person that a Dogear note is fixed and ready for them to check, with what changed and a
-    /// picture or video of the fix. Show the real app at the same spot, only its own window, with the same
-    /// thing happening, and never something drawn or changed by hand. Look at it yourself first. If
-    /// something's missing or can't be played, this says what, and nothing changes. The person checks it and
-    /// closes the note.
+    /// Tells the person that Dogear notes are fixed and ready for them to check: one, or many in one call. Each has
+    /// what changed and a picture or video of the fix. Show the real app at the same spot, only its own window, with
+    /// the same thing happening, and never something drawn or changed by hand. Look at it yourself first. If
+    /// something's missing in a note's answer or can't be played, this says what, and that note stays as it was. The
+    /// others are saved. The person checks them and closes the notes.
     #[tool(annotations(
-        title = "Mark a note ready to check",
+        title = "Mark notes ready to check",
         read_only_hint = false,
         destructive_hint = false,
         idempotent_hint = true,
@@ -135,8 +135,8 @@ impl Server {
     }
 
     /// Gives the person a test plan in Dogear: what to try in what you built. They tick the steps off there, copy the
-    /// commands and answer your questions. Use it whenever you'd tell them what to test. If something's wrong in the
-    /// plan, this says what and in which line, and nothing is saved.
+    /// commands and answer your questions. If something's wrong in the plan, this says what and where, and nothing is
+    /// saved.
     ///
     /// ```markdown
     /// # Rainy evenings
@@ -148,7 +148,7 @@ impl Server {
     /// - Stop: Tell me it's done, so I can read the report
     ///
     /// ## The old well
-    /// - Draw water from the well [note: 2026-12-24 184210 the-bucket-is-empty]
+    /// - Draw water from the well [id: well] [note: 2026-12-24 184210 the-bucket-is-empty]
     ///   Do: Go to the well: `go well`
     ///   Do: Make the moon full: `moon full`
     ///   Menu: Tools > Lantern Town > Lower the Bucket
@@ -166,11 +166,11 @@ impl Server {
     /// - A command goes between backticks at the end of the step or the `Do:` it's for. It gets a button that copies it.
     /// - `Stop:` is where they report back before going on. A section called Questions has what you want to know.
     /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
-    ///   step, with a comma between several. Call `ready_to_check` for each first.
+    ///   step, with a comma between several. Call `ready_to_check` with them first.
     ///
     /// There's one plan for each branch. To change it, or after a new build, send all of it again with the same
-    /// `Branch:`. `read_results` has its text. A step keeps its answer while its words stay the same. End a step with
-    /// `[again: what changed]` to have it tested again.
+    /// `Branch:`. `read_results` has its text. End every step with an `[id: …]` of its own: it keeps its answer when you
+    /// change its words or add a note. End it with `[again: what changed]` to have it tested again.
     #[tool(annotations(
         title = "Send a test plan",
         read_only_hint = false,
@@ -274,24 +274,6 @@ impl Server {
             shown.push(ContentBlock::image(BASE64_STANDARD.encode(jpeg), "image/jpeg"));
         }
         Ok(shown)
-    }
-
-    fn ready(&self, asked: ReadyToCheck) -> error::Result<String> {
-        let (project, id) = self.find(&asked.note)?;
-        let answer = Answer {
-            fix: asked.fix,
-            branch: asked.branch,
-            steps: asked.steps,
-            version: asked.version,
-            picture: asked.after_picture,
-            video: asked.after_video,
-            is_preview: asked.is_preview,
-            why_no_after: asked.why_no_after,
-        };
-        self.store.ready_to_check(&project, &id, answer)?;
-        let words = "The note is now under Check this in Dogear. The person decides whether it's fixed. If it isn't, it \
-                     comes back to `list_notes` with what's still wrong.";
-        Ok(words.to_string() + &testing::add_to_plan(&self.store, &project, &id).unwrap_or_default())
     }
 }
 

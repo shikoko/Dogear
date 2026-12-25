@@ -40,6 +40,13 @@ export const answerable = ({ note }: Listed) => !!note.fix && (note.status === "
 export const madeOn = (plan: Plan, notes: Listed[]) =>
   notes.filter((it) => it.project === plan.project && it.note.plan === plan.name);
 
+/** The note was made at this step, whatever the step was called then. */
+export const isAt = (step: Step, { note }: Listed) => step.key === note.step || step.was.includes(note.step ?? "");
+
+/** What you typed at a step and haven't saved, by the steps' keys. */
+export const draftAt = (drafts: Record<string, string>, step: Step | undefined) =>
+  step && [step.key, ...step.was].map((key) => drafts[key]).find((text) => text !== undefined);
+
 /** Copies how it went for Claude, and only then writes down that Claude knows. */
 export async function copyResults(plan: Plan): Promise<void> {
   const results = await planResults(plan);
