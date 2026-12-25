@@ -61,6 +61,7 @@ pub fn run() {
             note_box::add_and_note,
             note_box::switch_note,
             note_box::draw_on_note,
+            note_box::fit_note,
             note_box::save_note,
             note_box::discard_note,
             step_box::write_on_step,

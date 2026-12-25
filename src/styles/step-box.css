@@ -43,6 +43,12 @@
   text-overflow: ellipsis;
 }
 
+.now .what .all {
+  /* Margins count for how tall it is. */
+  display: flow-root;
+  padding-bottom: 4px;
+}
+
 .now .what p {
   margin: 0;
 }
@@ -200,10 +206,10 @@
   flex: none;
 }
 
-/* Two lines of them. The keys work for all nine. */
+/* Four lines of them, which is room for all nine unless they're long. */
 .now .commands.many {
   flex-wrap: wrap;
-  max-height: 76px;
+  max-height: 152px;
 }
 
 .note .command {

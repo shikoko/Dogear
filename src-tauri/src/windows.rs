@@ -9,8 +9,8 @@ use crate::{icon, note_box, place};
 pub const NOTEBOOK: &str = "notebook";
 pub const NOTE: &str = "note";
 
-/// The note box's size, before the screen's scaling.
-const BOX: (f64, f64) = (440.0, 212.0);
+/// The note box's size, before the screen's scaling. With a step in it, it's as tall as that needs (`src/lib/fit.ts`).
+const BOX: (f64, f64) = (520.0, 212.0);
 /// The most the picture measures while you draw on it, and the room for your words and the tools under it.
 const LARGEST: (f64, f64) = (960.0, 720.0);
 const UNDER: f64 = 132.0;
@@ -18,6 +18,15 @@ const UNDER: f64 = 132.0;
 const NARROWEST: f64 = 620.0;
 /// The gap between the note box and the edges of the window it's about.
 const GAP: f64 = 24.0;
+
+/// What the note box has to have room for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Room {
+    /// Your words, or a step that needs this much height.
+    Small(f64),
+    /// A picture of this size, to draw on.
+    Large((u32, u32)),
+}
 
 pub fn show_notebook(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(NOTEBOOK) {
@@ -88,6 +97,11 @@ fn large(picture: (u32, u32), room: (f64, f64)) -> (f64, f64) {
     ((width * scale).max(NARROWEST).min(room.0), height * scale + UNDER)
 }
 
+/// How tall the small box is for this much height, on a screen with this much room. It's never lower than for a note.
+fn tall(height: f64, room: f64) -> f64 {
+    height.min(room).max(BOX.1)
+}
+
 pub fn edges(at: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> Edges {
     (at.x, at.y, at.x + size.width as i32, at.y + size.height as i32)
 }
@@ -101,15 +115,16 @@ pub fn screen_of(app: &AppHandle, about: Edges) -> Option<(Edges, f64)> {
     Some((edges(area.position, area.size), monitor.scale_factor()))
 }
 
-/// Shows the note box by the window it's about, ready to type in. It's large if there's a picture to draw on, of this
-/// size.
-pub fn show_note(app: &AppHandle, about: Option<Edges>, picture: Option<(u32, u32)>) -> Result<()> {
+/// Shows the note box by the window it's about, ready to type in.
+pub fn show_note(app: &AppHandle, about: Option<Edges>, needs: Room) -> Result<()> {
     let Some(window) = app.get_webview_window(NOTE) else { return Ok(()) };
     if let Some((screen, scale)) = screen_of(app, about.unwrap_or_default()) {
         let scaled = |side: f64| (side * scale).round() as i32;
-        let side = |from: i32, to: i32| f64::from(to - from) / scale - 2.0 * GAP;
-        let room = (side(screen.0, screen.2), side(screen.1, screen.3));
-        let size = picture.map_or(BOX, |picture| large(picture, room));
+        let room = room_on(screen, scale);
+        let size = match needs {
+            Room::Small(height) => (BOX.0, tall(height, room.1)),
+            Room::Large(picture) => large(picture, room),
+        };
         let size = (scaled(size.0), scaled(size.1));
         put(&window, spot(about.unwrap_or(screen), screen, size, scaled(GAP)), size)?;
     }
@@ -118,6 +133,22 @@ pub fn show_note(app: &AppHandle, about: Option<Edges>, picture: Option<(u32, u3
     // Windows can refuse that, and leave the keyboard with the app in front.
     target::bring_up(window.hwnd()?.0 as isize);
     Ok(())
+}
+
+/// Makes the small box this tall. Its lower left corner stays where it is, and the keyboard with whoever has it.
+pub fn fit_note(app: &AppHandle, height: f64) -> Result<()> {
+    let Some(window) = app.get_webview_window(NOTE) else { return Ok(()) };
+    let (at, size) = (window.outer_position()?, window.inner_size()?);
+    let now = edges(at, size);
+    let Some((screen, scale)) = screen_of(app, now) else { return Ok(()) };
+    let size = (size.width as i32, (tall(height, room_on(screen, scale).1) * scale).round() as i32);
+    put(&window, spot(now, screen, size, 0), size)
+}
+
+/// How much of the screen the note box can take, before the scaling.
+fn room_on(screen: Edges, scale: f64) -> (f64, f64) {
+    let side = |from: i32, to: i32| f64::from(to - from) / scale - 2.0 * GAP;
+    (side(screen.0, screen.2), side(screen.1, screen.3))
 }
 
 fn put(window: &WebviewWindow, (left, top): (i32, i32), size: (i32, i32)) -> Result<()> {
@@ -158,6 +189,17 @@ mod tests {
         // A small screen, and a tall picture.
         assert_eq!(large((1600, 900), (1232.0, 582.0)), (800.0, 582.0));
         assert_eq!(large((500, 1000), (1872.0, 992.0)), (NARROWEST, 720.0 + UNDER));
+    }
+
+    #[test]
+    fn the_small_box_grows_upwards_and_no_taller_than_the_screen() {
+        let room = room_on((0, 0, 1920, 1040), 1.25);
+        assert_eq!((tall(0.0, room.1), tall(331.0, room.1), tall(2000.0, room.1)), (BOX.1, 331.0, 784.0));
+        // A screen that's too low for it.
+        assert_eq!(tall(300.0, 150.0), BOX.1);
+        let now = (24, 804, 544, 1016);
+        assert_eq!(spot(now, SCREEN, (520, 331), 0), (24, 685));
+        assert_eq!(spot((24, 685, 544, 1016), SCREEN, (520, 212), 0), (24, 804));
     }
 
     #[test]

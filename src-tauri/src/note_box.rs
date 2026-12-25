@@ -23,7 +23,7 @@ use crate::strip;
 use crate::target::{self, Target};
 use crate::told::{self, Told};
 use crate::turns::lock;
-use crate::windows;
+use crate::windows::{self, Room};
 
 /// Tells the note box that it's about something new.
 pub const OPENED: &str = "note-box";
@@ -83,14 +83,14 @@ fn pressed_in(
         .as_ref()
         // From somewhere else it's about what's there now, and a step has nothing typed in it to lose.
         .filter(|_| !step_showing || ours)
-        .map(|pending| (pending.target.hwnd, pending.pressed, pending.drawn_on()));
-    if let Some((hwnd, first, drawn_on)) = writing {
+        .map(|pending| (pending.target.hwnd, pending.pressed, pending.needs()));
+    if let Some((hwnd, first, needs)) = writing {
         // Pressed again in the note box, or before it was ready to type in.
         if ours || pressed - first < TWICE {
             switch(app, dogear, wanted);
         }
         // A note that's half written is brought back, never replaced.
-        return windows::show_note(app, target::place(hwnd), drawn_on);
+        return windows::show_note(app, target::place(hwnd), needs);
     }
     if ours {
         return Ok(());
@@ -144,9 +144,20 @@ pub fn draw_on_note(app: AppHandle, dogear: State<'_, Dogear>, drawing: bool) ->
     let mut writing = lock(&dogear.pending);
     let Some(pending) = writing.as_mut() else { return Ok(()) };
     pending.drawing = drawing;
-    let (hwnd, drawn_on) = (pending.target.hwnd, pending.drawn_on());
+    let (hwnd, needs) = (pending.target.hwnd, pending.needs());
     drop(writing);
-    windows::show_note(&app, target::place(hwnd), drawn_on)
+    windows::show_note(&app, target::place(hwnd), needs)
+}
+
+/// Makes the small box as tall as the step in it needs, or as tall as it is for a note. You may be in the app meanwhile,
+/// so it doesn't take the keyboard.
+#[tauri::command(async)]
+pub fn fit_note(app: AppHandle, dogear: State<'_, Dogear>, height: f64) -> Result<()> {
+    let mut writing = lock(&dogear.pending);
+    let Some(pending) = writing.as_mut().filter(|pending| !pending.drawing) else { return Ok(()) };
+    pending.height = height;
+    drop(writing);
+    windows::fit_note(&app, height)
 }
 
 /// Keeps what's needed for either an image or a video, and opens the note box.
@@ -179,6 +190,7 @@ fn open(
         no_clip: String::new(),
         problem: String::new(),
         drawing: false,
+        height: 0.0,
         step,
         reading: wanted == Wanted::Plan,
         went_on: false,
@@ -191,7 +203,7 @@ fn open(
     }
     *lock(&dogear.pending) = Some(pending);
     app.emit_to(windows::NOTE, OPENED, ())?;
-    windows::show_note(app, target::place(hwnd), None)
+    windows::show_note(app, target::place(hwnd), Room::Small(0.0))
 }
 
 /// Keeps how the app is now: its picture, its last seconds, and what it says about itself.

@@ -72,7 +72,7 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
 
 test("the small box has room for a question and for a commit", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.setViewportSize({ width: 440, height: 212 });
+  await page.setViewportSize({ width: 520, height: 212 });
   for (const on of ["build", "commit"]) {
     const shown = { ...plan, on };
     await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan: shown, project: "Lantern" }, plans: [shown] });

@@ -190,7 +190,7 @@ test("Home goes to the notes to check, and on with the plan", async ({ page }) =
 });
 
 test("the note box saves what you type", async ({ page }) => {
-  await page.setViewportSize({ width: 440, height: 212 });
+  await page.setViewportSize({ width: 520, height: 212 });
   await openPage(page, { label: "note", noteBox: NOTE_BOX });
   await expect(page.getByRole("textbox")).toBeFocused();
   await page.keyboard.type("The door is stuck");
@@ -205,7 +205,7 @@ for (const [size, width, height] of [
   [[500, 1000], 620, 852],
 ] as const) {
   test(`a circle is saved where it was dragged, on a picture of ${size.join(" x ")}`, async ({ page }) => {
-    await page.setViewportSize({ width: 440, height: 212 });
+    await page.setViewportSize({ width: 520, height: 212 });
     const picture = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>";
     await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, picture, pictureSize: [...size] } });
     await page.getByRole("button", { name: "Draw on the picture" }).click();

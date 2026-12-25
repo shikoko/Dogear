@@ -148,12 +148,15 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
             )}
           </strong>
           <div className={words.length > (large ? 60 : 110) ? "what long" : "what"}>
-            <p>
-              <Words text={words} />
-            </p>
-            {step?.again && <small>{step.again}</small>}
-            {copied && <small role="status">Copied. Paste it to Claude.</small>}
-            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} numbers={numbers} runs={runs} onRun={run} />}
+            {/* The box gets as tall as this (useFit.ts). */}
+            <div className="all">
+              <p>
+                <Words text={words} />
+              </p>
+              {step?.again && <small>{step.again}</small>}
+              {copied && <small role="status">Copied. Paste it to Claude.</small>}
+              {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} numbers={numbers} runs={runs} onRun={run} />}
+            </div>
           </div>
           {step?.kind === "ask" && <Reply key={step.key} text={reply} onText={onDraft} onSend={said} />}
           {step?.parts.length === 0 && <BoxCommands commands={step.commands} from={1} numbers={numbers} />}
@@ -179,8 +182,7 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
         {(!step || step.kind === "stop") && <Key name="Enter" words="Copy results" onClick={results} />}
         {step?.kind === "stop" && <Key name="G" words="Go on" onClick={keys.g} />}
         {way && <Key name="T" words={says(way)} busy={going} onClick={keys.t} />}
-        {/* There isn't room for its word beside all the others. */}
-        <Key name="Esc" words={way ? "" : "Close"} label={way ? "Close" : undefined} onClick={onClose} />
+        <Key name="Esc" words="Close" onClick={onClose} />
         <span className="end">
           <Key name="←" label="Back" onClick={back && keys.arrowleft} />
           <Key name="→" label="Next step" onClick={step && after !== undefined ? keys.arrowright : undefined} />

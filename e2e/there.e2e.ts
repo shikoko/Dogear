@@ -128,7 +128,7 @@ const lines = (page: Page) =>
 
 for (const [kind, { key }] of Object.entries(STEPS)) {
   test(`the small box has all its keys on one line at a step ${kind}`, async ({ page }) => {
-    await page.setViewportSize({ width: 440, height: 212 });
+    await page.setViewportSize({ width: 520, height: 212 });
     const plan = { ...AT_THE_WELL, on: key };
     await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, running: [lantern] }, plans: [plan] });
     await expect(page.getByRole("button", { name: "Go there" })).toBeVisible();
@@ -140,7 +140,7 @@ for (const [kind, { key }] of Object.entries(STEPS)) {
 for (const takesYouThere of [true, false]) {
   test(`the small box has all its keys on one line, ${takesYouThere ? "to go there" : "to copy the way"}`, async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.setViewportSize({ width: 440, height: 212 });
+    await page.setViewportSize({ width: 520, height: 212 });
     const plan = { ...PLAN, on: "too dark by the well, before" };
     const [first] = NOTES;
     if (!first) throw new Error("There are no made-up notes");

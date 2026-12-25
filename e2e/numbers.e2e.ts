@@ -23,7 +23,7 @@ const STEPS = {
 };
 
 async function open(page: Page, on: keyof typeof STEPS, more: Partial<Parameters<typeof openPage>[1]> = {}) {
-  await page.setViewportSize({ width: 440, height: 212 });
+  await page.setViewportSize({ width: 520, height: 212 });
   const plan = { ...PLAN, sections: [{ name: "", about: "", steps: [STEPS[on]] }], before: {}, on: STEPS[on].key };
   await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, project: "Lantern", running: [lantern] }, plans: [plan], ...more });
   await expect(page.locator(".what")).toContainText(STEPS[on].text);

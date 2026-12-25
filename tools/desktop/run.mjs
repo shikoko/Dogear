@@ -247,13 +247,15 @@ const steps = {
   },
   "notices a test plan by itself, and shows its step over the app": async () => {
     mkdirSync(join(project, "plans"), { recursive: true });
-    writeFileSync(join(project, "plans", "doors.md"), "# Doors\n\n- Open the door\n  Do: Walk up to it: `go door`\n  Menu: Tools > Doors > Open\n  See: It opens\n- Walk through it\n");
+    writeFileSync(join(project, "plans", "doors.md"), "# Doors\n\n- Open the door\n  Do: Walk up to it: `go door`\n  Menu: Tools > Doors > Open\n  See: It opens\n  Do: Walk around it\n  Do: Look at the hinges\n  Do: Look at the handle\n  Do: Close it again\n- Walk through it\n");
     await app.waitFor(".sidebar [title='Steps left']", { text: "2" });
     press("%a", TITLE);
     await app.goTo(".window-note .now");
     await app.waitFor(".now", { text: "Open the door" });
     await app.waitFor(".now .part.run .command", { text: "go door" });
     await app.waitFor(".now .menu-path li:last-child", { text: "Open" });
+    const fits = "const what = document.querySelector('.note:not(.resizing) .what'); return Boolean(what) && innerHeight > 252 && what.scrollHeight <= what.clientHeight;";
+    await until("The small box being as tall as the step", () => app.execute(fits));
     await until("The small box having the keys", () => app.execute("return document.hasFocus();"));
     // Another window takes them, first the app and then the notebook. Pressing the shortcut once gives them back.
     for (const title of [TITLE, "Dogear"]) {
@@ -264,6 +266,7 @@ const steps = {
     }
     press("{ENTER}");
     await app.waitFor(".now", { text: "Walk through it" });
+    await until("The small box being small again", () => app.execute("return Math.abs(innerHeight - 212) < 2 && document.hasFocus();"));
     const [plan] = await ask("plans");
     if (plan.answers[plan.sections[0].steps[0].key]?.verdict !== "done") throw new Error(JSON.stringify(plan, null, 2));
   },
