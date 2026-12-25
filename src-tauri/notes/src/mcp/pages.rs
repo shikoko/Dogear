@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-use super::inputs::Show;
+use super::inputs::{ListNotes, Show};
 use super::pictures;
+use crate::labels::{parts_in, same as same_part};
 use crate::note::{Note, Status, version_of};
 use crate::page::what_happened;
 use crate::settings::Settings;
@@ -38,8 +39,9 @@ pub fn project_name(folder: &str, settings: &Settings) -> String {
     if name == folder { folder.into() } else { format!("{folder} (the person calls it {name})") }
 }
 
-pub fn list(notes: &[Listed], settings: &Settings, project: Option<&str>, show: Show, skip: usize) -> String {
-    let project = project.map(str::trim).filter(|name| !name.is_empty());
+pub fn list(notes: &[Listed], settings: &Settings, asked: &ListNotes) -> String {
+    let (show, skip) = (asked.show, asked.skip);
+    let project = asked.project.as_deref().map(str::trim).filter(|name| !name.is_empty());
     let folder = project.map(|name| settings.folder_of(name).unwrap_or_else(|| name.into()));
     let same = |listed: &&Listed| folder.as_ref().is_none_or(|name| listed.project.eq_ignore_ascii_case(name));
     let here: Vec<_> = notes.iter().filter(same).collect();
@@ -51,8 +53,14 @@ pub fn list(notes: &[Listed], settings: &Settings, project: Option<&str>, show: 
             if all.is_empty() { "no notes in Dogear yet".into() } else { format!("notes for {}", all.join(", ")) };
         return format!("There are no notes for a project called \"{name}\". There are {all}.");
     }
+    let part = asked.part.as_deref().map(str::trim).filter(|part| !part.is_empty());
+    let labelled = |note: &Note| {
+        asked.kind.is_none_or(|kind| note.kind == kind.name()) && part.is_none_or(|part| same_part(&note.part, part))
+    };
+    // One that can't be read could be any.
+    let is_wanted = |note: &Note| show.has(note.status) && labelled(note);
     let wanted: Vec<_> =
-        here.iter().filter(|listed| !listed.unreadable.is_empty() || show.has(listed.note.status)).collect();
+        here.iter().filter(|listed| !listed.unreadable.is_empty() || is_wanted(&listed.note)).collect();
     let shown: Vec<_> = wanted.iter().skip(skip).take(AT_ONCE).collect();
     let mut page = match (show, wanted.len()) {
         (Show::ToDo, 0) => "There are no notes to do.".to_string(),
@@ -67,7 +75,7 @@ pub fn list(notes: &[Listed], settings: &Settings, project: Option<&str>, show: 
     for folder in named.into_iter().filter(|folder| settings.name_of(folder) != folder.as_str()) {
         let _ = write!(page, "\nThe person calls the project `{folder}` \"{}\".", settings.name_of(folder));
     }
-    for listed in shown {
+    for listed in &shown {
         let _ = write!(page, "\n\n- `{}`: {}\n  > {}", name(listed), state(listed), start(&listed.note.text));
         for added in &listed.note.added {
             let _ = write!(page, "\n  Added later: > {}", start(&added.text));
@@ -80,6 +88,7 @@ pub fn list(notes: &[Listed], settings: &Settings, project: Option<&str>, show: 
     if older > 0 {
         let _ = write!(page, "\n\n{older} more: ask again with `skip` {}.", skip + AT_ONCE);
     }
+    page += &without_labels(notes, &shown);
     let count =
         |status| here.iter().filter(|listed| listed.unreadable.is_empty() && listed.note.status == status).count();
     let (check, fixed) = (count(Status::Check), count(Status::Fixed));
@@ -87,6 +96,29 @@ pub fn list(notes: &[Listed], settings: &Settings, project: Option<&str>, show: 
         let _ = write!(page, "\n\nNot shown: {check} waiting for the person to check, {fixed} fixed.");
     }
     page
+}
+
+/// Asks for the labels of the notes that have none, with the parts to take them from.
+fn without_labels(notes: &[Listed], shown: &[&&&Listed]) -> String {
+    let without: Vec<_> = shown.iter().filter(|it| it.unreadable.is_empty() && !it.note.has_labels()).collect();
+    if without.is_empty() {
+        return String::new();
+    }
+    let mut words =
+        "\n\nThe notes without labels need theirs: give them with `label_notes`, all in one call.".to_string();
+    let projects: BTreeSet<_> = without.iter().map(|it| &it.project).collect();
+    for project in projects {
+        let its = notes.iter().filter(|it| &it.project == project);
+        words += &format!(" {}", parts_in_words(project, &parts_in(its.map(|it| it.note.part.clone()))));
+    }
+    words
+}
+
+fn parts_in_words(project: &str, parts: &[String]) -> String {
+    if parts.is_empty() {
+        return format!("`{project}` has no parts yet, so choose the first ones.");
+    }
+    format!("The parts of `{project}`: {}.", parts.join(", "))
 }
 
 fn state(listed: &Listed) -> String {
@@ -104,6 +136,9 @@ fn state(listed: &Listed) -> String {
     words.extend(note.unread.then_some("changed since you read it"));
     words.extend(note.wants_video().then_some("has a video"));
     words.extend((!note.marks.is_empty()).then_some("the person drew on its picture"));
+    let labels: Vec<_> = [&note.kind, &note.part].into_iter().filter(|label| !label.is_empty()).cloned().collect();
+    let labels = if labels.is_empty() { "no labels yet".into() } else { format!("labels: {}", labels.join(" and ")) };
+    words.push(&labels);
     words.join(", ")
 }
 
@@ -117,7 +152,8 @@ pub fn start(text: &str) -> String {
 }
 
 /// `files` is what to say instead of the folder, if the AI can't open it.
-pub fn note(listed: &Listed, files: Option<String>) -> String {
+/// `parts` are the ones its project has.
+pub fn note(listed: &Listed, parts: &[String], files: Option<String>) -> String {
     let note = &listed.note;
     if !listed.unreadable.is_empty() {
         let (name, folder) = (name(listed), listed.folder.display());
@@ -142,6 +178,12 @@ pub fn note(listed: &Listed, files: Option<String>) -> String {
         page += "…\n\nThe rest is in `note.md`, in the note's folder.\n\n";
     } else {
         page += &about;
+    }
+    if !note.has_labels() {
+        page += &format!(
+            "## It has no labels yet\n\nGive it a kind and a part with `label_notes`. {}\n\n",
+            parts_in_words(&listed.project, parts)
+        );
     }
     page + &what_to_do(note)
 }

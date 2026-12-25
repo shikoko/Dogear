@@ -1,5 +1,5 @@
 //! What the statistics know about each note that was fixed. It's in one file beside the projects' folders, so it's still
-//! there once you've deleted the note. Only dates and numbers: never what you said, and no picture.
+//! there once you've deleted the note. Only dates, numbers and its kind: never what you said, and no picture.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -25,6 +25,9 @@ pub struct Fixed {
     pub fixed_at: String,
     /// How many fixes it took.
     pub tries: usize,
+    /// One of the kinds that are always the same (labels.rs), so not a word of yours. Empty if it had none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub kind: String,
     pub moved: Vec<Moved>,
 }
 
@@ -38,6 +41,7 @@ impl Fixed {
             at: note.at.clone(),
             fixed_at,
             tries: note.still_wrong.len() + 1,
+            kind: note.kind.clone(),
             moved: note.moved.clone(),
         }
     }
@@ -116,15 +120,17 @@ mod tests {
         store.change("Town", &made.id, |note| (note.status, note.fix) = (Status::Check, "Again".into())).unwrap();
         make(&store, "Not fixed yet");
         assert!(store.fixed().unwrap().is_empty());
+        store.label("Town", &made.id, "behaviour", "Benches").unwrap();
         store.close("Town", &made.id).unwrap();
         let fixed = store.fixed().unwrap();
+        assert_eq!(fixed[0].kind, "behaviour");
         // Not to the Recycle Bin, as this is a test.
         fs::remove_dir_all(&made.folder).unwrap();
         assert_eq!(store.fixed().unwrap(), fixed);
         assert_eq!((fixed.len(), fixed[0].project.as_str(), fixed[0].tries, fixed[0].moved.len()), (1, "Town", 2, 5));
         assert!(DateTime::parse_from_rfc3339(&fixed[0].fixed_at).is_ok());
         let kept = fs::read_to_string(folder.path().join(FILE)).unwrap();
-        assert!(!kept.contains("bench") && !kept.contains("in the way"), "{kept}");
+        assert!(!kept.to_lowercase().contains("bench") && !kept.contains("in the way"), "{kept}");
     }
 
     #[test]

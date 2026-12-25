@@ -3,6 +3,7 @@
 use rmcp::schemars;
 use serde::Deserialize;
 
+use crate::labels::KINDS;
 use crate::note::Status;
 
 /// Which notes to show.
@@ -28,6 +29,28 @@ impl Show {
     }
 }
 
+/// What kind of thing a note is about (labels.rs).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars", inline)]
+pub enum Kind {
+    Look,
+    Movement,
+    Behaviour,
+    Speed,
+    Crash,
+    Sound,
+    Text,
+    Idea,
+}
+
+impl Kind {
+    /// As it's kept in the note.
+    pub fn name(self) -> &'static str {
+        KINDS[self as usize]
+    }
+}
+
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
 #[schemars(crate = "rmcp::schemars")]
@@ -37,6 +60,10 @@ pub struct ListNotes {
     /// `to_do`, unless you ask for others: new ones, ones you have, and ones that came back as still
     /// wrong. `to_check`: waiting for the person to check your fix.
     pub show: Show,
+    /// Only notes of this kind.
+    pub kind: Option<Kind>,
+    /// Only notes about this part of the app, as the notes have it.
+    pub part: Option<String>,
     /// How many to pass over, to see older ones.
     pub skip: usize,
 }
@@ -46,6 +73,27 @@ pub struct ListNotes {
 pub struct ReadNote {
     /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
     pub note: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct LabelNotes {
+    /// All the notes to label, once each.
+    pub notes: Vec<Label>,
+    /// Parts to add to the project's own, only for what none of them covers.
+    #[serde(default)]
+    pub new_parts: Vec<String>,
+}
+
+/// One note, and what it's about.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars", inline)]
+pub struct Label {
+    /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
+    pub note: String,
+    pub kind: Kind,
+    /// Which part of the app it's about, by its name in the project.
+    pub part: String,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]

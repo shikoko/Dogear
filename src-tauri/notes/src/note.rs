@@ -31,6 +31,14 @@ pub struct Note {
     #[serde(skip_serializing_if = "is_false", deserialize_with = "yes")]
     pub unread: bool,
     pub status: Status,
+    /// What it's about: one of the kinds there are, and a part of the app (labels.rs). Empty until an AI has looked.
+    #[serde(skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub kind: String,
+    #[serde(skip_serializing_if = "String::is_empty", deserialize_with = "text")]
+    pub part: String,
+    /// You chose them yourself.
+    #[serde(skip_serializing_if = "is_false", deserialize_with = "yes")]
+    pub your_labels: bool,
     /// What was changed to fix it, in Claude's words.
     pub fix: String,
     /// The git branch the fix is on.
@@ -202,6 +210,11 @@ fn one_or_more<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Err
 }
 
 impl Note {
+    /// An AI has looked at it, or you chose.
+    pub fn has_labels(&self) -> bool {
+        !self.kind.is_empty() || !self.part.is_empty()
+    }
+
     /// It was made with a video, so the fix should be shown in one.
     pub fn wants_video(&self) -> bool {
         self.clip_seconds > 0.0
