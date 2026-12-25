@@ -6,6 +6,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,7 @@ use crate::error::{Error, Result};
 use crate::running::{self, Running};
 use crate::settings::Settings;
 use crate::store::write_whole;
+use crate::turns::lock;
 use crate::{target, told};
 
 /// An app writes its live file twice a second. This leaves time for a slow moment.
@@ -23,6 +25,9 @@ const ANSWERS_IN: Duration = Duration::from_secs(5);
 const LOOK_EVERY: Duration = Duration::from_millis(100);
 /// The most of the app's own words that are shown.
 const LONGEST: usize = 200;
+
+/// The notebook and the small box can both ask, and an app has one file to read it in.
+static ASKING: Mutex<()> = Mutex::new(());
 
 /// What an app can be asked for.
 pub struct Kind {
@@ -59,6 +64,7 @@ pub fn first(settings: &Settings, project: &str, can: impl Fn(&Running) -> bool)
 
 /// Asks the app with this process id, and waits until it has done it. `couldnt` says what the app couldn't do.
 pub fn ask(live: &Path, pid: u32, kind: &Kind, wants: Value, name: &str, couldnt: &str) -> Result<()> {
+    let _turn = lock(&ASKING);
     let id = Local::now().timestamp_millis().to_string();
     wait_for(live, pid, kind, &id, wants, ANSWERS_IN)?.map_err(|problem| match problem {
         Problem::Said(why) => Error::said(format!("{name} couldn't {couldnt}: {why}")),

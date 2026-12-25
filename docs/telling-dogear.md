@@ -124,17 +124,17 @@ anything. Leave all of this out of the builds that other people get.
 
 ## Running a command
 
-A step of a test plan can have commands for the app's own console, like `day 14:30`. In the small box, each has a number.
-Pressing it copies the command, and you paste it in the console. If the app says that it runs the command, the number runs it
-in the app instead. The small box stays open, so you can go on with the next number. Only you can press one. An AI can't, and
-there's no MCP tool for it.
+A step of a test plan can have commands for the app's own console, like `day 14:30`. In the small box, each has a number, and
+in the notebook, each is a button. Pressing it copies the command, and you paste it in the console. If the app says that it
+runs the command, pressing it runs it in the app instead. The small box or the notebook stays where it is, so you can go on
+with the next one. Only you can press one. An AI can't, and there's no MCP tool for it.
 
-The app says so with `runsCommands` in its live file: the first word of each command that it runs. With `["day", "shop"]`, the
-number runs `day 14:30` and `shop open`, and copies everything else. Capital letters make no difference. Leave `runsCommands`
-out while the app can't run any, like before the game has started, and Dogear copies them all. The rest works as with
-**Go there**, with other files:
+The app says so with `runsCommands` in its live file: the first word of each command that it runs. With `["day", "shop"]`,
+`day 14:30` and `shop open` run, and everything else is copied. Capital letters make no difference. Leave `runsCommands` out
+while the app can't run any, like before the game has started, and Dogear copies them all. The rest works as with **Go
+there**, with other files:
 
-1. You press the number, and Dogear writes a file beside the live file:
+1. You press the number or the button, and Dogear writes a file beside the live file:
 
        %USERPROFILE%\Dogear\.live\<the app's process id>.run.json
 
@@ -143,7 +143,8 @@ out while the app can't run any, like before the game has started, and Dogear co
    ```
 2. The app looks for that file twice a second, reads it and deletes it. If the file is more than 10 seconds old, it only
    deletes it.
-3. The app runs the command. The small box has the keyboard meanwhile, so it has to work while the app isn't in front.
+3. The app runs the command. The small box or the notebook has the keyboard meanwhile, so it has to work while the app
+   isn't in front.
 4. The app adds how it went to its live file, and leaves it there until the next time:
 
    ```json

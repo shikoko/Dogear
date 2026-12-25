@@ -1,6 +1,7 @@
 import type { Listed, Running } from "./api";
 import { Commands } from "./Command";
 import { StepDots } from "./dots";
+import { numbersOf } from "./lib/inApp";
 import { answerable, isAt, placeOf, sectionOf, titleOf } from "./lib/plans";
 import { toRun } from "./lib/runs";
 import { runningFor } from "./lib/version";
@@ -9,6 +10,7 @@ import type { Plan, Step } from "./planApi";
 import type { Runs } from "./runApi";
 import { RunsIn } from "./RunsIn";
 import { StepParts } from "./StepParts";
+import { useNumbers } from "./useNumbers";
 import { Words } from "./Words";
 
 interface Props {
@@ -39,6 +41,7 @@ export function StepWords(props: Props) {
   const last = plan.before[step.key];
   const words = titleOf(step);
   const cards = made.filter((it) => isAt(step, it) && it.id !== checks?.id);
+  const numbers = useNumbers(plan.project, numbersOf(plan.project, step, running));
   const yours = runningFor(plan.project, plan.version, running);
   return (
     <>
@@ -57,7 +60,7 @@ export function StepWords(props: Props) {
         </h1>
       )}
       {props.runs?.folder && toRun(step).length > 0 && <RunsIn plan={plan} runs={props.runs} change={props.change} />}
-      {step.parts.length === 0 && <Commands commands={step.commands} />}
+      {step.parts.length === 0 && <Commands commands={step.commands} from={1} numbers={numbers} />}
       {step.kind === "step" && yours.older && (
         <p className="update-first">
           This plan is for {plan.version}, and you&apos;re running {yours.versions}.
@@ -70,7 +73,7 @@ export function StepWords(props: Props) {
           <p>{step.again}</p>
         </section>
       )}
-      <StepParts {...props} />
+      <StepParts {...props} numbers={numbers} />
       {last && (
         <section>
           <h2>What you said last time{last.version && last.version !== plan.version && `, in ${last.version}`}</h2>

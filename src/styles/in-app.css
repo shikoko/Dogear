@@ -1,0 +1,49 @@
+/* A step's commands in the notebook that the app runs. They're yellow, as in the small box. */
+.body .command.runs {
+  height: auto;
+  min-height: 34px;
+  padding-block: 4px;
+  text-align: left;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.body .command.runs:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.body .command.runs .dots {
+  flex: none;
+  color: var(--accent);
+}
+
+/* All of it is there before you run it. */
+.body .command.runs code {
+  overflow: visible;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* It ran. You can click it again. */
+.body .command.runs.is-worked {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.body .command.runs.is-worked:hover:enabled {
+  background: var(--bg-raised-hover);
+}
+
+.body .command.runs.is-worked .dots {
+  color: var(--fixed);
+}
+
+/* Why the app couldn't, under the command. */
+.body p.why-not,
+.body .step-parts li p.why-not {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--danger-text);
+}

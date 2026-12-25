@@ -34,7 +34,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `running.rs`, `there.rs`, `src/TakeMeThere.tsx`, `src/lib/there.ts` | The apps that are running and say something about themselves, and **Go there**, which asks one to put you back where you made a note |
-| `ask.rs`, `in_app.rs`, `src/useNumbers.ts`, `src/BoxCommands.tsx` | Asking a running app to do something, and the numbers in the small box, which have it run a step's commands |
+| `ask.rs`, `in_app.rs`, `src/useNumbers.ts`, `src/BoxCommands.tsx`, `src/Command.tsx` | Asking a running app to do something, and a step's commands in the small box and the notebook, which have it run them |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
@@ -292,7 +292,9 @@ steps, the commands, the points to stop at and the questions.
   - The app has its own list of commands and runs nothing else. Dogear can't tell a safe one from any other.
   - A note made after a number has a new picture and video, as the ones from when the box opened are from before the command
     (`went_on` in `pending.rs`).
-  - In the notebook the commands are only copied, as before.
+  - In the notebook a click on a command runs it too. Bogdan asked for it on 2026-12-25. It's yellow there as well, and the
+    reason is under the command if the app couldn't. The notebook stays in front, so that you can click down the list.
+  - The notebook and the small box can't ask an app at the same time: the second one waits its turn (`ask.rs`).
 - A step shows what it takes in the order it happens: the menu, the wait and what you should see. Bogdan chose this on
   2026-12-24, over one row of keys and over stairs. An agent writes each on a line under the step (`Do:`, `Menu:`, `Wait:`,
   `See:`), in the order they happen.

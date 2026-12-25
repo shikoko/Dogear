@@ -15,8 +15,9 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
 - **Claude never closes a note.** It sets `status` to `check`; the user decides `fixed`.
 - **A test plan's command only runs when the user presses Run,** each time, with the whole command in view. An AI can write
   one in a plan, but can never start it, and there's no MCP tool for that. Only the user chooses the folder it runs in.
-- **A command for the app's own console runs in the app only when the user presses its number,** and only if the app names that
-  command in its live file. Dogear copies any other. The app runs it with its own code, and never as text.
+- **A command for the app's own console runs in the app only when the user presses it,** by its number in the small box or its
+  button in the notebook, and only if the app names that command in its live file. Dogear copies any other. The app runs it
+  with its own code, and never as text.
 - **An AI can use the notes by itself, over MCP** (`dogear.exe mcp`). It runs on the user's PC and has no AI and no key of its
   own. Whatever an AI has to know is in the server's own words, so that it works with any AI and not only Claude.
 - **The cloud copy is the user's own.** It's in their Cloudflare account, never on a server of the project's, and only has the

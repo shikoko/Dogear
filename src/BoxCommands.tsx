@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { StepDots } from "./dots";
 import { RunDots } from "./RunState";
-import type { Numbers, Went } from "./useNumbers";
+import { type Numbers, SAID } from "./useNumbers";
 import "./styles/box-run.css";
 
 /** The commands of a step in the small box, each with its number, of which there are nine. */
@@ -13,12 +13,6 @@ export const BoxCommands = ({ commands, from, numbers }: { commands: string[]; f
       ))}
     </div>
   );
-
-const SAID: Record<Went, (text: string) => string> = {
-  running: (text) => `Running ${text}`,
-  worked: (text) => `${text} worked`,
-  copied: (text) => `Copied ${text}`,
-};
 
 function BoxCommand({ text, number, numbers }: { text: string; number: number; numbers: Numbers }) {
   const [runs, went] = [numbers.runs(number), numbers.went(number)];

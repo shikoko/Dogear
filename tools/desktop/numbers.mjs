@@ -1,5 +1,5 @@
-// The numbers in the small box, in the real app: a step's commands run in the app that's tested, which is made up
-// (live.mjs), and the box stays open. run.mjs runs these steps between its own.
+// A step's commands in the real app: they run in the app that's tested, which is made up (live.mjs), with a click in the
+// notebook, and with their numbers in the small box, which stays open. run.mjs runs these steps between its own.
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { liveApp } from "./live.mjs";
@@ -22,11 +22,22 @@ export function numberSteps({ app, press, front, until, named, project, window }
   const hasKeys = () => until("The small box having the keys", () => app.execute("return document.hasFocus();"));
 
   return {
-    "runs a step's commands in the app, and stays open": async () => {
+    "runs a step's command in the app with a click in the notebook, and says why it couldn't": async () => {
       writeFileSync(plan, PLAN);
       live.start();
       await app.goTo(".notebook");
-      await app.waitFor(".sidebar button", { text: "The lamps" });
+      await app.click(".sidebar button", "The lamps");
+      await app.click("button", "Start");
+      await app.click(".body .command.runs", "lamps on");
+      await app.waitFor(".body .command.is-worked", { text: "lamps on" });
+      live.problem = "It's raining.";
+      await app.click(".body .command.runs", "night 22:00");
+      await app.waitFor(".body .why-not", { text: `couldn't run "night 22:00": ${live.problem}` });
+      const asked = live.asked.map(({ command }) => command).join();
+      if (asked !== "lamps on,night 22:00") throw new Error(asked);
+      [live.asked, live.problem] = [[], ""];
+    },
+    "runs a step's commands in the app with their numbers, and stays open": async () => {
       press("%a", window.title);
       await app.goTo(".window-note .now");
       await app.waitFor(".now .command.runs", { text: "lamps on" });
