@@ -26,7 +26,8 @@ Nothing, until you choose a project. Then its open notes and its test plans:
 - what the app told Dogear about where you were, and the last 300 lines of its log,
 - how the commands you ran from a test plan went, with at most 60 lines of what each one printed.
 
-A note is deleted from the copy once you mark it as fixed. A project you turn off is deleted from it too.
+A note is deleted from the copy once you mark it as fixed. A project you turn off is deleted from it too. A picture or video
+that your AI sent, and that's in no note, is deleted after a day.
 
 The notes on your PC are always the real ones. What your AI does in the cloud comes to Dogear the next time your PC is on. If
 you've changed a note since, the answer isn't taken, and your AI has to read the note again. Only you can mark a note as

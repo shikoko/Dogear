@@ -162,9 +162,10 @@ impl Server {
 
     /// Tells the person that Dogear notes are fixed and ready for them to check: one, or many in one call. Each has
     /// what changed and a picture or video of the fix. Show the real app at the same spot, only its own window, with
-    /// the same thing happening, and never something drawn or changed by hand. Look at it yourself first. If
-    /// something's missing in a note's answer or can't be played, this says what, and that note stays as it was. The
-    /// others are saved. The person checks them and closes the notes.
+    /// the same thing happening, and never something drawn or changed by hand. Look at it yourself first. Several
+    /// notes can have the same one, now or in a later call. If something's missing in a note's answer or can't be
+    /// played, this says what, and that note stays as it was. The others are saved. Giving the same answer again does
+    /// no harm. The person checks them and closes the notes.
     #[tool(annotations(
         title = "Mark notes ready to check",
         read_only_hint = false,

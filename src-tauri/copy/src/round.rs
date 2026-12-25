@@ -97,6 +97,8 @@ impl Copying {
     /// Does what an AI did there. Gives the number of the last thing.
     fn catch_up(&mut self, store: &Store, news: &News) -> Result<u64> {
         let folder = store.root().join(CAME);
+        // Several notes can have the same one.
+        let mut fetched = HashSet::new();
         for did in &news.done {
             // Something only a newer Dogear knows is passed over.
             let Some(done) = did.done() else { continue };
@@ -105,7 +107,9 @@ impl Copying {
                 self.came.retain(|path| !path.starts_with(&its));
                 fs::create_dir_all(&folder)?;
                 for name in [&answer.picture, &answer.video].into_iter().filter(|name| is_plain(name)) {
-                    self.server.fetch(name, &folder.join(name))?;
+                    if !fetched.contains(name) && self.server.fetch(name, &folder.join(name))? {
+                        fetched.insert(name.clone());
+                    }
                 }
             }
             if do_here(store, &done, &folder)?

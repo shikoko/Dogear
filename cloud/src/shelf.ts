@@ -17,9 +17,6 @@ export interface Change {
   key?: string;
 }
 
-/** An hour more than a link works, for a file that's still on its way then. */
-const LATE = 60 * 60 * 1000;
-
 export class Shelf {
   constructor(private readonly sql: SqlStorage) {
     sql.exec(`
@@ -30,13 +27,19 @@ export class Shelf {
       CREATE TABLE IF NOT EXISTS total (one INTEGER PRIMARY KEY, size INTEGER);
       INSERT OR IGNORE INTO total VALUES (1, 0);
     `);
-    // Dogear asks for this every half a minute, and Cloudflare counts every row that's read.
+    // Dogear asks for the total every half a minute, and Cloudflare counts every row that's read. A file counts once,
+    // however many notes have it. The triggers that are dropped are from before notes could share one.
+    const times = (key: string) =>
+      `(SELECT COUNT(*) FROM files WHERE key = ${key}) + (SELECT COUNT(*) FROM rooms WHERE key = ${key})`;
+    sql.exec("CREATE INDEX IF NOT EXISTS files_by_key ON files (key)");
     for (const table of ["files", "rooms"]) {
       sql.exec(`
-        CREATE TRIGGER IF NOT EXISTS ${table}_more AFTER INSERT ON ${table} BEGIN
+        DROP TRIGGER IF EXISTS ${table}_more;
+        DROP TRIGGER IF EXISTS ${table}_less;
+        CREATE TRIGGER IF NOT EXISTS ${table}_first AFTER INSERT ON ${table} WHEN ${times("NEW.key")} = 1 BEGIN
           UPDATE total SET size = size + NEW.size WHERE one = 1;
         END;
-        CREATE TRIGGER IF NOT EXISTS ${table}_less AFTER DELETE ON ${table} BEGIN
+        CREATE TRIGGER IF NOT EXISTS ${table}_last AFTER DELETE ON ${table} WHEN ${times("OLD.key")} = 0 BEGIN
           UPDATE total SET size = size - OLD.size WHERE one = 1;
         END;
       `);
@@ -67,34 +70,61 @@ export class Shelf {
     return this.sql.exec<{ size: number }>("SELECT size FROM total WHERE one = 1").one().size;
   }
 
-  /** Room for a file that's sent soon. None if it wouldn't fit. */
+  /** Room for a file that's sent soon, for this many seconds. None if it wouldn't fit. */
   promise(name: string, size: number, seconds: number): string | undefined {
     if (this.used() + size > MOST) return undefined;
-    this.sql.exec("INSERT INTO rooms VALUES (?, ?, ?)", name, size, Date.now() + seconds * 1000 + LATE);
+    this.sql.exec("INSERT INTO rooms VALUES (?, ?, ?)", name, size, Date.now() + seconds * 1000);
     return name;
   }
 
-  promised(key: string): number | undefined {
-    return this.sql.exec<{ size: number }>("SELECT size FROM rooms WHERE key = ?", key).toArray()[0]?.size;
+  promised(key: string): { size: number; until: number } | undefined {
+    return this.sql.exec<{ size: number; until: number }>("SELECT size, until FROM rooms WHERE key = ?", key).toArray()[0];
   }
 
   write(path: string, text: string, stamp: string) {
     this.sql.exec("INSERT OR REPLACE INTO texts VALUES (?, ?, ?, ?)", path, text, stamp, Date.now());
   }
 
-  /** Puts a file that was sent in its place. */
+  /** Puts a file that Dogear sent in its place. */
   keep(path: string, key: string, stamp: string) {
-    const size = this.promised(key);
-    if (size === undefined) throw new Refused("That file took too long to come. Send it again.");
-    this.remove(path);
-    this.sql.exec("INSERT INTO files VALUES (?, ?, ?, ?)", path, key, size, stamp);
+    const before = this.put(path, key, stamp);
     this.sql.exec("DELETE FROM rooms WHERE key = ?", key);
+    this.forget(before);
+  }
+
+  /** Puts files that an AI sent in notes. They keep their room, so that other notes can have them too. */
+  share(files: { path: string; key: string }[], stamp: string) {
+    // First all of them, as one note can give up what another one gets.
+    const before = files.map(({ path, key }) => this.put(path, key, stamp));
+    before.forEach((key) => this.forget(key));
   }
 
   remove(path: string) {
-    this.sql.exec("INSERT OR IGNORE INTO unwanted SELECT key FROM files WHERE path = ?", path);
-    this.sql.exec("DELETE FROM files WHERE path = ?", path);
+    const before = this.take(path);
     this.sql.exec("DELETE FROM texts WHERE path = ?", path);
+    this.forget(before);
+  }
+
+  /** Gives the key of the file that was there. */
+  private put(path: string, key: string, stamp: string): string | undefined {
+    const promised = this.promised(key);
+    if (!promised) throw new Refused("That file isn't here any more. Send it again.");
+    const before = this.take(path);
+    this.sql.exec("INSERT INTO files VALUES (?, ?, ?, ?)", path, key, promised.size, stamp);
+    return before;
+  }
+
+  private take(path: string): string | undefined {
+    const key = this.file(path)?.key;
+    this.sql.exec("DELETE FROM files WHERE path = ?", path);
+    return key;
+  }
+
+  /** Once no note has a file any more, it goes, also if there was still time to give it to another. */
+  private forget(key: string | undefined) {
+    if (key === undefined || this.sql.exec("SELECT 1 FROM files WHERE key = ? LIMIT 1", key).toArray().length) return;
+    this.sql.exec("DELETE FROM rooms WHERE key = ?", key);
+    this.sql.exec("INSERT OR IGNORE INTO unwanted VALUES (?)", key);
   }
 
   change({ path, stamp, text, key }: Change) {
@@ -105,8 +135,10 @@ export class Shelf {
 
   /** Files in the storage that nothing needs any more, and when the next one won't be needed. */
   unwanted(): { keys: string[]; next: number | null } {
-    this.sql.exec("INSERT OR IGNORE INTO unwanted SELECT key FROM rooms WHERE until < ?", Date.now());
-    this.sql.exec("DELETE FROM rooms WHERE until < ?", Date.now());
+    const now = Date.now();
+    const unused = "NOT EXISTS (SELECT 1 FROM files WHERE files.key = rooms.key)";
+    this.sql.exec(`INSERT OR IGNORE INTO unwanted SELECT key FROM rooms WHERE until < ? AND ${unused}`, now);
+    this.sql.exec("DELETE FROM rooms WHERE until < ?", now);
     const keys = [...this.sql.exec<{ key: string }>("SELECT key FROM unwanted LIMIT 1000")].map(({ key }) => key);
     const { next } = this.sql.exec<{ next: number | null }>("SELECT MIN(until) AS next FROM rooms").one();
     return { keys, next };
