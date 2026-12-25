@@ -75,6 +75,8 @@ export interface Plan {
   answers: Record<string, Answer>;
   /** What you said last time about steps that have to be tested again. */
   before: Record<string, Answer>;
+  /** You've been past its first page, for this version of the app. */
+  begun: boolean;
   /** You ended it yourself, and there's nothing new to test in it since. */
   ended: boolean;
   unreadable: string;

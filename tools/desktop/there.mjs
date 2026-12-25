@@ -72,6 +72,7 @@ export function thereSteps({ app, place, front, until, note, project, window }) 
         writeFileSync(plan, "# The well\n\n- Look down the well: `go 4 5 6`\n");
         await app.goTo(".notebook");
         await app.click(".sidebar button", "The well");
+        await app.click("button", "Start");
         await app.waitFor(".plan h1", { text: "Look down the well" });
         // Only an app that says it can has the button.
         if (await app.execute("return Boolean(document.querySelector('.there'));")) throw new Error("The button is there already");

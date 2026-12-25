@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
 import type { Copied } from "./CopyNew";
 import type { Fixed, Listed, Settings, Status } from "./api";
-import { BigPicture } from "./BigPicture";
-import { CopyDots, NumberDots, PlanDots, StatusDots } from "./dots";
+import { BigPicture, NotePicture } from "./BigPicture";
+import { CopyDots, PlanDots, StatusDots } from "./dots";
 import { Empty } from "./Empty";
 import { byBranch } from "./lib/checking";
 import { newByProject, when } from "./lib/notes";
@@ -11,6 +10,7 @@ import { lately } from "./lib/statistics";
 import { Lights } from "./Lights";
 import { FirstNote } from "./NoNotes";
 import type { Plan } from "./planApi";
+import { Tile } from "./Tile";
 import "./styles/pixel-button.css";
 import "./styles/panels.css";
 import "./styles/home.css";
@@ -48,14 +48,14 @@ export function Home({ notes, plans, fixed, settings, copied, onCopy, onStatus, 
   return (
     <main className="home">
       {next && check.length > 0 && (
-        <BigPicture key={next.id} listed={next} count={check.length} status="check" what="to check">
+        <BigPicture key={next.id} {...about(next)} count={check.length} colour="status-check" what="to check">
           <button type="button" className="pixel accent" onClick={() => onStatus("check")}>
             <span className="caps">Check {check.length === 1 ? "it" : `${check.length} notes`}</span>
           </button>
         </BigPicture>
       )}
       {next && check.length === 0 && (
-        <BigPicture key={next.id} listed={next} count={fresh.length} status="new" what="new">
+        <BigPicture key={next.id} {...about(next)} count={fresh.length} colour="status-new" what="new">
           {toCopy ? (
             <button type="button" className="pixel accent" onClick={() => onCopy(toCopy)}>
               <CopyDots /> <span className="caps">Copy {toCopy.length} new for Claude</span>
@@ -92,7 +92,7 @@ export function Home({ notes, plans, fixed, settings, copied, onCopy, onStatus, 
             </>
           )}
         </Tile>
-        <Tile picture={<StatusDots status="new" />} name="New" status="new" count={fresh.length}>
+        <Tile picture={<StatusDots status="new" />} name="New" colour="status-new" count={fresh.length}>
           {copied ? (
             <p role="status">Copied {copied.count}. Paste {copied.count === 1 ? "it" : "them"} to Claude.</p>
           ) : toCopy && check.length > 0 ? (
@@ -107,10 +107,10 @@ export function Home({ notes, plans, fixed, settings, copied, onCopy, onStatus, 
             )
           )}
         </Tile>
-        <Tile picture={<StatusDots status="claude" />} name="With Claude" status="claude" count={claude.length}>
+        <Tile picture={<StatusDots status="claude" />} name="With Claude" colour="status-claude" count={claude.length}>
           {since && <p>Since {since}</p>}
         </Tile>
-        <Tile picture={<StatusDots status="fixed" />} name="Last 7 days" status="fixed" count={week.length}>
+        <Tile picture={<StatusDots status="fixed" />} name="Last 7 days" colour="status-fixed" count={week.length}>
           <button type="button" className="pixel" onClick={onStatistics}>
             <span className="caps">Statistics</span>
           </button>
@@ -127,25 +127,9 @@ function sinceWhen(claude: Listed[]): string {
   return said === "Yesterday" ? "yesterday" : said;
 }
 
-interface TileProps {
-  picture: ReactNode;
-  name: string;
-  className?: string;
-  status?: Status;
-  count?: number;
-  children: ReactNode;
-}
-
-const Tile = ({ picture, name, className = "", status, count, children }: TileProps) => (
-  <section className={`panel ${className}`}>
-    <h2 className={status ? `status status-${status}` : "status"}>
-      {picture} <span className="caps">{name}</span>
-    </h2>
-    {count !== undefined && (
-      <div className={count > 0 ? `big status-${status}` : "big none"}>
-        <NumberDots text={String(count)} size={5} />
-      </div>
-    )}
-    {children}
-  </section>
-);
+/** The note that needs you next. */
+const about = (listed: Listed) => ({
+  behind: <NotePicture listed={listed} />,
+  title: listed.unreadable ? "This note can't be read" : listed.note.text,
+  words: listed.note.fix,
+});

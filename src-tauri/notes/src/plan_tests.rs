@@ -122,3 +122,12 @@ fn links_and_bold_are_only_their_words() {
     assert_eq!(plain("**Open** [the page](https://a.b/c) and `a**b`"), "Open the page and `a**b`");
     assert_eq!(plain("An [odd](one"), "An [odd](one");
 }
+
+#[test]
+fn sentences_under_the_title_are_about_the_plan() {
+    let plan =
+        read("# Rain\nBranch: rain\nVersion: 1.2\n\nIt can rain now.\nLook at the lamps first.\n\n## Build\n- Pull");
+    let sections: Vec<_> =
+        plan.sections.iter().map(|it| (it.name.as_str(), it.about.as_str(), it.steps.len())).collect();
+    assert_eq!(sections, [("", "It can rain now.\nLook at the lamps first.", 0), ("Build", "", 1)]);
+}

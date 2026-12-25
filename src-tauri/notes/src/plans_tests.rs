@@ -282,3 +282,31 @@ fn a_changed_plan_or_answer_is_noticed() {
     write_plan(&store, "Town", "rain", PLAN, 3);
     assert_ne!(answered, store.stamp());
 }
+
+#[test]
+fn a_plan_has_begun_once_you_go_to_a_step_for_each_version() {
+    let (_folder, store) = store();
+    let begun = || store.plan("Town", "rain").map(|plan| (plan.begun, plan.on)).unwrap();
+    write_plan(&store, "Town", "rain", PLAN, 5);
+    assert_eq!(begun(), (false, "pull".into()));
+    // Opening it is only looking.
+    store.go_to_step("Town", "rain", "").unwrap();
+    assert_eq!(begun(), (false, "pull".into()));
+    store.go_to_step("Town", "rain", "pull").unwrap();
+    assert_eq!(begun(), (true, "pull".into()));
+    write_plan(&store, "Town", "rain", &PLAN.replace("0.4.12", "0.4.13"), 0);
+    assert!(!begun().0);
+    store.answer_step("Town", "rain", "pull", Some((Verdict::Done, "")), true).unwrap();
+    assert_eq!(begun(), (true, "build".into()));
+}
+
+#[test]
+fn a_plan_with_answers_from_an_older_dogear_has_begun() {
+    let (_folder, store) = store();
+    write_plan(&store, "Town", "rain", PLAN, 0);
+    let kept = store.plans_folder("Town").join("rain.json");
+    fs::write(&kept, r#"{ "on": "", "steps": {} }"#).unwrap();
+    assert!(!store.plan("Town", "rain").unwrap().begun);
+    fs::write(&kept, r#"{ "on": "", "steps": { "pull": { "verdict": "done" } } }"#).unwrap();
+    assert!(store.plan("Town", "rain").unwrap().begun);
+}

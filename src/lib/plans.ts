@@ -30,6 +30,13 @@ export const canEnd = (plan: Plan) => stepsOf(plan).some((step) => !plan.answers
 /** The same, and you didn't end it. One that can't be read needs you too. */
 export const isGoing = (plan: Plan) => !!plan.unreadable || (!plan.ended && canEnd(plan));
 
+/** It's over, and Claude knows every answer. */
+export const isTold = (plan: Plan) =>
+  stepsOf(plan).every((step) => (plan.answers[step.key] ? plan.answers[step.key]?.told : plan.ended));
+
+/** What the plan says about itself, under its title. */
+export const introOf = ({ sections: [first] }: Plan): string => (first && !first.name ? first.about : "");
+
 /** The part of the same round to go on with: the next one, or else one before it. `plans` has a round's parts in order. */
 export function nextPart(plan: Plan, plans: Plan[]): Plan | undefined {
   const at = plans.indexOf(plan);
@@ -66,6 +73,18 @@ export const madeOn = (plan: Plan, notes: Listed[]) =>
 
 /** The note was made at this step, whatever the step was called then. */
 export const isAt = (step: Step, { note }: Listed) => step.key === note.step || step.was.includes(note.step ?? "");
+
+/** The notes that go along with the results, new ones and what's wrong now, each with the step it's about. */
+export function alongWith(plan: Plan, notes: Listed[]): { note: Listed; step: string }[] {
+  const steps = stepsOf(plan);
+  return notes.flatMap((note) => {
+    const madeHere = note.note.plan === plan.name;
+    const wrong = steps.findIndex((step) => step.note === note.id && stateOf(plan, step) === "wrong");
+    if (wrong < 0 && !(madeHere && note.note.status === "new")) return [];
+    const at = madeHere ? steps.findIndex((step) => isAt(step, note)) : wrong;
+    return [{ note, step: at < 0 ? "" : `Step ${at + 1}` }];
+  });
+}
 
 /** What you typed at a step and haven't saved, by the steps' keys. */
 export const draftAt = (drafts: Record<string, string>, step: Step | undefined) =>

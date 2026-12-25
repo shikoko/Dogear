@@ -26,7 +26,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `saving.rs` | Lets Quit and an update wait until every note has its picture and clip |
 | `commands.rs`, `src/Settings.tsx`, `src/RecordedApps.tsx`, `src/MakingNotes.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
-| `src/Home.tsx`, `src/BigPicture.tsx` | The page Dogear opens on: the next thing to do, over a large picture |
+| `src/Home.tsx`, `src/BigPicture.tsx`, `src/Tile.tsx` | The page Dogear opens on: the next thing to do, over a large picture |
 | `src/Statistics.tsx`, `src/Calendar.tsx`, `src/lib/statistics.ts` | What got fixed, how fast and in how many tries, with a light for each day of the last year |
 | `moves.rs`, `fixed.rs` | When a note went to Claude, came back and was fixed, and what's kept of a fixed note once it's deleted |
 | `old_videos.rs`, `old_notes.rs` | Moves a fixed note's videos to the Recycle Bin after 7 days, and the note after 30 |
@@ -42,6 +42,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
 | `plan_order.rs`, `src/Sidebar.tsx` | The order of the plans, with the parts of one round together, and which one you're testing |
 | `plan_end.rs`, `src/EndPlan.tsx` | Ending a plan yourself, and going on with it |
+| `src/PlanIntro.tsx`, `src/PlanEnd.tsx`, `src/Wall.tsx` | A plan's page before its first step and the one after its last, and the wall of lights behind their words |
 | `plan_change.rs`, `plan_draft.rs` | Changes single steps of a plan for an agent, and leaves its other lines as they are |
 | `plan_keys.rs`, `plan_answers.rs` | Which step an answer belongs to, also after the agent wrote the step in another way |
 | `run_line.rs`, `runner.rs`, `run_now.rs`, `run_page.rs`, `src/RunCard.tsx`, `src/BoxRuns.tsx` | Runs a step's command when you press Run: what a `Run:` line may say, starting and stopping it, and its card |
@@ -253,7 +254,17 @@ steps, the commands, the points to stop at and the questions.
   - An ended plan isn't on Home or behind `Alt+A`. Its results say that you ended it, so the agent goes on without the rest.
   - A new step, or a new `[again: …]`, brings it back by itself. Another version, other words, or a fix for a note in it
     don't. An AI can't end a plan.
-  - After the last step, or once you ended it, **Go to part 3** opens the next part that isn't over.
+- A plan opens on a page that says what it's about, and ends on one with a checkmark that draws itself. Bogdan asked for both
+  on 2026-12-25. They look like Home: a large picture with tiles under it, and no list of steps beside them.
+  - The words on the first page are the ones under the plan's title. Dogear counts the steps, the questions and your notes in
+    it. The picture is from a note that the plan checks, or else it's made of lights.
+  - The first page shows until you start, and once more for a new version (`begun` in the plan's `.json`). ← from the
+    first step goes back to it. The small box goes straight to the step, as you're in the app already.
+  - The last page waits until you've copied the results, so that they can't be missed. Then the button to go on fills up for
+    5 seconds and opens what's next: the next part that isn't over, another plan with steps left, or Home. **Stay here**
+    stops it. A plan whose results were copied before you opened it stays.
+  - The checkmark only draws itself after your last answer, and not at all if Windows is set to show no animations. The
+    small box has it too.
 - After a new build only some steps open again: the ones with a new `[again: …]`, and a wrong one whose note Claude has set
   to `check`. They show what you said the last time, and in which version.
 - `Alt+A` shows the step you're on over the app, and closes it. It's from the plan you or your agent did something with last,
@@ -532,7 +543,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Choosing and naming a project in the real app, and adding a finished game beside its editor.
 - Test plans in the real app, beyond what GitHub's Windows machine does: Alt+A over a full-screen game, the game back in
   front after a command is copied, and a plan that an agent writes while Dogear is open.
-- A plan with `Ask:`, `If no:` and `Commit:` from a real AI, and whether it writes them without being told to.
+- A plan with `Ask:`, `If no:` and `Commit:` from a real AI, and whether it writes them without being told to. The same goes
+  for the words on a plan's first page.
 - A step's command on Bogdan's PC: `git pull`, the game's build and its errors, choosing the folder in Windows' own window,
   and the line over a full-screen game when it ends. GitHub's Windows machine tries small commands.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.

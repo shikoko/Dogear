@@ -84,7 +84,7 @@ export const SortDots = () => (
 export const LetGoDots = () => <Dots rows={["#   #", " # # ", "  #  ", " # # ", "#   #"]} size={9 / 5} className="let-go" />;
 
 /** Where a step of a test plan stands: not yet, done, wrong, a point to stop at, or a question. */
-const STEP = {
+export const STEP_LIGHTS = {
   open: [".......", ".......", ".......", ".......", ".......", ".......", "......."],
   done: STATUS.fixed,
   wrong: ["#.....#", "##...##", ".##.##.", "..###..", ".##.##.", "##...##", "#.....#"],
@@ -94,11 +94,11 @@ const STEP = {
   again: ["..####.", ".#....#", "#......", "#...###", "#....##", ".#..#.#", "..##..."],
 };
 
-export const StepDots = ({ kind, small = false }: { kind: keyof typeof STEP; small?: boolean }) =>
+export const StepDots = ({ kind, small = false }: { kind: keyof typeof STEP_LIGHTS; small?: boolean }) =>
   small ? (
-    <Dots rows={STEP[kind].map((row) => row.replaceAll(".", " "))} size={13 / 7} />
+    <Dots rows={STEP_LIGHTS[kind].map((row) => row.replaceAll(".", " "))} size={13 / 7} />
   ) : (
-    <Dots rows={STEP[kind]} size={18 / 7} />
+    <Dots rows={STEP_LIGHTS[kind]} size={18 / 7} />
   );
 
 /**
@@ -129,12 +129,9 @@ export const PartDots = ({ kind, small = false }: { kind: keyof typeof PART; sma
 /** Between two menus. */
 export const ThenDots = () => <Dots rows={["#  ", " # ", "  #", " # ", "#  "]} size={13 / 7} className="then" />;
 
-export const PlanDots = ({ small = false }: { small?: boolean }) => (
-  <Dots
-    rows={["#.#####", ".......", "#.#####", ".......", "#.###..", ".......", "#.#####"]}
-    size={small ? 13 / 7 : 18 / 7}
-  />
-);
+export const PLAN_LIGHTS = ["#.#####", ".......", "#.#####", ".......", "#.###..", ".......", "#.#####"];
+
+export const PlanDots = ({ small = false }: { small?: boolean }) => <Dots rows={PLAN_LIGHTS} size={small ? 13 / 7 : 18 / 7} />;
 
 /** The tick without its unlit lights, which would be a dark square on a coloured button. */
 export const TickDots = () => <Dots rows={litOnly(STATUS.fixed)} size={18 / 7} />;

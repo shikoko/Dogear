@@ -56,7 +56,11 @@ function standIn(answers: Answers) {
     if (command === "plan_results") return { name: found?.name, text: "How it went", notes: [] };
     if (command === "write_on_step" && box) [box.plan, box.back, box.step] = [null, true, "Step 1 of 5"];
     if (command === "back_to_step" && box) box.plan = found ?? null;
-    if (command === "go_to_step" && found) found.on = key;
+    if (command === "go_to_step" && found) {
+      const first = found.sections.flatMap((section) => section.steps).find((it) => !found.answers[it.key])?.key ?? "";
+      [found.on, found.begun] = [key || first, found.begun || key !== ""];
+    }
+    if (command === "told_results" && found) for (const answer of Object.values(found.answers)) answer.told = true;
     if (command === "end_plan" && found) [found.ended, found.on] = [args.end === true, args.end ? "" : (found.sections[0]?.steps[0]?.key ?? "")];
     if ((command === "answer_step" || command === "wrong_at_step") && found) {
       const answer = command === "wrong_at_step" ? { verdict: "wrong", text: args.text } : args.answer;

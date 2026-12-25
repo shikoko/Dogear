@@ -10,7 +10,7 @@ import { fitting, type Group, grouped, groupsBy, stillThere } from "./lib/arrang
 import { fieldsOf } from "./lib/facts";
 import { partsOf } from "./lib/labels";
 import { type Filter, forClaude, keyOf, shown } from "./lib/notes";
-import { keyOf as planKey, nextPart } from "./lib/plans";
+import { isGoing, keyOf as planKey, left, nextPart } from "./lib/plans";
 import { projectsOf, suggestedName } from "./lib/projects";
 import { NoneFit, NoNotes } from "./NoNotes";
 import { NoteList } from "./NoteList";
@@ -64,6 +64,8 @@ export function Notebook() {
   const checking = showing === "notes" && status === "check";
   const ofProject = plans.filter((it) => it.project === planned.project);
   const plan = ofProject.find((it) => it.name === planned.name) ?? ofProject[0];
+  const toTest = ofChosen(plans).filter((it) => it !== plan && isGoing(it) && left(it) > 0);
+  const nextPlan = plan && (nextPart(plan, ofProject) ?? toTest.find((it) => it.project === plan.project) ?? toTest[0]);
   const planOn = showing === "plan" ? (plan ? planKey(plan) : "") : null;
   const problems = [problem, uncounted, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
 
@@ -86,7 +88,7 @@ export function Notebook() {
 
   /** Opens the plan. It's the one you're testing from then on, so the small box over the app shows it too. */
   async function goOn(plan: Plan, step?: string) {
-    const went = change(goToStep(plan, step ?? plan.on));
+    const went = change(goToStep(plan, step ?? (plan.begun ? plan.on : "")));
     // The page starts at the step the plan is on.
     if (!step || (await went)) showPlan(plan.project, plan.name);
   }
@@ -190,7 +192,8 @@ export function Notebook() {
             key={planKey(plan)}
             plan={plan}
             others={ofProject.filter((it) => it !== plan)}
-            next={nextPart(plan, ofProject)}
+            next={nextPlan}
+            onNext={() => (nextPlan ? void goOn(nextPlan) : openOverall("home"))}
             notes={notes}
             running={now.running}
             change={change}

@@ -34,6 +34,8 @@ Markdown, in this order:
 Branch: feature/rainy-evenings
 Version: 0.4.12
 
+It can rain in Lantern Town now. Look at the lamps and the puddles, and at the old well, which has water again.
+
 ## Build
 - Pull and build [id: build]
   Do: Get the newest code
@@ -81,6 +83,9 @@ Version: 0.4.12
   give the branch: it's how one plan is told from another.
 - **`Version:` is the version of the app to test,** exactly as the app says it in its live file (`telling-dogear.md`).
   Dogear says so if another one is running, and keeps the version with each answer. Leave it out if there are none.
+- **One to three sentences under that say what the build is about:** what's new in it, and what to look at most. Dogear
+  shows them on a page before the first step, large and with a picture from one of their notes. That page counts the steps,
+  the questions and the notes by itself, so don't write those down. After a new build, say what's new in that one.
 - **`##` starts a section.** Keep to a few, in the order they're done.
 - **Each list item is one step:** one thing to test, in one short sentence.
 - **If it takes more than one action, each goes on a line under the step,** in the order they happen. The lines start with

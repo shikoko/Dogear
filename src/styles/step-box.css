@@ -274,3 +274,25 @@
 .note footer .end:has(.switch + .switch) {
   gap: 6px;
 }
+
+/* The tick at the end is on the right, in front of its lights, and the words are on the left. */
+.note .middle:has(> .wall) {
+  position: relative;
+}
+
+.note .wall {
+  --light: 4px;
+  --left: round(down, calc(77% - var(--side) / 2), var(--light));
+  --top: round(down, calc(50% - var(--side) / 2), var(--light));
+}
+
+.note .wall::before {
+  mask:
+    url("./light.svg") 0 0 / var(--light) var(--light),
+    linear-gradient(90deg, transparent 40%, #000);
+  mask-composite: intersect;
+}
+
+.note .wall ~ .now {
+  z-index: 1;
+}

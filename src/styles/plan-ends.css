@@ -1,0 +1,110 @@
+/* The first page of a plan and its last, as Home: a big picture, and tiles under it. */
+.plan-end {
+  padding-left: 0;
+}
+
+.plan-end .tiles {
+  grid-template-columns: 1.5fr;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+/* What an agent says about its plan can take more lines than a fix. */
+.plan-end .big-picture {
+  flex: 1 0 auto;
+  min-height: 300px;
+}
+
+.plan-end .over {
+  align-self: stretch;
+}
+
+.plan-end .big-picture p {
+  white-space: pre-line;
+  -webkit-line-clamp: 5;
+}
+
+.plan-end .over .actions {
+  margin-top: 20px;
+}
+
+.plan-end .over .actions .pixel {
+  margin-top: 0;
+}
+
+.plan-end .update-first {
+  color: var(--accent);
+}
+
+.tiles .is-done {
+  color: var(--fixed);
+}
+
+.tiles .is-wrong {
+  color: var(--danger);
+}
+
+.tiles .is-again,
+.tiles .is-stop {
+  color: var(--accent);
+}
+
+.tiles .is-ask {
+  color: var(--claude);
+}
+
+.parts {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 20px;
+}
+
+.parts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.parts b {
+  font: 500 14px/20px var(--mono);
+  color: var(--text-muted);
+}
+
+.thumbs-of {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.thumbs-of .thumbnail {
+  width: 64px;
+  height: 36px;
+  border-radius: 3px;
+}
+
+/* It fills from the left for as long as the page stays. */
+.pixel.going::before {
+  background: linear-gradient(90deg, var(--accent) 50%, #a5842f 50%) 100% 0 / 200% 100%;
+  animation: fills 5s linear forwards;
+}
+
+@keyframes fills {
+  to {
+    background-position: 0 0;
+  }
+}
+
+@container (max-width: 760px) {
+  .plan-end .tiles {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: row;
+  }
+
+  .plan-end .tiles:has(> :last-child:nth-child(odd)) > :first-child {
+    grid-column: 1 / -1;
+  }
+}

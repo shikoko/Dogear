@@ -191,10 +191,12 @@ impl Server {
     /// Branch: feature/rainy-evenings
     /// Version: 0.4.12
     ///
+    /// It can rain now. Look at the lamps.
+    ///
     /// ## Build
     /// - Pull and build
     ///   Run: git pull && npm run build
-    ///   Ask: Did it get to the end?
+    ///   Ask: Did it work?
     /// - If no: Build it in the editor
     /// - Commit the build
     ///   Commit: new feature/rain-build
@@ -208,25 +210,26 @@ impl Server {
     ///   See: It comes up full
     ///
     /// ## Questions
-    /// - Is the rain too heavy to see through?
+    /// - Is the rain too heavy?
     /// ```
     ///
-    /// - Each list item is a step: one thing to test, in a few words. What it takes goes on lines under it, in order:
-    ///   `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it takes, and `See:` one thing they
-    ///   should see.
-    /// - A command goes between backticks at the end of the step or the `Do:` it's for. A step with one that starts with
-    ///   `go `, or with a `[note: …]`, has the button Take me there if the app can.
-    /// - `Run:` is a command for a terminal in the project's folder, without backticks. It has to end by itself. They press
-    ///   Run, and `read_results` has its errors.
+    /// - Under the title, say what's new and what to look at. They read it first.
+    /// - Each list item is a step: one thing to test, in a few words. What it takes goes under it, in order:
+    ///   `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it takes, and `See:` one thing to
+    ///   see.
+    /// - A command goes between backticks at the end of the step or the `Do:` it's for. With a `[note: …]`, or a command
+    ///   that starts with `go `, the step has Take me there if the app can.
+    /// - `Run:` is a command for a terminal in the project's folder, without backticks. It has to end by itself. They run
+    ///   it, and `read_results` has its errors.
     /// - `Ask:` is a yes or no question about the step. `If yes:` or `If no:` starts a step only for that answer.
     /// - `Commit:` is the branch to commit on, with `new` before one to make.
-    /// - `Stop:` is where they report back before going on. A section called Questions has what you want to know.
-    /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
-    ///   step, with a comma between several. Call `ready_to_check` with them first.
+    /// - `Stop:` is where they report back before going on. Under Questions goes what you want to know.
+    /// - `[note: …]` shows a note of theirs at the step that checks it. Give every note this build fixes a step, with
+    ///   commas between several. Call `ready_to_check` with them first.
     ///
-    /// There's one plan for each branch. After a new build, change its steps with `change_plan`. To write it anew, send
-    /// it all with the same `Branch:`. End every step with an `[id: …]` of its own: it keeps its answer when you
-    /// change its words or add a note. End it with `[again: what changed]` to have it tested again.
+    /// Each branch has one plan. After a new build, change its steps with `change_plan`, or send it all again with the same
+    /// `Branch:`. End every step with an `[id: …]` of its own: it keeps its answer when its words or notes change.
+    /// `[again: what changed]` at the end has it tested again.
     #[tool(annotations(
         title = "Send a test plan",
         read_only_hint = false,

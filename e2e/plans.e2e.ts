@@ -42,9 +42,10 @@ test("a plan is tested from the first step to the results", async ({ page, conte
   await page.keyboard.type("It's fine");
   await page.keyboard.press("Enter");
   await expect(title(page)).toHaveText("That's the whole plan");
-  await expect(page.getByText("1 wrong")).toBeVisible();
+  await expect(page.locator(".tiles .is-wrong .number")).toHaveAttribute("aria-label", "1");
   // Changing an answer is always possible.
-  await page.getByRole("button", { name: /^Wrong: The lamps come on/ }).click();
+  await page.locator(".lights .is-wrong").click();
+  await expect(title(page)).toContainText("The lamps come on one by one");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "Undo" })).toBeHidden();
 });
@@ -184,7 +185,7 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
     await expect(title(page)).toHaveText("You ended this plan");
     await expect(page.getByRole("button", { name: "Go on with it" })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
-    const actions = page.locator(".answer .actions");
+    const actions = page.locator(".over .actions");
     expect(await actions.evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
 
     await page.getByRole("button", { name: "Go to part 2" }).click();
@@ -198,3 +199,95 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
     await expect(sidebar.getByRole("button", { name: /^Finished/ })).toBeHidden();
   });
 }
+
+/** The words and the buttons at the end of a plan aren't over the tick. */
+async function isClear(page: Page) {
+  const covered = await page.locator(".big-picture").evaluate((picture) => {
+    const tick = picture.querySelector(".wall svg")!.getBoundingClientRect();
+    return [...picture.querySelectorAll("h1, p, button")]
+      .filter((it) => {
+        const range = document.createRange();
+        range.selectNodeContents(it);
+        const box = (it.matches("button") ? it : range).getBoundingClientRect();
+        return box.left < tick.right && box.right > tick.left && box.top < tick.bottom && box.bottom > tick.top;
+      })
+      .map((it) => it.textContent);
+  });
+  expect(covered).toEqual([]);
+}
+
+const ABOUT = "It can rain now, and the lamps come on by themselves. Look at the well too, which has water again.\nThe shops are closed in this build.";
+
+for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) {
+  test(`a plan starts with what it's about, ends with a tick and goes on at ${width} x ${height}`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    const [first, second] = [1, 2].map((number) => ({
+      ...structuredClone(PLAN),
+      name: `part-${number}`,
+      title: `Rainy evenings by the well and the bakery, part ${number} of 2`,
+      part: { number, of: 2 },
+      begun: false,
+      sections: [{ name: "", about: ABOUT, steps: [] }, ...structuredClone(PLAN.sections)],
+    }));
+    const last = first.sections.at(-1)!.steps[0].key;
+    await openPage(page, { ...notebook, plans: [first, second] });
+    const sidebar = page.getByRole("navigation");
+    const fits = async () => {
+      expect(await cutOff(page)).toEqual([]);
+      expect(await page.locator(".home").evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+      const [big, words] = await Promise.all([page.locator(".big-picture").boundingBox(), page.locator(".over").boundingBox()]);
+      expect(words!.y).toBeGreaterThanOrEqual(big!.y);
+      expect(words!.y + words!.height).toBeLessThanOrEqual(big!.y + big!.height);
+    };
+    await sidebar.getByRole("button", { name: /^1\. Rainy/ }).click();
+    await expect(title(page)).toHaveText(first.title);
+    await expect(page.locator(".over p").first()).toHaveText(ABOUT);
+    await fits();
+    await page.keyboard.press("Enter");
+    await expect(title(page)).toHaveText("Pull and build. If it fails, stop and copy the error");
+    await page.keyboard.press("ArrowLeft");
+    await expect(title(page)).toHaveText(first.title);
+
+    // Every step but the last has an answer.
+    await page.keyboard.press("Enter");
+    for (const key of ["Enter", "g", "Enter", "Enter"]) {
+      const before = await title(page).textContent();
+      await page.keyboard.press(key);
+      await expect(title(page)).not.toHaveText(before!);
+    }
+    await expect.poll(() => page.locator(".lights .is-now").count()).toBe(1);
+    expect(last).toContain("too heavy");
+    await page.getByRole("button", { name: "Skip it" }).click();
+    await expect(title(page)).toHaveText("That's the whole plan");
+    await expect(page.locator(".wall.shows-tick.draws")).toBeVisible();
+    await fits();
+    await isClear(page);
+
+    await page.clock.runFor(10_000);
+    await expect(title(page)).toHaveText("That's the whole plan");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Stay here" })).toBeVisible();
+    await fits();
+    await isClear(page);
+    await page.clock.runFor(6000);
+    await expect(title(page)).toHaveText(second.title);
+    await expect(sidebar.getByRole("button", { name: /^2\. Rainy/ })).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+test("the small box ends with a tick, beside its words", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 212 });
+  const answers = Object.fromEntries(PLAN.sections.flatMap((it) => it.steps).slice(0, -1).map((step) => [step.key, { verdict: "done" as const }]));
+  const plan = { ...structuredClone(PLAN), answers, before: {}, on: PLAN.sections.at(-1)!.steps[0].key };
+  await openPage(page, { ...box, noteBox: { ...NOTE_BOX, plan, project: "Lantern" }, plans: [plan] });
+  await page.getByRole("button", { name: "Skip it" }).click();
+  await expect(page.locator(".what")).toContainText("That's the whole plan");
+  await expect(page.locator(".wall.shows-tick.draws")).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+  const tick = await page.locator(".wall svg").boundingBox();
+  const middle = await page.locator(".middle").boundingBox();
+  expect(tick!.y).toBeGreaterThanOrEqual(middle!.y);
+  expect(tick!.y + tick!.height).toBeLessThanOrEqual(middle!.y + middle!.height);
+});

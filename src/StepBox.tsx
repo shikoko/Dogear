@@ -13,6 +13,7 @@ import { Reply } from "./Reply";
 import { BoxCommands, StepBoxParts } from "./StepBoxParts";
 import { useKeys } from "./useKeys";
 import { useRuns } from "./useRuns";
+import { Wall } from "./Wall";
 import { Words } from "./Words";
 import "./styles/step-box.css";
 
@@ -27,13 +28,15 @@ interface Props {
   /** What you typed as an answer and haven't saved. */
   draft: string | undefined;
   onDraft: (text: string) => void;
+  /** There was something left when the box opened, so the end is news. */
+  fresh: boolean;
   /** Reads the plan again. */
   onChanged: () => Promise<void>;
   onClose: () => void;
 }
 
 /** The step you're on, in the small box over the app. Every key does what it says at the bottom. */
-export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, onChanged, onClose }: Props) {
+export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, fresh, onChanged, onClose }: Props) {
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState(false);
   const { runs, start } = useRuns(plan);
@@ -96,6 +99,7 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, o
   return (
     <>
       <div className="middle">
+        {!step && <Wall shows="tick" draws={fresh} />}
         {large && (
           <div className="window">
             <img src={picture} alt="The window when you made this note" />

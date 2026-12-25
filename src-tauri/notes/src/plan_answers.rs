@@ -60,6 +60,9 @@ pub(crate) struct Answers {
     /// Only if you ended the plan yourself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) ended: Option<Ended>,
+    /// The version that the plan was for when you last went past the page about it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    begun: Option<String>,
     /// The keys that answers had before the agent wrote their steps in another way, each with the one it has now.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     was: BTreeMap<String, String>,
@@ -71,6 +74,16 @@ pub(crate) struct Answers {
 impl Answers {
     pub(crate) fn go_to(&mut self, key: String) {
         (self.on, self.went) = (key, Local::now().to_rfc3339());
+    }
+
+    /// You're past the page about the plan, for this version of the app.
+    pub(crate) fn begin(&mut self, version: &str) {
+        self.begun = Some(version.to_string());
+    }
+
+    /// Answers from before Dogear kept that say it too.
+    pub(crate) fn has_begun(&self, version: &str) -> bool {
+        self.begun.as_ref().map_or(!self.on.is_empty() || !self.steps.is_empty(), |begun| begun == version)
     }
 
     pub(crate) fn read(file: &Path) -> Result<Self> {

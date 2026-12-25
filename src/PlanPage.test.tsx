@@ -87,13 +87,14 @@ function open(rest: Partial<Plan> = {}, others: Plan[] = [], running: Running[] 
   now = plan(rest);
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-  const page = () => <PlanPage plan={now} others={others} notes={[BENCH, LAMP]} running={running} change={change} onPlan={onPlan} onNote={onNote} />;
+  const page = () => <PlanPage plan={now} others={others} notes={[BENCH, LAMP]} running={running} change={change} onNext={vi.fn()} onPlan={onPlan} onNote={onNote} />;
   const { rerender } = render(page());
   show = () => rerender(page());
   return user;
 }
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const tile = (name: string) => screen.getByRole("heading", { name }).parentElement?.querySelector(".number")?.getAttribute("aria-label");
 const reaches = (words: string) => waitFor(() => expect(title()).toBe(words));
 
 describe("a test plan", () => {
@@ -269,8 +270,8 @@ describe("a test plan", () => {
     const answers = Object.fromEntries(stepsOf(plan()).map((it) => [it.key, { verdict: "done" as const }]));
     const user = open({ on: "", answers: { ...answers, "Is it too dark?": { verdict: "skipped" } } });
     expect(title()).toBe("That's the whole plan");
-    expect(screen.getByText("4 done")).toBeTruthy();
-    expect(screen.getByText("1 skipped")).toBeTruthy();
+    expect(tile("Done")).toBe("4");
+    expect(tile("Skipped")).toBe("1");
     await user.keyboard("{Enter}");
     await screen.findByText("The results are copied. Paste them to Claude.");
     await user.keyboard("{ArrowLeft}");
