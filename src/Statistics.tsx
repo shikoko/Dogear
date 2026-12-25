@@ -6,6 +6,7 @@ import { Empty } from "./Empty";
 import { type Best, byTries, inWords, lately, median, parts, perDay, records, tookOf, waitsOf } from "./lib/statistics";
 import { Switch } from "./Switch";
 import { Thumbnail } from "./Thumbnail";
+import "./styles/page-top.css";
 import "./styles/panels.css";
 import "./styles/statistics.css";
 
@@ -43,7 +44,7 @@ export function Statistics({ fixed, notes, onNote }: Props) {
 
   return (
     <main className="statistics">
-      <header>
+      <header className="page-top">
         <h1>Statistics</h1>
         <Switch label="Which days to count" choices={TIMES} chosen={days} onChoose={setDays} />
       </header>

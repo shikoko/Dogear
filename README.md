@@ -108,7 +108,7 @@ You can pause it at any time, in its window or from its icon by the clock.
 <br clear="all">
 
 <p align="center">
-  <img src="docs/images/settings.webp" alt="Dogear's settings: the apps it may record, with the one that's being recorded now, the shortcuts, the length of a video, and the folder the notes are saved in.">
+  <img src="docs/images/settings.webp" alt="Dogear's settings: the apps it may record, with the one that's being recorded now. Beside them, a page each for making a note, your AI, the cloud copy and updates.">
 </p>
 
 ## What Claude gets

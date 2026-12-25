@@ -24,7 +24,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `note_box.rs`, `src/NoteBox.tsx` | Step 4: what's kept when the shortcut is pressed, the note box, adding an app from it |
 | `save.rs` | Step 5: the picture, the clip and the pictures for Claude, each added to the note as soon as it's there |
 | `saving.rs` | Lets Quit and an update wait until every note has its picture and clip |
-| `commands.rs`, `src/Settings.tsx`, `src/ShortcutField.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
+| `commands.rs`, `src/Settings.tsx`, `src/RecordedApps.tsx`, `src/MakingNotes.tsx` | Step 7: the apps, the shortcut, the clip's length, pausing, and what's being recorded now |
 | `notes.rs`, `src/Notebook.tsx`, `src/OpenNote.tsx`, `src/Checking.tsx` | Step 6: the notes, their pictures and clips, copying one for Claude, closing it, sending it back, and noticing Claude's changes |
 | `src/Home.tsx`, `src/BigPicture.tsx` | The page Dogear opens on: the next thing to do, over a large picture |
 | `src/Statistics.tsx`, `src/Calendar.tsx`, `src/lib/statistics.ts` | What got fixed, how fast and in how many tries, with a light for each day of the last year |
@@ -74,6 +74,11 @@ grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one o
 pixels on the left (`Verdict.tsx`). The buttons that copy for Claude, and the ones in the
 settings, have stepped corners (`pixel-button.css`). Colours are only set in `src/styles/theme.css`. The layout is the one from before: a sidebar, the list of notes and the
 open note beside it, with a big picture and the clip's frames.
+
+**The settings have a sidebar of their own** (`SettingsSidebar.tsx`), with a page each for the apps, making a note, your AI,
+the cloud copy and updates. Bogdan chose that on 2026-12-25 over an overview and over tabs, as everything was on one page.
+Beside each page's name is how it is: how many apps there are, the shortcut, a green tick for what's on, and a yellow sign
+if the cloud copy isn't copying. A shortcut that doesn't fit there isn't shown. **Back**, and the gear, go to where you were.
 
 **The sidebar is about one project at a time,** with its test plans and its notes. Bogdan asked for that on 2026-12-24, and
 chose a switch at the top (`ProjectSwitch.tsx`) over every project under each other. The switch lists the others, with how

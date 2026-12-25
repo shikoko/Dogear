@@ -7,7 +7,7 @@
   grid-column: span 2;
 }
 
-/* In a narrow window there's only one column. */
+/* In a narrow window it has the whole width. */
 @media (max-width: 800px) {
   .connect.wide {
     grid-column: 1 / -1;

@@ -3,9 +3,16 @@
 }
 
 /* Two columns of the cards, once there are three. */
-@media (min-width: 1112px) {
+@media (min-width: 1080px) {
   .cloud.wide {
     grid-column: span 2;
+  }
+}
+
+/* In a narrow window it has the whole width, or a project's name doesn't fit beside its notes. */
+@media (max-width: 800px) {
+  .cloud.wide {
+    grid-column: 1 / -1;
   }
 }
 

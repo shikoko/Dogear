@@ -1,75 +1,53 @@
+import { useState } from "react";
 import * as api from "./api";
-import { AddApp } from "./AddApp";
-import { AppCard } from "./AppCard";
 import { CloudCopy } from "./CloudCopy";
 import { Connect } from "./Connect";
-import { PlanShortcut } from "./PlanShortcut";
-import { Shortcuts } from "./Shortcuts";
+import { MakingNotes } from "./MakingNotes";
+import { RecordedApps } from "./RecordedApps";
+import { SettingsSidebar } from "./SettingsSidebar";
 import { Updates } from "./Updates";
+import { useCloudCopy } from "./useCloudCopy";
+import { useConnection } from "./useConnection";
+import "./styles/page-top.css";
 import "./styles/settings.css";
+
+export type SettingsPage = "apps" | "noting" | "ai" | "cloud" | "updates";
+
+const TITLES: Record<SettingsPage, string> = {
+  apps: "Apps Dogear may record",
+  noting: "Making a note",
+  ai: "Your AI",
+  cloud: "Cloud copy",
+  updates: "Updates",
+};
 
 interface Props {
   now: api.Overview;
   /** Does it, and shows how things are after. True if it worked. */
   change: (asked: Promise<void>) => Promise<boolean>;
+  /** To where you were before. */
+  onBack: () => void;
 }
 
-/** Which apps are recorded, and how. */
-export function Settings({ now, change }: Props) {
-  const { settings } = now;
-  const [shortest, longest] = now.secondsRange;
+/** The settings, a page for each kind, with a sidebar of their own. */
+export function Settings({ now, change, onBack }: Props) {
+  const { settings, update } = now;
+  const [page, setPage] = useState<SettingsPage>("apps");
+  const connection = useConnection();
+  const copy = useCloudCopy();
   return (
-    <main className="settings">
-      <h2 id="apps">Apps Dogear may record</h2>
-      {settings.apps.length === 0 && <p>None yet. Dogear records nothing until you add an app.</p>}
-      <ul className="cards" aria-labelledby="apps">
-        {settings.apps.map((app) => (
-          <AppCard
-            key={app.exe}
-            app={app}
-            recording={!settings.paused && now.recording?.exe === app.exe}
-            onRemove={() => void change(api.removeApp(app.exe))}
-          />
-        ))}
-        <li>
-          <AddApp listed={settings.apps} onAdd={(exe, project) => change(api.addApp(exe, project))} />
-        </li>
-      </ul>
-
-      <h2>Making a note</h2>
-      <div className="cards">
-        <Shortcuts settings={settings} change={change} />
-        <PlanShortcut shortcut={settings.planShortcut} change={change} />
-        <label className="choice">
-          <span>Length of a video</span>
-          <select
-            value={settings.seconds}
-            onChange={(event) => void change(api.setSeconds(Number(event.target.value)))}
-          >
-            {lengths(shortest, longest, settings.seconds).map((seconds) => (
-              <option key={seconds} value={seconds}>
-                {seconds} seconds
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="choice">
-          <span>Notes are saved in</span>
-          <strong className="folder">{now.folder}</strong>
-        </div>
-      </div>
-
-      <Connect />
-
-      <CloudCopy names={settings.names} />
-
-      <Updates update={now.update} auto={settings.autoUpdate} change={change} />
-    </main>
+    <>
+      <SettingsSidebar page={page} onPage={setPage} onBack={onBack} now={now} connection={connection.now} copy={copy.now} />
+      <main className="settings" key={page}>
+        <header className="page-top">
+          <h1 id="page">{TITLES[page]}</h1>
+        </header>
+        {page === "apps" && <RecordedApps now={now} change={change} />}
+        {page === "noting" && <MakingNotes now={now} change={change} />}
+        {page === "ai" && <Connect {...connection} />}
+        {page === "cloud" && <CloudCopy {...copy} names={settings.names} />}
+        {page === "updates" && <Updates update={update} auto={settings.autoUpdate} change={change} />}
+      </main>
+    </>
   );
-}
-
-/** The lengths to choose from, with the one that's set, which can be any if it was typed into the file. */
-function lengths(shortest: number, longest: number, set: number): number[] {
-  const usual = [3, 5, 10, 15, 20, 30].filter((seconds) => seconds >= shortest && seconds <= longest);
-  return [...new Set([...usual, set])].sort((a, b) => a - b);
 }

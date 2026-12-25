@@ -1,20 +1,24 @@
 .settings {
   flex: 1;
   min-width: 0;
-  padding: 4px 26px 26px 16px;
+  padding: 0 14px 14px 2px;
   overflow: auto;
 }
 
+.settings .page-top {
+  margin-bottom: 10px;
+}
+
 .settings p {
-  margin: 0 0 12px;
+  margin: 0 2px 12px;
   color: var(--text-secondary);
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
-  gap: 14px;
-  margin: 0 0 26px;
+  gap: 10px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

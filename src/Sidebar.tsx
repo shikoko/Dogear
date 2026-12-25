@@ -60,7 +60,7 @@ export function Sidebar({ overall, onOverall, notes, status, onStatus, plans, pl
   );
 }
 
-function Item({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+export function Item({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}>
       {children}

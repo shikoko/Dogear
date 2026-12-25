@@ -1,0 +1,29 @@
+/* The way back is where the project is in the notebook's own sidebar, and looks like it. */
+.for-settings .pixel,
+.for-settings .pixel:hover:enabled {
+  gap: 9px;
+  margin: 0;
+  padding: 0 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+}
+
+/* A shortcut that's too long to stand beside the name goes to a second row, which doesn't show. */
+.for-settings button:not(.pixel) {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+/* As tall as the row, with its capitals in the middle. */
+.for-settings button:not(.pixel) b {
+  padding: calc((36px - 1cap) / 2) 0;
+}
+
+.for-settings span .dots {
+  display: block;
+}
+
+.sidebar .needs-you {
+  color: var(--accent);
+}

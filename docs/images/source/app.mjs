@@ -29,7 +29,7 @@ export async function serve() {
 
 /** Takes the place of Tauri. It runs in the page, so it can't use anything from this file. `?window=note` in the address
     makes it the note box. */
-export function standIn({ notes, plans = [], fixed = [], overview, connection, noteBox, pictures, frames }) {
+export function standIn({ notes, plans = [], fixed = [], overview, connection, cloudCopy = null, noteBox, pictures, frames }) {
   const label = new URLSearchParams(location.search).get("window") ?? "notebook";
   const listeners = {};
   const callbacks = new Map();
@@ -43,6 +43,7 @@ export function standIn({ notes, plans = [], fixed = [], overview, connection, n
     if (command === "plugin:window|is_maximized") return false;
     if (command === "overview") return overview;
     if (command === "connection") return connection;
+    if (command === "cloud_copy") return structuredClone(cloudCopy);
     if (command === "notes") return structuredClone(notes);
     if (command === "fixed_notes") return structuredClone(fixed);
     if (command === "plans") return structuredClone(plans);

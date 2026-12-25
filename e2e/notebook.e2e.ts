@@ -129,6 +129,7 @@ test("an AI is connected with one button, and another one with what's copied", a
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openPage(page, { ...notebook, others: { connection: { ...CONNECTION, claude: "off", other: "" } } });
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Your AI/ }).click();
   await page.getByRole("button", { name: "Connect Claude Code" }).click();
   await expect.poll(() => commands(page)).toContain("connect_claude");
   await page.getByRole("button", { name: "Copy the settings" }).click();
@@ -148,9 +149,12 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
     await page.getByRole("button", { name: "Settings" }).click();
-    await expect(page.getByRole("heading", { name: "Your AI" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Cloud copy" })).toBeVisible();
-    expect(await cutOff(page)).toEqual([]);
+    for (const name of ["Apps", "Making a note", "Your AI", "Cloud copy", "Updates"]) {
+      await page.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name === "Apps" ? "Apps Dogear may record" : name);
+      await expect(page.locator(".settings .cards")).toBeVisible();
+      expect(await cutOff(page)).toEqual([]);
+    }
   });
 }
 
