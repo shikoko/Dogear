@@ -1,9 +1,5 @@
-/* Take me there stands beside the answers. The less room there is, the less it says: its picture and its key at first, then
+/* Go there stands beside the answers. The less room there is, the less it says: its picture and its key at first, then
    only its picture. */
-.there .short {
-  display: none;
-}
-
 @media (max-width: 1000px) {
   .there .either {
     display: none;
@@ -49,7 +45,7 @@
 }
 
 /* In a test plan, the list of steps takes room too, and a step with an answer has Undo. The keys work without being on
-   the buttons, so those go first. Then it says less, and only its picture is left at the end. */
+   the buttons, so those go first. Only its picture is left at the end. */
 @container (max-width: 750px) {
   .answer .actions:has(.there) .pixel kbd {
     display: none;
@@ -59,26 +55,6 @@
 @container (max-width: 870px) {
   .answer .crowded:has(.there) .pixel kbd {
     display: none;
-  }
-}
-
-@container (max-width: 630px) {
-  .answer .there .long {
-    display: none;
-  }
-
-  .answer .there .short {
-    display: block;
-  }
-}
-
-@container (max-width: 755px) {
-  .answer .crowded .there .long {
-    display: none;
-  }
-
-  .answer .crowded .there .short {
-    display: block;
   }
 }
 

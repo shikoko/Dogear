@@ -45,7 +45,7 @@ it("asks the app once, with the button or with T", async () => {
   let there = () => {};
   api.takeMeThere.mockReturnValue(new Promise<void>((done) => (there = done)));
   const user = open(true);
-  await user.click(screen.getByRole("button", { name: "Take me there" }));
+  await user.click(screen.getByRole("button", { name: "Go there" }));
   await user.keyboard("t");
   expect(api.takeMeThere.mock.calls).toEqual([[{ project: "Lantern", id: "bench" }]]);
   expect(screen.getByRole("button").getAttribute("aria-busy")).toBe("true");
@@ -60,11 +60,11 @@ it("says why the app couldn't", async () => {
   api.takeMeThere.mockRejectedValue("Lantern couldn't take you there: You're in the main menu.");
   await open(true).keyboard("t");
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("main menu"));
-  expect(screen.getByRole("button", { name: "Take me there" }).getAttribute("aria-busy")).toBe("false");
+  expect(screen.getByRole("button", { name: "Go there" }).getAttribute("aria-busy")).toBe("false");
 });
 
 it("copies the command for an app that can't do it by itself", async () => {
-  await open(false).click(screen.getByRole("button", { name: "Copy the way there" }));
+  await open(false).click(screen.getByRole("button", { name: "Copy spot" }));
   expect(writeText).toHaveBeenCalledWith("go 1 2 3");
   expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
   expect(api.takeMeThere).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ it("isn't there for a note without a place", () => {
 
 it("goes where a step's command does", async () => {
   render(<Page way={wayAt("Lantern", step("Walk", { commands: ["go 4 5 6"] }), undefined, app(true))} />);
-  const there = screen.getByRole("button", { name: "Take me there" });
+  const there = screen.getByRole("button", { name: "Go there" });
   expect(there.title).toBe('Go where "go 4 5 6" takes you');
   await userEvent.click(there);
   expect(api.takeMeTo.mock.calls).toEqual([["Lantern", "go 4 5 6"]]);

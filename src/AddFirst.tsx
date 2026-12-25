@@ -32,7 +32,7 @@ export function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note
         onChange={(event) => setProject(event.target.value)}
         onFocus={(event) => event.target.select()}
       />
-      <Foot problem={problem} enter="Add it" />
+      <Foot shortcut={note.shortcut} problem={problem} enter="Add it" />
     </form>
   );
 }

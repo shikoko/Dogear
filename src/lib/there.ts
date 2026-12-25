@@ -45,8 +45,8 @@ export function wayAt(project: string, step: Step, checks: Listed | null | undef
   return command ? { project, note: "", goes: true, command } : null;
 }
 
-/** What the button says, and what it says where there's less room. */
-export const says = ({ goes }: Way) => (goes ? { long: "Take me there", short: "Go there" } : { long: "Copy the way there", short: "Copy spot" });
+/** What the button says, everywhere. It's short, as the small box has all its keys on one line. */
+export const says = ({ goes }: Way) => (goes ? "Go there" : "Copy spot");
 
 /** Asks the app to take you there. */
 export const goThere = ({ project, note, command }: Way) => (note ? takeMeThere({ project, id: note }) : takeMeTo(project, command));

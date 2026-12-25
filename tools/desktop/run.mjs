@@ -254,6 +254,13 @@ const steps = {
     await app.waitFor(".now .part.run .command", { text: "go door" });
     await app.waitFor(".now .menu-path li:last-child", { text: "Open" });
     await until("The small box having the keys", () => app.execute("return document.hasFocus();"));
+    // Another window takes them, first the app and then the notebook. Pressing the shortcut once gives them back.
+    for (const title of [TITLE, "Dogear"]) {
+      place("-Title", title, "-Front");
+      await app.waitFor(".no-keys", { text: "Alt+A to use the keys" });
+      press("%a");
+      await until(`The small box having the keys again after ${title}`, () => app.execute("return document.hasFocus() && !document.querySelector('.no-keys');"));
+    }
     press("{ENTER}");
     await app.waitFor(".now", { text: "Walk through it" });
     const [plan] = await ask("plans");

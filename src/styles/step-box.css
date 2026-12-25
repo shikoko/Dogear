@@ -296,3 +296,13 @@
 .note .wall ~ .now {
   z-index: 1;
 }
+
+/* A key that was pressed, while what it does takes a moment. It's as wide as its letter was, so nothing moves. */
+.note footer .switch[aria-busy="true"] kbd {
+  padding-inline: 4.1px;
+  color: var(--accent);
+}
+
+.note footer .switch[aria-busy="true"] .dots {
+  vertical-align: -2px;
+}

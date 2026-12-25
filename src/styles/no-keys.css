@@ -1,0 +1,13 @@
+/* The small box doesn't have the keyboard. A click on a key still works, so it lights up again under the pointer. */
+.note footer .no-keys {
+  width: 100%;
+  color: var(--accent);
+}
+
+.note:has(.no-keys) :is(kbd, .switch):not(.no-keys kbd, .switch kbd, [aria-busy="true"]) {
+  opacity: 0.4;
+}
+
+.note:has(.no-keys) .switch:hover:enabled {
+  opacity: 1;
+}

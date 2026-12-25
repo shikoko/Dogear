@@ -1,13 +1,15 @@
 import { useState } from "react";
 import * as api from "./api";
-import { PartDots } from "./dots";
+import { PartDots, RunningDots } from "./dots";
 import { address } from "./lib/address";
 import { copyText } from "./lib/clipboard";
 import { isElsewhere, nextToRun, toRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
 import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
-import { goThere, says, wayAt } from "./lib/there";
+import { goThere, says, type Way, wayAt } from "./lib/there";
+import { isOlder } from "./lib/version";
 import { sayingYes } from "./lib/ways";
+import { NoKeys } from "./NoKeys";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
 import { BoxCommands, StepBoxParts } from "./StepBoxParts";
@@ -21,8 +23,10 @@ interface Props {
   plan: Plan;
   /** The note that the step checks. */
   checks: api.Listed | null;
-  /** The version of the app in front, if the plan is for another one. */
-  otherVersion: string;
+  /** The version of the plan's app, if that's in front and says it. */
+  version: string;
+  /** What gives the box the keyboard back. Empty if nothing does. */
+  shortcut: string;
   /** The apps that are running and tell Dogear about themselves. */
   running: api.Running[];
   /** What you typed as an answer and haven't saved. */
@@ -36,9 +40,11 @@ interface Props {
 }
 
 /** The step you're on, in the small box over the app. Every key does what it says at the bottom. */
-export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, fresh, onChanged, onClose }: Props) {
+export function StepBox({ plan, checks, version, shortcut, running, draft, onDraft, fresh, onChanged, onClose }: Props) {
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState(false);
+  /** The app was asked to take you there, and hasn't answered. */
+  const [going, setGoing] = useState(false);
   const { runs, start } = useRuns(plan);
   const steps = stepsOf(plan);
   const step = steps.find((it) => it.key === plan.on);
@@ -81,9 +87,17 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, f
     if (step) keys.g = () => answer({ verdict: "done" });
   }
   const way = step && wayAt(plan.project, step, checks, running);
-  // Then you're in the app, and the box is in the way.
-  const take = () => way && void goThere(way).then(onClose, (reason: unknown) => setProblem(String(reason)));
-  if (way) keys.t = () => (way.goes ? take() : command(way.command));
+  function take(there: Way) {
+    if (going) return;
+    setProblem("");
+    setGoing(true);
+    // Then you're in the app, and the box is in the way.
+    goThere(there).then(onClose, (reason: unknown) => {
+      setProblem(String(reason));
+      setGoing(false);
+    });
+  }
+  if (way) keys.t = () => (way.goes ? take(way) : command(way.command));
   // Enter never runs anything.
   const next = step && nextToRun(runs, step);
   if (next !== undefined) keys.r = () => runIfSeen(() => run(next));
@@ -93,9 +107,9 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, f
   const words = step ? titleOf(step) : "That's the whole plan";
   const branch =
     runs && step && toRun(step).length > 0 && isElsewhere(runs, plan) && `The code is on ${runs.branch}, and the plan is for ${plan.branch}.`;
-  const version = otherVersion && `This is ${otherVersion}, and the plan is for ${plan.version}.`;
+  const older = isOlder(version, plan.version) && `This is ${version}, and the plan is for ${plan.version}.`;
   const folder = runs?.problem && step && toRun(step).length > 0 && "Commands can't run now. Open the notebook to see why.";
-  const alert = problem || folder || branch || version;
+  const alert = problem || folder || branch || older;
   return (
     <>
       <div className="middle">
@@ -142,6 +156,7 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, f
       </div>
       <footer className={way ? "full" : undefined}>
         {alert && <span role="alert">{alert}</span>}
+        <NoKeys shortcut={shortcut} />
         {step?.kind === "step" && (
           <>
             {step.asks ? (
@@ -158,7 +173,7 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, f
         {step?.kind === "ask" && <Key name={reply.trim() ? "Enter" : ""} words={reply.trim() ? "Next" : "Skip it"} onClick={said} />}
         {(!step || step.kind === "stop") && <Key name="Enter" words="Copy results" onClick={results} />}
         {step?.kind === "stop" && <Key name="G" words="Go on" onClick={keys.g} />}
-        {way && <Key name="T" words={says(way).short} onClick={keys.t} />}
+        {way && <Key name="T" words={says(way)} busy={going} onClick={keys.t} />}
         {/* There isn't room for its word beside all the others. */}
         <Key name="Esc" words={way ? "" : "Close"} label={way ? "Close" : undefined} onClick={onClose} />
         <span className="end">
@@ -170,19 +185,29 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, f
   );
 }
 
+interface KeyProps {
+  name: string;
+  words?: string;
+  label?: string;
+  /** It was pressed, and what it does takes a moment. */
+  busy?: boolean;
+  onClick: (() => void) | undefined;
+}
+
 /** A key and what it does, which a click does too. */
-function Key({ name, words, label, onClick }: { name: string; words?: string; label?: string; onClick: (() => void) | undefined }) {
+function Key({ name, words, label, busy, onClick }: KeyProps) {
   return (
     <button
       type="button"
       className="switch"
       aria-label={label}
+      aria-busy={busy}
       disabled={!onClick}
       // The caret stays where you're typing.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
-      {name && <kbd>{name}</kbd>} {words}
+      {name && <kbd>{busy ? <RunningDots small /> : name}</kbd>} {words}
     </button>
   );
 }

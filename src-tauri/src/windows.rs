@@ -3,7 +3,7 @@
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window, WindowEvent};
 
 use crate::error::Result;
-use crate::target::Edges;
+use crate::target::{self, Edges};
 use crate::{icon, note_box, place};
 
 pub const NOTEBOOK: &str = "notebook";
@@ -35,6 +35,11 @@ pub fn notebook_in_front(app: &AppHandle) -> bool {
 pub fn notebook_showing(app: &AppHandle) -> bool {
     app.get_webview_window(NOTEBOOK)
         .is_some_and(|window| window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false))
+}
+
+/// This window is the note box.
+pub fn is_note(app: &AppHandle, hwnd: isize) -> bool {
+    app.get_webview_window(NOTE).and_then(|window| window.hwnd().ok()).is_some_and(|note| note.0 as isize == hwnd)
 }
 
 pub fn note_showing(app: &AppHandle) -> bool {
@@ -110,6 +115,8 @@ pub fn show_note(app: &AppHandle, about: Option<Edges>, picture: Option<(u32, u3
     }
     window.show()?;
     window.set_focus()?;
+    // Windows can refuse that, and leave the keyboard with the app in front.
+    target::bring_up(window.hwnd()?.0 as isize);
     Ok(())
 }
 

@@ -94,8 +94,10 @@ export interface NoteView {
   back: boolean;
   /** You can hold Tab and talk. */
   talk: boolean;
-  /** The version of the app in front, if it's another one than the plan is for. */
-  otherVersion: string;
+  /** The version of the plan's app, in its own words, if that's in front and says it. */
+  version: string;
+  /** Shows the step from any app. Empty if there's no such shortcut, or nothing left to do in the plan. */
+  planShortcut: string;
   /** The test plan, while its step is showing. Then nothing is typed yet. */
   plan: Plan | null;
   /** The note that the step checks. */

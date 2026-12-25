@@ -78,14 +78,14 @@ A game could say:
 }
 ```
 
-## Take me there
+## Go there
 
-A note can have the button **Take me there**, which puts you back where you made it. It's for checking a fix without looking
+A note can have the button **Go there**, which puts you back where you made it. It's for checking a fix without looking
 for the spot again. A step of a test plan has it too, if it checks a note or has a command that starts with `go `. Only you
 can press it. An AI can't, and there's no MCP tool for it.
 
 The button only shows while an app is running whose live file says `takesYouThere`. Otherwise a note with `goThere` has the
-button **Copy the way there**, and you paste the command in the app's console. With `takesYouThere`, the app does it by itself:
+button **Copy spot**, and you paste the command in the app's console. With `takesYouThere`, the app does it by itself:
 
 1. You press the button, and Dogear writes a file beside the live file:
 

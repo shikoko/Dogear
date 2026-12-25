@@ -159,7 +159,8 @@ pub fn bring_back(hwnd: isize) {
     }
 }
 
-/// Puts an app's window in front, also if it was minimized, when you've pressed a button in Dogear.
+/// Puts an app's window in front, also if it was minimized, when you've pressed a button in Dogear. Or one of Dogear's
+/// own, when you've pressed a shortcut.
 pub fn bring_up(hwnd: isize) {
     if unsafe { IsIconic(handle(hwnd)).as_bool() } {
         // This one doesn't wait for the app, which may be busy.

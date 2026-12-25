@@ -90,7 +90,7 @@ fn said_again(path: &Path) -> Result<Option<Map<String, Value>>, String> {
 }
 
 fn understood(mut place: Map<String, Value>) -> Told {
-    // They're about Take me there (there.rs), and not about where you are.
+    // They're about Go there (there.rs), and not about where you are.
     for name in [CAN_TAKE_YOU, WENT] {
         place.remove(name);
     }

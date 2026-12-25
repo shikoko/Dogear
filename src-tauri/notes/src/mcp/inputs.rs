@@ -151,7 +151,7 @@ pub struct SendPlan {
     /// Whenever they have to commit something, give that a step with `Commit:` and the branch's name under it. `Files:` can
     /// say what goes in, in a few words, and `Message:` the commit's message.
     ///
-    /// A step gets the button Take me there from its `[note: …]`, and it goes to where they made that note. Without one, it
+    /// A step gets the button Go there from its `[note: …]`, and it goes to where they made that note. Without one, it
     /// goes where the step's first command that starts with `go ` does, like `go 120 40 8`. Write that command as the app
     /// gives it in `goThere`, which is in a note's `place`. The button only shows while the app runs and can take them.
     pub plan: String,

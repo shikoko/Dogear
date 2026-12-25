@@ -158,7 +158,7 @@ describe("in the notebook", () => {
 describe("in the small box", () => {
   async function openBox(state: Partial<Runs> = {}, given = shown()) {
     now = runs(state);
-    const props = { checks: null, running: [], otherVersion: "", draft: undefined, fresh: true, onDraft: vi.fn(), onChanged: async () => {}, onClose: vi.fn() };
+    const props = { checks: null, running: [], version: "", shortcut: "Alt+A", draft: undefined, fresh: true, onDraft: vi.fn(), onChanged: async () => {}, onClose: vi.fn() };
     render(<StepBox plan={given} {...props} />);
     await act(async () => {});
     return userEvent.setup();

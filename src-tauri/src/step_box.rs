@@ -7,6 +7,7 @@ use crate::error::Result;
 use crate::note;
 use crate::note_box::{OPENED, Wanted};
 use crate::pending::{OnStep, Pending, View};
+use crate::plans::ListedPlan;
 use crate::settings::Settings;
 use crate::state::Dogear;
 use crate::store::Store;
@@ -46,19 +47,17 @@ pub fn view(store: &Store, pending: &Pending, settings: &Settings) -> View {
     }
     if let Some(step) = pending.step.as_ref().filter(|_| pending.reading) {
         view.plan = store.plan(&step.project, &step.plan).ok();
-        let wanted = view.plan.as_ref().map(|plan| plan.plan.version.as_str()).unwrap_or_default();
-        view.other_version = other_version(note::version_of(&pending.told.place), wanted);
+        if pending.project.as_deref() == Some(&step.project) {
+            view.version = note::version_of(&pending.told.place);
+        }
+        if view.plan.as_ref().is_some_and(ListedPlan::is_live) {
+            view.plan_shortcut = settings.plan_shortcut.clone();
+        }
         let checks = view.plan.as_ref().and_then(|plan| plan.step(&plan.on)).map(|step| step.note.clone());
         view.checks = checks.filter(|id| !id.is_empty()).and_then(|id| store.one(&step.project, &id).ok());
         view.running = running::now(settings);
     }
     view
-}
-
-/// The version the app says it is, if it's not the one to test. Empty if either doesn't say.
-fn other_version(said: String, wanted: &str) -> String {
-    let plain = |version: &str| version.trim_start_matches(['v', 'V']).to_lowercase();
-    if wanted.is_empty() || plain(&said) == plain(wanted) { String::new() } else { said }
 }
 
 /// Something's wrong at the step: the box is for your words now, with the picture that's there already.
@@ -88,14 +87,52 @@ pub fn back_to_step(app: AppHandle, dogear: State<'_, Dogear>) -> Result<()> {
 mod tests {
     use super::*;
     use crate::plan_answers::Verdict;
+    use crate::save::Kept;
+    use crate::target::Target;
+    use crate::told::Told;
     use chrono::Local;
 
-    #[test]
-    fn another_version_is_only_said_when_both_are_known() {
-        assert_eq!(other_version("0.4.11".into(), "0.4.12"), "0.4.11");
-        for (said, wanted) in [("0.4.12", "0.4.12"), ("v0.4.12", "0.4.12"), ("0.4.11", ""), ("", "0.4.12")] {
-            assert_eq!(other_version(said.into(), wanted), "", "{said} {wanted}");
+    /// The step that's showing over an app of this project, which says that it's version 0.4.11.
+    fn over(store: &Store, project: Option<&str>) -> Pending {
+        let place = [("version".to_string(), "0.4.11".into())].into_iter().collect();
+        Pending {
+            number: 1,
+            target: Target::none(),
+            pressed: Local::now(),
+            project: project.map(str::to_string),
+            video: false,
+            kept: Kept::default(),
+            whole: None,
+            told: Told { place, ..Told::default() },
+            no_clip: String::new(),
+            problem: String::new(),
+            drawing: false,
+            step: step_for(store, project, Wanted::Plan),
+            reading: true,
         }
+    }
+
+    #[test]
+    fn only_the_plans_own_app_has_a_version_to_compare() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        store.add_plan("Town", "- One\n- Two", Local::now()).unwrap();
+        for (project, version) in [(Some("Town"), "0.4.11"), (Some("Paint"), ""), (None, "")] {
+            assert_eq!(view(&store, &over(&store, project), &Settings::default()).version, version, "{project:?}");
+        }
+    }
+
+    #[test]
+    fn the_shortcut_is_named_for_as_long_as_it_shows_this_plan() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let plan = store.add_plan("Town", "- One\n- Two", Local::now()).unwrap();
+        let pending = over(&store, Some("Town"));
+        let shown = |settings: &Settings| view(&store, &pending, settings).plan_shortcut;
+        assert_eq!(shown(&Settings::default()), "Alt+A");
+        assert_eq!(shown(&Settings { plan_shortcut: String::new(), ..Settings::default() }), "");
+        store.end_plan("Town", &plan.name, true).unwrap();
+        assert_eq!(shown(&Settings::default()), "");
     }
 
     #[test]

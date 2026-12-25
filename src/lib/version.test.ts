@@ -4,7 +4,7 @@ import { forClaude } from "./notes";
 import { isOlder, running } from "./version";
 
 it("knows which version is older, when they're numbers", () => {
-  for (const [one, other] of [["1.4", "1.5"], ["1.9.9", "1.10"], ["v0.4.11", "0.4.12"], ["1", "1.0.1"], ["7", "12"]] as const) {
+  for (const [one, other] of [["1.4", "1.5"], ["1.9.9", "1.10"], ["v0.4.11", "0.4.12"], ["1", "1.0.1"], ["0.5.66", "0.5.66.28"], ["7", "12"]] as const) {
     expect([isOlder(one, other), isOlder(other, one)], `${one} and ${other}`).toEqual([true, false]);
   }
   expect([isOlder("1.4", "1.4.0"), isOlder("V1.4", "1.4"), isOlder("Rainy", "rainy ")]).toEqual([false, false, false]);
