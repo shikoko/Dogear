@@ -1,0 +1,139 @@
+/* A light for each step under the plan's name, with a gap between the sections. */
+.progress {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.far {
+  flex: none;
+  font: 500 13px/17px var(--mono);
+  color: var(--text-secondary);
+}
+
+.lights {
+  --wide: 9px;
+  --apart: 3px;
+  --sections: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(var(--apart) / -2);
+}
+
+.lights.many {
+  --wide: 4px;
+  --apart: 2px;
+  --sections: 5px;
+}
+
+/* A plan with very many steps takes another line, wherever that is in a section. */
+.lights i {
+  display: contents;
+}
+
+/* The space around a light is the light's too, so the pointer is always on one. */
+.lights u {
+  --mark: var(--bg-raised-hover);
+  --glow: var(--mark);
+  position: relative;
+  padding: 4px calc(var(--apart) / 2);
+  cursor: pointer;
+}
+
+.lights i:not(:last-of-type) u:last-child {
+  padding-right: calc(var(--sections) - var(--apart) / 2);
+}
+
+.lights u::before {
+  display: block;
+  width: var(--wide);
+  height: 9px;
+  content: "";
+  background: var(--mark);
+  border-radius: 1px;
+}
+
+.lights .is-open {
+  --glow: var(--text-faint);
+}
+
+.lights .is-done {
+  --mark: var(--fixed);
+}
+
+.lights .is-skipped {
+  --mark: var(--text-faint);
+}
+
+.lights .is-wrong {
+  --mark: var(--danger);
+}
+
+.lights .is-now {
+  --mark: var(--accent);
+}
+
+/* The same glow as the marks beside Tributary's list. */
+.lights .lit {
+  z-index: 1;
+}
+
+.lights .lit::before {
+  background: color-mix(in srgb, var(--glow) 35%, white);
+  box-shadow:
+    0 0 3px 1px var(--glow),
+    0 0 10px 3px var(--glow),
+    0 0 22px 6px color-mix(in srgb, var(--glow) 40%, transparent);
+  animation: light-up 0.16s ease-out;
+}
+
+@keyframes light-up {
+  from {
+    background: var(--mark);
+    box-shadow: none;
+  }
+}
+
+/* Which step it is. It waits a moment, so nothing flickers while the pointer goes past. */
+.light-card {
+  --mark: var(--text-faint);
+  position: fixed;
+  z-index: 2;
+  padding: 10px 14px 11px 17px;
+  background: var(--bg-raised);
+  box-shadow:
+    inset 3px 0 var(--mark),
+    0 12px 32px #000a;
+  pointer-events: none;
+  animation: light-card 0.14s ease 0.08s backwards;
+}
+
+@keyframes light-card {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.light-card small {
+  display: flex;
+  justify-content: space-between;
+  font: 500 13px/18px var(--mono);
+  color: var(--text-muted);
+}
+
+.light-card b {
+  font-weight: 500;
+  color: var(--mark);
+}
+
+.light-card p {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 20px;
+}

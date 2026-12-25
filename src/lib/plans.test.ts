@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { plan, step } from "../testPlan";
-import { besides, copyResults, inParts, left, nameOf, placeOf, tally, titleOf } from "./plans";
+import { besides, copyResults, inParts, kindOf, left, nameOf, placeOf, SAID, stepsOf, tally, titleOf, wordsOf } from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
 vi.mock("../planApi", () => api);
@@ -35,6 +35,13 @@ describe("a plan", () => {
     const it = plan({ sections: [{ name: "", about: "", steps: [...some, step("Walk")] }] });
     expect(some.map((one) => besides(it, one).map((other) => other.key))).toEqual([["walk 2"], ["walk 1"]]);
     expect(besides(it, step("Walk"))).toEqual([]);
+  });
+
+  it("says where a step stands, and what it's about", () => {
+    const again = plan({ before: { "Walk in the rain": { verdict: "wrong" } }, answers: { "Build it": done } });
+    expect(stepsOf(again).map((it) => SAID[kindOf(again, it)])).toEqual(["Done", "Stop", "Test again", "", "Question"]);
+    expect(wordsOf(step("Open `Levels`"), undefined)).toBe("Open Levels");
+    expect(wordsOf(step("", { commands: ["go", "stay"] }), undefined)).toBe("go, stay");
   });
 
   it("calls a step by its title, if it has one", () => {

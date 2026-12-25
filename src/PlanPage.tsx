@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Listed, Running } from "./api";
 import { AnswerBar } from "./AnswerBar";
-import { answerable, copyResults, madeOn, stateOf, stepsOf } from "./lib/plans";
+import { answerable, checkedAt, copyResults, madeOn, stateOf, stepsOf } from "./lib/plans";
 import { type Answer, answerStep, deletePlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
 import { Reply } from "./Reply";
@@ -36,7 +36,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   const steps = stepsOf(plan);
   const step = steps.find((it) => it.key === on);
   const at = step ? steps.indexOf(step) : steps.length;
-  const checks = step && notes.find((it) => it.project === plan.project && it.id === step.note);
+  const checks = step && checkedAt(plan, step, notes);
   const before = steps[at - 1];
   // The end is only there once every step has an answer.
   const after = at < steps.length - 1 ? steps[at + 1]?.key : steps.every((it) => stateOf(plan, it) !== "open") ? "" : undefined;
@@ -74,7 +74,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
 
   return (
     <div className="plan">
-      <PlanBar plan={plan} on={on} onDelete={() => void change(deletePlan(plan))} />
+      <PlanBar plan={plan} notes={notes} on={on} onStep={go} onDelete={() => void change(deletePlan(plan))} />
       <div className="both">
         <StepList
           plan={plan}

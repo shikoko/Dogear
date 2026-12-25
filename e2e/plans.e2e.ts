@@ -86,6 +86,39 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
   });
 }
 
+/** As long as a real one: 94 steps in 14 sections. */
+function longPlan(branch: string) {
+  const [first] = PLAN.sections[1].steps;
+  const sections = Array.from({ length: 14 }, (_, at) => ({
+    name: `Part ${at + 1}`,
+    about: "",
+    steps: Array.from({ length: at < 10 ? 7 : 6 }, (_, nth) => ({ ...first, key: `${at}.${nth}`, text: `Step ${nth + 1} of part ${at + 1}` })),
+  }));
+  return { ...PLAN, branch, sections, on: "0.0", answers: {}, before: {} };
+}
+
+for (const width of [760, 1100]) {
+  test(`a plan with 94 steps has room for its branch, and its marks light up at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await openPlan(page, { ...notebook, plans: [longPlan("feature/rainy-evenings")] });
+    for (const part of [".branch b", ".branch small"]) {
+      expect(await page.locator(part).evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+    }
+    const marks = page.locator(".lights u");
+    await expect(marks).toHaveCount(94);
+    const paint = () => marks.nth(93).evaluate((it) => getComputedStyle(it, "::before").boxShadow);
+    expect(await paint()).toBe("none");
+    // The last ones, where the card has the least room.
+    await marks.nth(93).hover();
+    await expect.poll(paint).not.toBe("none");
+    await expect(page.locator(".light-card")).toContainText("Step 94 of 94");
+    await expect(page.locator(".light-card")).toBeInViewport({ ratio: 1 });
+    expect(await cutOff(page)).toEqual([]);
+    await marks.nth(93).click();
+    await expect(title(page)).toHaveText("Step 6 of part 14");
+  });
+}
+
 test("the small box goes from step to step, and ties a note to one", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 440, height: 212 });

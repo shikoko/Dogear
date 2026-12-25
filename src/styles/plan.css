@@ -6,70 +6,19 @@
   min-width: 0;
 }
 
-.plan > .branch {
+.plan-bar {
   flex: none;
-  margin: 0 14px 8px 12px;
+  margin: 0 14px 12px 12px;
+}
+
+.plan-bar .branch {
+  margin: 0;
 }
 
 .plan .both {
   display: flex;
   flex: 1;
   min-height: 0;
-}
-
-.far {
-  flex: none;
-  margin-left: auto;
-  font: 500 13px/1 var(--mono);
-  color: var(--text-secondary);
-}
-
-/* One light for each step, with a gap between the sections. */
-.lights,
-.lights i {
-  display: flex;
-  gap: 3px;
-}
-
-.lights {
-  flex: none;
-  gap: 9px;
-  margin-left: 4px;
-}
-
-.lights u {
-  width: 9px;
-  height: 9px;
-  background: var(--bg-raised-hover);
-  border-radius: 1px;
-}
-
-.lights.many {
-  gap: 5px;
-}
-
-.lights.many i {
-  gap: 2px;
-}
-
-.lights.many u {
-  width: 4px;
-}
-
-.lights .is-done {
-  background: var(--fixed);
-}
-
-.lights .is-skipped {
-  background: var(--text-faint);
-}
-
-.lights .is-wrong {
-  background: var(--danger);
-}
-
-.lights .is-now {
-  background: var(--accent);
 }
 
 .plan .list {
@@ -428,12 +377,6 @@
   }
 
   .answer .arrows {
-    display: none;
-  }
-}
-
-@media (max-width: 1000px) {
-  .lights {
     display: none;
   }
 }
