@@ -7,6 +7,7 @@ import { Notebook } from "./Notebook";
 const api = vi.hoisted(() => ({
   overview: vi.fn(),
   notes: vi.fn(),
+  fixedNotes: vi.fn(),
   appPicture: vi.fn(),
   givenToClaude: vi.fn(),
   closeNote: vi.fn(),
@@ -36,6 +37,7 @@ beforeEach(() => {
   const settings = { shortcut: "Alt+Q", seconds: 10, paused: false, apps: [{ exe: "a.exe", project: "Lantern" }], names: {} };
   const problems = { recordingProblem: "", settingsProblem: "", shortcutProblem: "" };
   api.overview.mockResolvedValue({ settings, folder: "", recording: null, waitingFor: null, secondsRange: [3, 30], running: [], update: { stage: "idle" }, ...problems });
+  api.fixedNotes.mockResolvedValue([]);
   api.onChanged.mockResolvedValue(() => {});
   localStorage.clear();
   // As in newer browsers, which return a promise.
@@ -49,7 +51,7 @@ async function open(...notes: Listed[]) {
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   render(<Notebook />);
-  await screen.findByRole("navigation");
+  await user.click(await screen.findByRole("button", { name: /^All \d/ }));
   return user;
 }
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;

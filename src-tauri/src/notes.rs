@@ -9,6 +9,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::capture::lock;
 use crate::error::{Error, Result};
+use crate::fixed::Fixed;
 use crate::running;
 use crate::shortcut;
 use crate::state::{CHANGED, Dogear};
@@ -58,6 +59,12 @@ pub fn watch(app: AppHandle) {
 #[tauri::command(async)]
 pub fn notes(dogear: State<'_, Dogear>) -> Vec<Listed> {
     dogear.store.list()
+}
+
+/// Every note you marked fixed, with the deleted ones, for the statistics.
+#[tauri::command(async)]
+pub fn fixed_notes(dogear: State<'_, Dogear>) -> Result<Vec<Fixed>> {
+    dogear.store.fixed()
 }
 
 /// The note was copied for Claude.

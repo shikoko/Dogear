@@ -97,6 +97,24 @@ export interface NoteView {
 
 export type Status = "new" | "claude" | "check" | "fixed";
 
+/** The note went to Claude, came back, or was marked fixed. */
+export interface Moved {
+  to: Status;
+  at: string;
+}
+
+/** What's kept of a note you marked fixed, also after you delete it (fixed.rs). */
+export interface Fixed {
+  project: string;
+  /** When the note was made, which tells it apart from the others. */
+  at: string;
+  fixedAt: string;
+  /** How many fixes it took. */
+  tries: number;
+  /** Notes from before Dogear wrote this down don't have it all. */
+  moved: Moved[];
+}
+
 /** A fix that didn't do it, and what you said about it. */
 export interface Again {
   fix: string;
@@ -155,6 +173,8 @@ export interface Listed {
     askedForVideo?: boolean;
     /** When you marked it fixed. Its videos stay for a week. */
     fixedAt?: string;
+    /** Where it went and when, the oldest first. Older notes don't have it all. */
+    moved?: Moved[];
     stillWrong?: Again[];
     app: string;
     window: string;
@@ -182,6 +202,8 @@ type Which = Pick<Listed, "project" | "id">;
 const which = ({ project, id }: Which) => ({ project, id });
 
 export const notes = () => invoke<Listed[]>("notes");
+/** Every note you marked fixed, with the deleted ones. */
+export const fixedNotes = () => invoke<Fixed[]>("fixed_notes");
 export const givenToClaude = (note: Which) => invoke<void>("given_to_claude", which(note));
 export const closeNote = (note: Which) => invoke<void>("close_note", which(note));
 export const sendBack = (note: Which, text: string) => invoke<void>("send_back", { ...which(note), text });

@@ -54,8 +54,13 @@ export function NoNotes({ status, settings, copied, mixed, copyNew }: Props) {
       </Empty>
     );
   }
+  return <FirstNote settings={settings} />;
+}
+
+/** How to make a note, when there are none. */
+export function FirstNote({ settings, part }: { settings: Settings; part?: boolean }) {
   return (
-    <Empty mood="waiting" title="No notes yet">
+    <Empty mood="waiting" title="No notes yet" part={part}>
       Press <kbd>{settings.shortcut}</kbd> in an app when you see something wrong, and say what it is.{" "}
       {settings.videoShortcut ? (
         <>

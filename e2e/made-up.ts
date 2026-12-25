@@ -1,5 +1,5 @@
 // A made-up notebook, with the kind of words that take the most room.
-import type { Connection, Listed, NoteView, Overview, Status } from "../src/api";
+import type { Connection, Fixed, Listed, NoteView, Overview, Status } from "../src/api";
 import type { Plan, Step } from "../src/planApi";
 
 export const OVERVIEW: Overview = {
@@ -151,3 +151,15 @@ export const PLAN: Plan = {
   before: { "pull and build. if it fails, stop and copy the error": { verdict: "wrong", text: "It stops at the shops", version: "0.4.11" } },
   unreadable: "",
 };
+
+/** Notes fixed today, a while ago and a long time ago. The first one took days, and the last one was tried four times. */
+export const FIXED: Fixed[] = [[0, 12, 1], [0, 0.1, 2], [20, 0.5, 1], [200, 3, 4]].map(([ago = 0, took = 0, tries = 1]) => {
+  const at = (days: number) => new Date(Date.now() - (ago + days) * 86_400_000).toISOString();
+  return {
+    project: "Lantern",
+    at: at(took),
+    fixedAt: at(0),
+    tries,
+    moved: [{ to: "claude", at: at(took * 0.9) }, { to: "check", at: at(took * 0.4) }, { to: "fixed", at: at(0) }],
+  };
+});

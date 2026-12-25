@@ -3,6 +3,7 @@ import { AddPlan } from "./AddPlan";
 import * as api from "./api";
 import { Checking } from "./Checking";
 import { type Copied, CopyNew } from "./CopyNew";
+import { Home } from "./Home";
 import { copyText } from "./lib/clipboard";
 import { type Filter, forClaude, grouped, keyOf, shown } from "./lib/notes";
 import { keyOf as planKey } from "./lib/plans";
@@ -10,20 +11,22 @@ import { listedPlans, projectsOf, suggestedName } from "./lib/projects";
 import { NoNotes } from "./NoNotes";
 import { NoteList } from "./NoteList";
 import { OpenNote } from "./OpenNote";
+import { goToStep, type Plan } from "./planApi";
 import { PlanPage } from "./PlanPage";
 import { ProjectSwitch } from "./ProjectSwitch";
 import { Settings } from "./Settings";
-import { Sidebar } from "./Sidebar";
+import { type Overall, Sidebar } from "./Sidebar";
+import { Statistics } from "./Statistics";
 import { TopBar } from "./TopBar";
 import { Names } from "./useNameOf";
 import { useNotebook } from "./useNotebook";
 import { useProject } from "./useProject";
 import "./styles/notebook.css";
 
-/** The notebook window: the notes, or the settings, beside the sidebar. */
+/** The notebook window: Home, the notes, a plan, the statistics or the settings, beside the sidebar. */
 export function Notebook() {
-  const { now, notes, plans, problem, change } = useNotebook();
-  const [page, setPage] = useState<"notes" | "settings" | "plan" | null>(null);
+  const { now, notes, plans, fixed, problem, uncounted, change } = useNotebook();
+  const [page, setPage] = useState<Overall | "notes" | "settings" | "plan" | null>(null);
   const [status, setStatus] = useState<api.Status | null>(null);
   const [picked, setPicked] = useState("");
   /** The notes answered in this round of checking. */
@@ -36,8 +39,10 @@ export function Notebook() {
 
   if (!now || !notes || !plans) return null;
   // The first thing to do is to add an app.
-  const showing = page ?? (now.settings.apps.length === 0 && notes.length === 0 ? "settings" : "notes");
+  const showing = page ?? (now.settings.apps.length === 0 && notes.length === 0 ? "settings" : "home");
+  const overall = showing === "home" || showing === "statistics" ? showing : null;
   const filter: Filter = { status, project: project?.folder ?? null };
+  const ofChosen = <Of extends { project: string }>(all: Of[]) => all.filter((it) => !project || it.project === project.folder);
   const groups = grouped(shown(notes, filter));
   const listed = groups.flatMap((group) => group.notes);
   const fresh = shown(notes, { ...filter, status: "new" }).filter((it) => !it.unreadable);
@@ -46,7 +51,7 @@ export function Notebook() {
   const ofProject = plans.filter((it) => it.project === planned.project);
   const plan = ofProject.find((it) => it.name === planned.name) ?? ofProject[0];
   const planOn = showing === "plan" ? (plan ? planKey(plan) : "") : null;
-  const problems = [problem, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
+  const problems = [problem, uncounted, now.settingsProblem, now.shortcutProblem, now.recordingProblem].filter(Boolean);
 
   /** Copies first: a note that says it's with Claude must have been given to it. */
   async function copyAll(together: api.Listed[]) {
@@ -63,6 +68,15 @@ export function Notebook() {
   function showPlan(project: string, name = "") {
     setPlanned({ project, name });
     setPage("plan");
+  }
+
+  async function goOn(plan: Plan, step?: string) {
+    if (!step || (await change(goToStep(plan, step)))) showPlan(plan.project, plan.name);
+  }
+
+  function openOverall(page: Overall) {
+    setCopied(null);
+    setPage(page);
   }
 
   function openNote(note: api.Listed) {
@@ -84,8 +98,8 @@ export function Notebook() {
         now={now}
         onPause={(paused) => void change(api.setPaused(paused))}
         settings={showing === "settings"}
-        // Again goes back to the notes.
-        onSettings={() => setPage(showing === "settings" ? "notes" : "settings")}
+        // Again goes back to Home.
+        onSettings={() => setPage(showing === "settings" ? "home" : "settings")}
         onUpdate={() => void change(api.restartToUpdate())}
       />
       {problems.map((words) => (
@@ -95,10 +109,12 @@ export function Notebook() {
       ))}
       <div className="notebook">
         <Sidebar
-          notes={shown(notes, { ...filter, status: null })}
+          overall={overall}
+          onOverall={openOverall}
+          notes={ofChosen(notes)}
           status={showing === "notes" ? status : undefined}
           onStatus={show}
-          plans={listedPlans(plans.filter((it) => !project || it.project === project.folder), planOn)}
+          plans={listedPlans(ofChosen(plans), planOn)}
           planOn={planOn}
           onPlan={(it) => showPlan(it.project, it.name)}
           onAddPlan={() => showPlan("")}
@@ -108,7 +124,8 @@ export function Notebook() {
               projects={projects}
               project={project}
               onChoose={(folder) => {
-                show(null);
+                // Home and the statistics are about any project.
+                if (!overall) show(null);
                 chooseProject(folder);
               }}
               suggested={project ? suggestedName(project, notes) : ""}
@@ -116,6 +133,21 @@ export function Notebook() {
             />
           )}
         </Sidebar>
+        {showing === "home" && (
+          <Home
+            notes={ofChosen(notes)}
+            plans={ofChosen(plans)}
+            fixed={ofChosen(fixed)}
+            settings={now.settings}
+            copied={copied}
+            onCopy={(together) => void copyAll(together)}
+            onStatus={show}
+            onPlan={(it, step) => void goOn(it, step)}
+            onAddPlan={() => showPlan("")}
+            onStatistics={() => openOverall("statistics")}
+          />
+        )}
+        {showing === "statistics" && <Statistics fixed={ofChosen(fixed)} notes={notes} onNote={openNote} />}
         {showing === "plan" && plan && (
           <PlanPage
             key={planKey(plan)}
@@ -143,7 +175,7 @@ export function Notebook() {
         {checking && (
           <Checking
             key={filter.project}
-            notes={shown(notes, { ...filter, status: null })}
+            notes={ofChosen(notes)}
             done={done}
             onDone={setDone}
             change={change}

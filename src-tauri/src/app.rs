@@ -33,6 +33,7 @@ pub fn run() {
             connect::connect_claude,
             connect::disconnect_claude,
             notes::notes,
+            notes::fixed_notes,
             notes::given_to_claude,
             notes::close_note,
             notes::send_back,
