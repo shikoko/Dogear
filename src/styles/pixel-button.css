@@ -8,9 +8,12 @@
   --ink: var(--text);
 }
 
+/* `will-change` puts it on a whole pixel of the screen, wherever it stands. Between two of them its shape would go up and
+   its words down, and at 150% the words were a pixel too low. */
 .pixel,
 .pixel:hover:enabled {
   isolation: isolate;
+  will-change: transform;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -56,4 +59,10 @@
 .pixel .caps {
   line-height: 1;
   color: inherit;
+}
+
+/* The key that does the same, with its letter in the middle in the same way. */
+.pixel kbd {
+  padding-block: calc((18px - 1cap) / 2);
+  text-box: trim-both cap alphabetic;
 }
