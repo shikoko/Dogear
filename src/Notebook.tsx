@@ -7,6 +7,7 @@ import { copyText } from "./lib/clipboard";
 import { type Filter, forClaude, grouped, keyOf, shown } from "./lib/notes";
 import { keyOf as planKey } from "./lib/plans";
 import { listedPlans, projectsOf, suggestedName } from "./lib/projects";
+import { NoNotes } from "./NoNotes";
 import { NoteList } from "./NoteList";
 import { OpenNote } from "./OpenNote";
 import { PlanPage } from "./PlanPage";
@@ -39,6 +40,7 @@ export function Notebook() {
   const filter: Filter = { status, project: project?.folder ?? null };
   const groups = grouped(shown(notes, filter));
   const listed = groups.flatMap((group) => group.notes);
+  const fresh = shown(notes, { ...filter, status: "new" }).filter((it) => !it.unreadable);
   const open = listed.find((note) => keyOf(note) === picked) ?? listed[0];
   const checking = showing === "notes" && status === "check";
   const ofProject = plans.filter((it) => it.project === planned.project);
@@ -54,7 +56,9 @@ export function Notebook() {
     const worked = await change(copyText(forClaude(together)).then(give));
     setCopied(worked ? { count: together.length, project: together[0]?.project ?? "" } : null);
   }
-  const copyNew = <CopyNew notes={listed} copied={copied} onCopy={(together) => void copyAll(together)} />;
+  const copyNew = (from: api.Listed[]) => (
+    <CopyNew notes={from} copied={copied} onCopy={(together) => void copyAll(together)} />
+  );
 
   function showPlan(project: string, name = "") {
     setPlanned({ project, name });
@@ -145,6 +149,7 @@ export function Notebook() {
             change={change}
             running={now.running}
             onBack={() => show(null)}
+            onClaude={() => show("claude")}
           />
         )}
         {showing === "notes" && !checking && open && (
@@ -158,24 +163,19 @@ export function Notebook() {
                 setCopied(null);
               }}
             >
-              {copyNew}
+              {copyNew(listed)}
             </NoteList>
             <OpenNote key={keyOf(open)} listed={open} change={change} running={now.running} />
           </>
         )}
-        {showing === "notes" && !checking && !open && (
-          <main className="nothing">
-            {copyNew}
-            <h2>{notes.length === 0 ? "No notes yet" : "Nothing here"}</h2>
-            {notes.length === 0 && (
-              <p>
-                Press {now.settings.shortcut} in an app when you see something wrong, and say what it is.
-                {now.settings.videoShortcut
-                  ? ` Press ${now.settings.videoShortcut} instead to keep a video too.`
-                  : " Press it again to keep a video too."}
-              </p>
-            )}
-          </main>
+        {showing === "notes" && status !== "check" && !open && (
+          <NoNotes
+            status={status}
+            settings={now.settings}
+            copied={copied}
+            mixed={!project}
+            copyNew={fresh.length > 0 && copyNew(fresh)}
+          />
         )}
       </div>
     </Names>

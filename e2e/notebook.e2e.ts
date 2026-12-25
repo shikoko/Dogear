@@ -73,6 +73,21 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
   });
 }
 
+for (const [width, height] of [[760, 480], [1100, 740]] as const) {
+  test(`the pages with nothing on them fit at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openPage(page, { ...notebook, notes: [] });
+    const titles = { All: "No notes yet", "Check this": "Nothing to check", "With Claude": "Claude has no notes", New: "No new notes", Fixed: "Nothing fixed yet" };
+    for (const [group, title] of Object.entries(titles)) {
+      await page.getByRole("navigation").getByRole("button", { name: `${group} 0`, exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+      expect(await cutOff(page)).toEqual([]);
+      const over = await page.getByRole("main").evaluate((it) => [it.scrollHeight - it.clientHeight, it.scrollWidth - it.clientWidth]);
+      expect(over).toEqual([0, 0]);
+    }
+  });
+}
+
 test("what to do before a fix shows is all in one row", async ({ page }) => {
   const [first, ...rest] = notebook.notes ?? [];
   if (!first) throw new Error("There are no made-up notes");

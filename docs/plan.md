@@ -111,6 +111,11 @@ Nothing in this view moves from note to note: only the words scroll. **←** and
 is Fixed, **W** is Still wrong, **Space** plays and pauses, and **Ctrl+Z** undoes (`useKeys.ts`). None of them do anything
 while you type what's still wrong. There, Enter sends it, as in the note box, and so does Ctrl+Enter.
 
+**A page with nothing on it has the dog from the icon,** made of lights, with a sentence that says why it's empty and, where
+it helps, a button to where there is something (`Empty.tsx`, `NoNotes.tsx`). It sleeps when there's nothing to check, wags its
+tail when it's your turn, and smiles when you just copied your notes. Bogdan chose the dog on 2026-12-25, over a big sign and
+over the way a note goes. It only moves while Dogear is the window you're using, so it takes nothing from a game (`Dog.tsx`).
+
 **A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
 `fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
 

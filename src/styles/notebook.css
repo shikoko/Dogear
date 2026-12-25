@@ -168,14 +168,6 @@ body.window-notebook,
   color: var(--text-muted);
 }
 
-.nothing {
-  flex: 1;
-  align-self: center;
-  padding: 0 40px 60px;
-  text-align: center;
-  color: var(--text-secondary);
-}
-
 @media (max-width: 900px) {
   .sidebar {
     width: 190px;
