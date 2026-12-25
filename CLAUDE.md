@@ -21,6 +21,9 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
 
 - No file of code over 500 lines; aim for under 300. When one nears the limit, split it by what its parts do rather than
   squeezing lines together. Tests count. Lock files, files a tool writes, JSON data and Markdown don't.
+- **The style is consistent.** Anything new is made of the app's own parts: the pixelated buttons (`pixel-button.css`), the
+  quiet ones, the pictures made of lights (`dots.tsx`), and the colours and fonts in `theme.css`. Before drawing or building
+  a screen, look at the ones that are there, and use the same button for the same kind of thing. A drawing follows this too.
 - Everything the user reads is in plain, short sentences: the app, commit messages and pull requests.
 - `unsafe` is only allowed in `src-tauri/src/target.rs` and `src-tauri/src/gpu.rs`. App code returns errors instead of panicking.
 - Before pushing, from `src-tauri`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
