@@ -27,12 +27,12 @@ const planOf = (steps: Step[], rest: Partial<Plan> = {}) => plan({ sections: [{ 
 
 function open(it: Plan) {
   const change = async (asked: Promise<void>) => (await asked, true);
-  render(<PlanPage plan={it} others={[]} notes={[]} running={[]} change={change} onPlan={vi.fn()} onNote={vi.fn()} />);
+  render(<PlanPage plan={it} others={[]} notes={[]} running={[]} change={change} onNext={vi.fn()} onPlan={vi.fn()} onNote={vi.fn()} />);
   return userEvent.setup();
 }
 function openBox(it: Plan) {
   render(
-    <StepBox plan={it} checks={null} otherVersion="" running={[]} draft={undefined} onDraft={vi.fn()} onChanged={async () => {}} onClose={vi.fn()} />,
+    <StepBox plan={it} checks={null} otherVersion="" running={[]} draft={undefined} fresh onDraft={vi.fn()} onChanged={async () => {}} onClose={vi.fn()} />,
   );
   return userEvent.setup();
 }

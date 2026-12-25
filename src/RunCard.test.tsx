@@ -58,7 +58,7 @@ async function open(state: Partial<Runs> = {}, given = shown()) {
   const user = userEvent.setup();
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   const change = async (asked: Promise<void>) => asked.then(() => true, () => false);
-  render(<PlanPage plan={given} others={[]} notes={[]} running={[]} change={change} onPlan={vi.fn()} onNote={vi.fn()} />);
+  render(<PlanPage plan={given} others={[]} notes={[]} running={[]} change={change} onNext={vi.fn()} onPlan={vi.fn()} onNote={vi.fn()} />);
   await waitFor(() => expect(api.runsOf).toHaveBeenCalled());
   await act(async () => {});
   return user;
@@ -149,7 +149,7 @@ describe("in the notebook", () => {
   });
 
   it("asks nothing about commands for a plan without any", async () => {
-    render(<PlanPage plan={plan()} others={[]} notes={[]} running={[]} change={vi.fn()} onPlan={vi.fn()} onNote={vi.fn()} />);
+    render(<PlanPage plan={plan()} others={[]} notes={[]} running={[]} change={vi.fn()} onNext={vi.fn()} onPlan={vi.fn()} onNote={vi.fn()} />);
     await act(async () => {});
     expect(api.runsOf).not.toHaveBeenCalled();
   });
@@ -158,7 +158,7 @@ describe("in the notebook", () => {
 describe("in the small box", () => {
   async function openBox(state: Partial<Runs> = {}, given = shown()) {
     now = runs(state);
-    const props = { checks: null, running: [], otherVersion: "", draft: undefined, onDraft: vi.fn(), onChanged: async () => {}, onClose: vi.fn() };
+    const props = { checks: null, running: [], otherVersion: "", draft: undefined, fresh: true, onDraft: vi.fn(), onChanged: async () => {}, onClose: vi.fn() };
     render(<StepBox plan={given} {...props} />);
     await act(async () => {});
     return userEvent.setup();

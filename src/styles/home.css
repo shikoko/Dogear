@@ -117,6 +117,10 @@
   color: var(--new);
 }
 
+.tiles h2.status-check {
+  color: var(--check);
+}
+
 .tiles h2.status-claude {
   color: var(--claude);
 }

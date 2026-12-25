@@ -43,6 +43,8 @@ pub struct ListedPlan {
     pub answers: BTreeMap<String, Answer>,
     /// What you said last time about steps that have to be tested again. They have no answer now.
     pub before: BTreeMap<String, Answer>,
+    /// You've been past the page about it, for this version of the app.
+    pub begun: bool,
     /// You ended it yourself, and there's nothing new to test in it since.
     pub ended: bool,
     /// Why there are no steps, if the file can't be read.
@@ -173,6 +175,7 @@ impl Store {
         // Something to test again, since you last did anything, comes before whatever you were at.
         let news = !before.is_empty() && at >= modified(&kept);
         let went = DateTime::parse_from_rfc3339(&said.went).ok().map(SystemTime::from);
+        let begun = said.has_begun(&plan.version);
         let (written, on, ended) = (at, said.on, said.ended);
         let part = part_of(&plan).or_else(|| part_in(&name));
         let at = at.map(|at| DateTime::<Local>::from(at).to_rfc3339()).unwrap_or_default();
@@ -186,6 +189,7 @@ impl Store {
             on,
             answers,
             before,
+            begun,
             ended: false,
             unreadable,
             written,
@@ -266,10 +270,15 @@ impl Store {
         (answers != Answers::default()).then(|| serde_json::to_string(&answers).ok()).flatten()
     }
 
-    /// Goes to a step. Empty for the first that's left, or the end.
+    /// Goes to a step. Empty for the page about the plan, the first step that's left, or the end.
     pub fn go_to_step(&self, project: &str, name: &str, key: &str) -> Result<()> {
         let plan = self.plan(project, name)?;
-        self.change_answers(&plan, |answers| answers.go_to(key.to_string()))
+        self.change_answers(&plan, |answers| {
+            answers.go_to(key.to_string());
+            if !key.is_empty() {
+                answers.begin(&plan.plan.version);
+            }
+        })
     }
 
     /// Answers a step, or takes the answer back, and goes on to the next one if `go_on`. If the step checks a note that
@@ -313,6 +322,7 @@ impl Store {
         self.change_answers(&plan, |answers| {
             let on = if go_on { plan.next(key) } else { answers.on.clone() };
             answers.go_to(on);
+            answers.begin(&plan.plan.version);
             let mut last = answers.steps.remove(key).unwrap_or_default();
             let mut before = std::mem::take(&mut last.before);
             let new = answer.map(|(verdict, text, note)| {

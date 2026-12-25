@@ -74,6 +74,7 @@ export const plan = (rest: Partial<Plan> = {}): Plan => ({
   on: "Build it",
   answers: {},
   before: {},
+  begun: true,
   ended: false,
   unreadable: "",
   ...rest,

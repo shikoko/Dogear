@@ -174,6 +174,7 @@ export const PLAN: Plan = {
   on: "pull and build. if it fails, stop and copy the error",
   answers: {},
   before: { "pull and build. if it fails, stop and copy the error": { verdict: "wrong", text: "It stops at the shops", version: "0.4.11" } },
+  begun: true,
   ended: false,
   unreadable: "",
 };

@@ -13,13 +13,15 @@ interface Props {
   notes: Listed[];
   /** The key of the step that's open. */
   on: string;
+  /** The button to end it goes here. */
+  ends: boolean;
   onStep: (key: string) => void;
   onEnd: () => void;
   onDelete: () => void;
 }
 
 /** Which plan it is, and under it a light for each step. */
-export function PlanBar({ plan, notes, on, onStep, onEnd, onDelete }: Props) {
+export function PlanBar({ plan, notes, on, ends, onStep, onEnd, onDelete }: Props) {
   const [asking, setAsking] = useState(false);
   return (
     <header className="plan-bar">
@@ -27,8 +29,7 @@ export function PlanBar({ plan, notes, on, onStep, onEnd, onDelete }: Props) {
         <b title={nameOf(plan)}>{nameOf(plan)}</b>
         {plan.branch && <CopyButton key={plan.branch} text={plan.branch} what="the branch's name" />}
         <small>{[plan.version, when(plan.at)].filter(Boolean).join(", ")}</small>
-        {/* At the end, the button to end it is beside the results. */}
-        {!asking && (on || plan.ended) && <EndPlan plan={plan} onEnd={onEnd} />}
+        {!asking && ends && <EndPlan plan={plan} onEnd={onEnd} />}
         {asking ? (
           <>
             <button type="button" onClick={onDelete}>

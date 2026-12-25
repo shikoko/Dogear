@@ -4,7 +4,7 @@ import * as api from "./api";
 import { Canvas, type Shape, SmallPicture, Tools } from "./DrawOn";
 import { Foot } from "./Foot";
 import type { Mark, Size } from "./lib/marks";
-import { draftAt, keyOf as planKey, stepsOf } from "./lib/plans";
+import { draftAt, keyOf as planKey, left, stepsOf } from "./lib/plans";
 import { resizeHidden } from "./lib/resize";
 import { typeIn } from "./lib/typeIn";
 import { backToStep } from "./planApi";
@@ -33,9 +33,15 @@ export function NoteBox() {
   const smallSince = useRef(-TWICE);
   /** Answers to a plan's questions that were typed and not saved, by the steps' keys. The box may close meanwhile. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  /** The number of the box that a plan had something left in, so that reaching its end there is news. */
+  const [unfinished, setUnfinished] = useState<number | null>(null);
   const drawing = note !== null && note.number === large;
 
-  const load = useCallback(() => api.noteBox().then(setNote), []);
+  const load = useCallback(async () => {
+    const now = await api.noteBox();
+    setNote(now);
+    if (now?.plan && left(now.plan) > 0) setUnfinished(now.number);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -94,6 +100,7 @@ export function NoteBox() {
           running={note.running}
           draft={draftAt(drafts, stepsOf(note.plan).find((it) => it.key === note.plan?.on))}
           onDraft={(text) => setDrafts({ ...drafts, [note.plan?.on ?? ""]: text })}
+          fresh={unfinished === note.number}
           onChanged={load}
           onClose={close}
         />
