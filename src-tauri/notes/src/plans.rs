@@ -220,7 +220,7 @@ impl Store {
     }
 
     /// Writes down which step each answer is for now, if the agent wrote one in another way.
-    fn settle(&self, plan: &ListedPlan) -> Result<()> {
+    pub(crate) fn settle(&self, plan: &ListedPlan) -> Result<()> {
         if plan.moved { self.change_answers(plan, |_| ()) } else { Ok(()) }
     }
 

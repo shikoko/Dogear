@@ -121,6 +121,19 @@ describe.skipIf(!built)("the cloud copy's server", () => {
     await server.dogear("change", { after: done.at(-1)?.number, set: [], gone: [] });
   });
 
+  it("changes one step of a plan, and tells Dogear only that", async () => {
+    const change = (changes: object[]) => ai.call("change_plan", { project: "Town", plan: "rain", changes });
+    const { worked, text } = await change([{ action: "remove", id: "sideways" }]);
+    expect([worked, text]).toEqual([false, expect.stringContaining("The steps in the plan:\n- Steps: [id: look up]")]);
+    const added = { action: "add", after: "look up", step: "- Look down [id: down]" };
+    expect((await change([added])).text).toContain("It has 2 steps now");
+    const { done } = await server.dogear<News>("news");
+    expect(done.map(({ did }) => did)).toEqual([{ did: "changed", project: "Town", plan: "rain", changes: [added] }]);
+    const results = await ai.call("read_results", { project: "Town", without_text: true });
+    expect(results.text).toContain("[id: look up] [id: down]");
+    await server.dogear("change", { after: done[0].number + 1, set: [], gone: [] });
+  });
+
   it("promises no more than 9 GB in all", async () => {
     const GB = 1_000_000_000;
     const fits = async (...sizes: number[]) => (await server.dogear<Room>("room", { sizes })) !== null;

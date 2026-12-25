@@ -8,6 +8,7 @@ use serde_json::json;
 use super::*;
 use crate::note::{Note, Status};
 use crate::plan_answers::Verdict;
+use crate::plan_change::Change;
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n...";
 
@@ -69,7 +70,7 @@ fn an_agent_starts_there_as_anywhere_and_is_told_what_is_different() {
     );
     let answer = both.ask("tools/list", &json!({})).answer.unwrap();
     let tools = answer["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 9);
+    assert_eq!(tools.len(), 10);
     assert!(!answer.to_string().contains("full path"), "{answer:#}");
     // Something that isn't a question has no answer.
     let message = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
@@ -189,4 +190,39 @@ fn a_plan_sent_there_is_here_and_its_answers_are_known() {
     assert!(both.pc.plan("Town", &here.name).unwrap().answers[&key].told);
     // The new note is with the agent now, as it says when it reads the results.
     assert_eq!(both.pc.one("Town", &both.id).unwrap().note.status, both.there.list()[0].note.status);
+}
+
+#[test]
+fn steps_changed_there_change_in_the_plan_thats_here() {
+    let both = Both::new();
+    let plan = json!({ "project": "town", "plan": "# Rain\n\n- Look up [id: up]\n- Look down [id: down]\n" });
+    both.catch_up(&both.call("send_plan", &plan).2);
+    let name = both.pc.plans().remove(0).name;
+    both.pc.answer_step("Town", &name, "up", Some((Verdict::Done, "")), true).unwrap();
+    // Another agent changed it here meanwhile.
+    let own = json!([{ "action": "remove", "id": "down" }]);
+    let own: Vec<Change> = serde_json::from_value(own).unwrap();
+    both.pc.change_plan("Town", &name, &own, true).unwrap();
+    let change = |changes: Value| {
+        let (worked, words, reply) =
+            both.call("change_plan", &json!({ "project": "Town", "plan": name, "changes": changes }));
+        assert!(worked, "{words}");
+        // As it's kept in between.
+        let done: Done = serde_json::from_str(&serde_json::to_string(&reply.done[0]).unwrap()).unwrap();
+        both.pc.catch_up(&done, both.folder.path()).unwrap();
+    };
+    let steps = |store: &Store| {
+        let plan = store.plan("Town", &name).unwrap();
+        plan.plan.steps().map(|step| (step.key.clone(), step.text.clone())).collect::<Vec<_>>()
+    };
+    let there = |key: &str, text: &str| (key.to_string(), text.to_string());
+    change(json!([
+        { "action": "replace", "id": "up", "step": "- Look at the sky" },
+        { "action": "add", "after": "up", "step": "- Look back [id: back]" },
+    ]));
+    assert_eq!(steps(&both.pc), [there("up", "Look at the sky"), there("back", "Look back")]);
+    assert!(both.pc.plan("Town", &name).unwrap().answers.contains_key("up"));
+    // What isn't here any more can't be changed, and that stops nothing.
+    change(json!([{ "action": "replace", "id": "down", "step": "- Look at the ground" }]));
+    assert_eq!((steps(&both.pc).len(), steps(&both.there).len()), (2, 3));
 }

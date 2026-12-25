@@ -11,6 +11,8 @@ use crate::note::Note;
 use crate::plan_answers::Verdict;
 use crate::settings::Settings;
 
+mod plans;
+
 struct Agent {
     folder: tempfile::TempDir,
     store: Store,
@@ -94,7 +96,16 @@ fn an_agent_of_either_kind_is_told_what_dogear_is() {
     assert!(!answers[1].to_string().contains("$ref"), "{}", answers[1]);
     assert_eq!(
         names,
-        ["label_notes", "list_notes", "read_note", "read_results", "ready_to_check", "see_pictures", "send_plan"]
+        [
+            "change_plan",
+            "label_notes",
+            "list_notes",
+            "read_note",
+            "read_results",
+            "ready_to_check",
+            "see_pictures",
+            "send_plan"
+        ]
     );
     // Claude Code cuts what a tool says about itself at this length, too.
     let longest = tools.iter().filter_map(|tool| tool["description"].as_str()).map(str::len).max().unwrap();
@@ -202,77 +213,6 @@ fn a_project_can_be_asked_for_by_the_name_the_person_gave_it() {
 }
 
 #[test]
-fn a_test_plan_goes_to_the_person_and_its_results_come_back() {
-    let mut agent = Agent::new();
-    agent.note("Lantern Town", "Too dark", 0.0);
-    fs::create_dir(agent.folder.path().join(".live")).unwrap();
-    let send = |project: &str, plan: &str| agent.call("send_plan", json!({ "project": project, "plan": plan }));
-    let plan = "# Rain\nBranch: feature/rain\n\n## Walk\n- Start the game: `npm run game`\n- Look at the rain\n";
-
-    let (worked, why) = send("Lantern Village", plan);
-    assert!(!worked && why.contains("Its projects: Lantern Town."), "{why}");
-    let (worked, why) = send("Lantern Town", "# Rain\n\n- Look: `rain\n- Stop:\n");
-    assert!(
-        !worked && why.contains("isn't saved") && why.contains("- Line 3: ") && why.contains("- Line 4: "),
-        "{why}"
-    );
-    assert!(agent.store.plans().is_empty());
-    let (worked, said) = send("lantern town", plan);
-    assert!(worked && said.contains("`feature-rain`") && said.contains("2 of 2"), "{said}");
-
-    let store = &agent.store;
-    store.answer_step("Lantern Town", "feature-rain", "start the game", Some((Verdict::Done, "")), true).unwrap();
-    let wrong = Note { text: "It rains inside".into(), ..Note::default() };
-    store.wrong_at("Lantern Town", "feature-rain", "look at the rain", &wrong, Local::now()).unwrap();
-    let (worked, read) = agent.call("read_results", json!({ "project": "Lantern Town" }));
-    assert!(worked && read.contains("\"It rains inside\"") && read.contains("- Look at the rain\n"), "{read}");
-    let made = store.list().into_iter().find(|listed| listed.note.text == "It rains inside").unwrap();
-    assert_eq!(made.note.status, Status::Claude);
-
-    let (_, said) = send("Lantern Town", &plan.replace("the rain\n", "the rain [again: only outside now]\n"));
-    assert!(said.contains("1 of 2") && agent.store.plans().len() == 1, "{said}");
-    let (worked, why) = agent.call("read_results", json!({ "project": "Lantern Town", "plan": "snow" }));
-    assert!(!worked && why.contains("`feature-rain`"), "{why}");
-}
-
-#[test]
-fn a_plan_is_told_which_notes_it_leaves_out() {
-    let mut agent = Agent::new();
-    let [bench, lamp, sky, dog] = ["The bench", "The lamp", "The sky", "The dog"].map(|text| {
-        let name = agent.note("Town", text, 0.0);
-        name.strip_prefix("Town/").unwrap().to_string()
-    });
-    let fixed = |id: &str, branch: &str| {
-        let with = json!({ "note": format!("Town/{id}"), "fix": "Moved.", "why_no_after": "It's a sound." });
-        let (worked, said) = agent.ready(&[with], branch);
-        assert!(worked, "{said}");
-        said
-    };
-    assert!(!fixed(&bench, "feature/rain").contains("test plan"));
-    fixed(&sky, "feature/snow");
-    let plan = format!("# Rain\nBranch: feature/rain\n\n- Run Tools > Town > Walk\n- Look at the dog [note: {dog}]\n");
-    let (_, said) = agent.call("send_plan", json!({ "project": "Town", "plan": plan }));
-    assert!(
-        said.contains(&format!("- `{bench}`: The bench")) && !said.contains(&sky) && !said.contains(&lamp),
-        "{said}"
-    );
-    assert!(
-        said.contains(&format!("what you changed for `{dog}` yet")) && said.contains("take \"Run Tools > Town"),
-        "{said}"
-    );
-
-    let said = fixed(&lamp, "feature/rain");
-    assert!(said.contains("`feature-rain`") && said.contains(&format!("`[note: {lamp}]`")), "{said}");
-    fixed(&dog, "feature/rain");
-    let plan = format!(
-        "# Rain\nBranch: feature/rain\n\n- Look around [note: {bench}, {lamp}]\n  Menu: Tools > Town > Walk\n\
-         - Look at the dog [note: {dog}]\n"
-    );
-    let (_, said) = agent.call("send_plan", json!({ "project": "Town", "plan": plan }));
-    assert!(said.contains("3 of 3") && said.ends_with("how it went."), "{said}");
-}
-
-#[test]
 fn many_notes_are_ready_in_one_call_and_a_mistake_in_one_is_only_its_own() {
     let mut agent = Agent::new();
     let names: Vec<_> = (0..57).map(|at| agent.note("Town", &format!("Number {at}"), 0.0)).collect();
@@ -308,24 +248,6 @@ fn many_notes_are_ready_in_one_call_and_a_mistake_in_one_is_only_its_own() {
     let (worked, why) = agent.ready(&[fixed("a"), fixed("b")], "");
     assert!(!worked && why.starts_with("None of the 2 notes") && why.contains("\n- `b`: "), "{why}");
     assert!(!agent.ready(&[], "").0);
-}
-
-#[test]
-fn an_agent_is_told_which_answers_a_plan_lost_and_how_to_keep_them() {
-    let mut agent = Agent::new();
-    agent.note("Town", "Too dark", 0.0);
-    let send = |steps: &str| {
-        let plan = format!("# Rain\nBranch: rain\n\n{steps}\n");
-        agent.call("send_plan", json!({ "project": "Town", "plan": plan })).1
-    };
-    send("- Press [E] at the well\n- The lamps come on [id: lamps]\n- Look\n- Stop here");
-    for key in ["press [e] at the well", "lamps", "look"] {
-        agent.store.answer_step("Town", "rain", key, Some((Verdict::Done, "")), true).unwrap();
-    }
-    let said = send("- Talk at the well\n- The lamps go on [id: lamps]\n- Look\n- Stop there");
-    assert!(said.contains("2 of 4") && said.ends_with("\n- [id: press [e] at the well]"), "{said}");
-    let said = send("- Talk at the well [id: press [e] at the well]\n- The lamps go on [id: lamps]\n- Look");
-    assert!(said.contains("0 of 3") && !said.contains("[id:"), "{said}");
 }
 
 #[test]

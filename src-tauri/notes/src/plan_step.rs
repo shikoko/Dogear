@@ -42,7 +42,7 @@ pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
         find_parts(&mut first);
     }
     let (text, commands) = commands_in(stop);
-    let stop = Step { kind: Kind::Stop, text, commands, again, id, ..Step::default() };
+    let stop = Step { kind: Kind::Stop, text, commands, again, id, lines: first.lines.clone(), ..Step::default() };
     let is_something = |step: &Step| !(step.text.is_empty() && step.commands.is_empty() && step.parts.is_empty());
     let first = Some(first).filter(is_something).map(|step| for_each_note(step, &notes)).unwrap_or_default();
     first.into_iter().chain(Some(stop).filter(is_something)).collect()

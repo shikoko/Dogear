@@ -48,7 +48,7 @@ impl Store {
 }
 
 /// The mistakes that can be seen without the project's notes.
-fn mistakes(text: &str) -> Vec<Mistake> {
+pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
     let mut found = Vec::new();
     let mut add = |line: usize, words: String| found.push(Mistake { line, words });
     let plan = plan::read(text);

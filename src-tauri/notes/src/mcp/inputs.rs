@@ -5,6 +5,7 @@ use serde::Deserialize;
 
 use crate::labels::KINDS;
 use crate::note::Status;
+use crate::plan_change::Change;
 
 /// Which notes to show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
@@ -149,6 +150,20 @@ pub struct ReadResults {
     /// The plan's name, as `send_plan` gives it. Leave it out for the newest.
     #[serde(default)]
     pub plan: String,
+    /// Gives the ids of the plan's steps instead of its whole text. That's enough for `change_plan`.
+    #[serde(default)]
+    pub without_text: bool,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ChangePlan {
+    /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
+    pub project: String,
+    /// The plan's name, as `send_plan` gives it.
+    pub plan: String,
+    /// All the changes, in the order to make them.
+    pub changes: Vec<Change>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
