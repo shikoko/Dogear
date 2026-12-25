@@ -20,6 +20,7 @@ use crate::settings::Settings;
 use crate::store::Listed;
 use crate::target::Target;
 use crate::told::Told;
+use crate::windows::Room;
 
 pub const PAUSED: &str = "Recording was paused, so there's no image or video.";
 pub const TOO_SOON: &str = "The app had only just come to the front, so there's no video.";
@@ -61,6 +62,8 @@ pub struct Pending {
     pub problem: String,
     /// The note box is large, to draw on the picture.
     pub drawing: bool,
+    /// How tall the step needs the small box to be, once the page has said so.
+    pub height: f64,
     /// The step you're on, if you're testing a plan.
     pub step: Option<OnStep>,
     /// The step is what's showing. You aren't typing a note, or not yet.
@@ -174,9 +177,10 @@ impl Pending {
         self.kept.still.as_ref().map(|still| (still.width, still.height))
     }
 
-    /// The picture's size while it's being drawn on, which the note box makes room for.
-    pub fn drawn_on(&self) -> Option<(u32, u32)> {
-        self.picture_size().filter(|_| self.drawing)
+    /// What the note box has to have room for: the picture you're drawing on, the step, or your words.
+    pub fn needs(&self) -> Room {
+        let small = if self.reading { self.height } else { 0.0 };
+        self.picture_size().filter(|_| self.drawing).map_or(Room::Small(small), Room::Large)
     }
 
     pub fn note(&self, text: &str) -> Note {
@@ -265,6 +269,7 @@ mod tests {
             no_clip: no_clip.into(),
             problem: "The picture failed.".into(),
             drawing: false,
+            height: 0.0,
             step: None,
             reading: false,
             went_on: false,

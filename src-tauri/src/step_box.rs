@@ -77,10 +77,10 @@ pub fn back_to_step(app: AppHandle, dogear: State<'_, Dogear>) -> Result<()> {
     let Some(pending) = writing.as_mut() else { return Ok(()) };
     let was_large = pending.drawing;
     (pending.reading, pending.drawing) = (true, false);
-    let hwnd = pending.target.hwnd;
+    let (hwnd, needs) = (pending.target.hwnd, pending.needs());
     drop(writing);
     app.emit_to(windows::NOTE, OPENED, ())?;
-    if was_large { windows::show_note(&app, target::place(hwnd), None) } else { Ok(()) }
+    if was_large { windows::show_note(&app, target::place(hwnd), needs) } else { Ok(()) }
 }
 
 /// You copied a command, so the app has the keyboard now, to paste it there. The step goes on showing.
@@ -117,6 +117,7 @@ mod tests {
             no_clip: String::new(),
             problem: String::new(),
             drawing: false,
+            height: 0.0,
             step: step_for(store, project, Wanted::Plan),
             reading: true,
             went_on: false,

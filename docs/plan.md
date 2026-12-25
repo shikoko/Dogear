@@ -298,8 +298,15 @@ steps, the commands, the points to stop at and the questions.
 - A step shows what it takes in the order it happens: the menu, the wait and what you should see. Bogdan chose this on
   2026-12-24, over one row of keys and over stairs. An agent writes each on a line under the step (`Do:`, `Menu:`, `Wait:`,
   `See:`), in the order they happen.
-- Each thing to do has its command under it, and beside it in the small box, which is too short for the other. Bogdan chose
-  this on 2026-12-25, over a command beside the words everywhere.
+- Each thing to do has its command under it, and beside it in the small box, which covers less of the app that way. Bogdan
+  chose this on 2026-12-25, over a command beside the words everywhere.
+- The small box is as tall as its step, up to half of the screen, and only then it scrolls (`fit.ts`, `useFit.ts`). Bogdan
+  asked for it on 2026-12-25, because they couldn't see a step at a glance and scrolled past what they were looking for.
+  - The page measures the step and asks for the height. The box grows upwards, and the keyboard stays with whoever has it.
+  - Each time the size changes, the box is gone for about a tenth of a second. So a step that leaves less than 40 pixels
+    empty keeps the size of the one before.
+  - There's always room for the line that says how to get the keys back, so a click in the app doesn't change the size.
+  - It's 520 pixels wide for a step and for a note, so going from one to the other changes at most the height.
 - In a plan without those lines, a menu and what you should see are still found in the step's words, and the step keeps its
   answer (`plan_parts.rs`). A sentence is only something to see if it starts like one ("It comes up full") and asks nothing
   of you. Which command goes with which action can't be told, so they stay together.
@@ -558,6 +565,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - The note box: ready to type in as soon as it shows, over a full-screen game too, see-through behind the folded corner,
   and the app back in front after Enter and Escape.
 - Where the note box goes with two screens, and with screens scaled differently.
+- The small box changing its height from step to step over a full-screen game. GitHub's Windows machine tries it over a small
+  window.
 - Opening again on a second screen, with two scales, after an update, and with that screen off. GitHub's Windows machine
   has one screen: there it opens where it was, also maximized and after an update.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.

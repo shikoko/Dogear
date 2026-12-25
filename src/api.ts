@@ -295,6 +295,8 @@ export const addAndNote = (project: string) => invoke<NoteView | null>("add_and_
 export const switchNote = () => invoke<void>("switch_note");
 /** Makes the note box large, to draw on the picture, and small again. */
 export const drawOnNote = (drawing: boolean) => invoke<void>("draw_on_note", { drawing });
+/** Makes the small box this tall, before the screen's scaling. */
+export const fitNote = (height: number) => invoke<void>("fit_note", { height });
 export const saveNote = (text: string, marks: Mark[]) => invoke<void>("save_note", { text, marks });
 export const discardNote = () => invoke<void>("discard_note");
 

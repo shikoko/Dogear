@@ -11,6 +11,7 @@ import { backToStep } from "./planApi";
 import { StepBox } from "./StepBox";
 import { Tags } from "./Tags";
 import { LetGo, Talk } from "./Talk";
+import { useFit } from "./useFit";
 import { useTalk } from "./useTalk";
 import "./styles/note.css";
 
@@ -36,6 +37,8 @@ export function NoteBox() {
   /** The number of the box that a plan had something left in, so that reaching its end there is news. */
   const [unfinished, setUnfinished] = useState<number | null>(null);
   const drawing = note !== null && note.number === large;
+  const box = useRef<HTMLElement>(null);
+  const fitting = useFit(box, drawing || resizing ? null : note);
 
   const load = useCallback(async () => {
     const now = await api.noteBox();
@@ -89,7 +92,7 @@ export function NoteBox() {
 
   if (!note) return null;
   return (
-    <main className={`note${drawing ? " large" : ""}${resizing ? " resizing" : ""}`} key={note.number}>
+    <main ref={box} className={`note${drawing ? " large" : ""}${resizing || fitting ? " resizing" : ""}`} key={note.number}>
       <div className="fold" aria-hidden="true" />
       {note.plan && (
         <StepBox

@@ -122,7 +122,7 @@ for (const width of [760, 1100]) {
 
 test("the small box goes from step to step, and ties a note to one", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.setViewportSize({ width: 440, height: 212 });
+  await page.setViewportSize({ width: 520, height: 212 });
   await openPage(page, box);
   await expect(page.getByText("Step 1 of 5")).toBeVisible();
   for (const words of ["Tell me it's done", "The lamps come on", "Too dark by the well", "Is the rain too heavy"]) {
@@ -282,7 +282,7 @@ for (const [width, height, dog] of [[760, 480, false], [1100, 480, false], [1100
 }
 
 test("the small box ends with a tick, beside its words", async ({ page }) => {
-  await page.setViewportSize({ width: 440, height: 212 });
+  await page.setViewportSize({ width: 520, height: 212 });
   const answers = Object.fromEntries(PLAN.sections.flatMap((it) => it.steps).slice(0, -1).map((step) => [step.key, { verdict: "done" as const }]));
   const plan = { ...structuredClone(PLAN), answers, before: {}, on: PLAN.sections.at(-1)!.steps[0].key };
   await openPage(page, { ...box, noteBox: { ...NOTE_BOX, plan, project: "Lantern" }, plans: [plan] });

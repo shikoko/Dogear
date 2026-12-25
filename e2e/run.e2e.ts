@@ -53,7 +53,7 @@ for (const [name, state] of Object.entries(STATES)) {
   });
 
   test(`a step's commands fit in the small box ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width: 440, height: 212 });
+    await page.setViewportSize({ width: 520, height: 212 });
     await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, project: "Lantern" }, plans: [plan], runs: state });
     await expect(page.locator(".what")).toContainText("Build the game");
     expect(await page.locator(".what").evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);

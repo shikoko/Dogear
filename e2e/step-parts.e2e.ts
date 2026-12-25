@@ -61,8 +61,9 @@ test("a step still says which note it checked once that's deleted", async ({ pag
 });
 
 test("the small box shows the menu, and the rest can be scrolled to", async ({ page }) => {
-  await page.setViewportSize({ width: 440, height: 212 });
-  await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, project: "Lantern" }, plans: [plan] });
+  await page.setViewportSize({ width: 520, height: 212 });
+  // It only scrolls when the box can't get any taller.
+  await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, project: "Lantern" }, plans: [plan], fails: { fit_note: "There's no room" } });
   const step = page.locator(".what");
   await expect(step).toContainText("Fill the puddles");
   await expect(page.getByText("until the bar is full")).toBeVisible();
@@ -101,7 +102,7 @@ test("each command is under its words in the notebook, and beside them in the sm
   expect(command.x).toBe(words.x);
   expect(command.y).toBeGreaterThanOrEqual(words.y + words.height);
 
-  await page.setViewportSize({ width: 440, height: 212 });
+  await page.setViewportSize({ width: 520, height: 212 });
   await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan: wells, project: "Lantern" }, plans: [wells] });
   await expect(page.locator(".part")).toHaveCount(4);
   expect(await cutOff(page)).toEqual([]);

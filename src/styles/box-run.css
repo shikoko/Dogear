@@ -32,10 +32,10 @@
   margin-top: 3px;
 }
 
-/* Under a step without lines of its own. They go on to a second line before any of one is cut off. */
+/* Under a step without lines of its own. They go on to the next line before any of one is cut off. */
 .now > .commands:has(.runs) {
   flex-wrap: wrap;
-  max-height: 84px;
+  max-height: 152px;
   overflow-y: auto;
 }
 
