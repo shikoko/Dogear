@@ -163,7 +163,8 @@ while you type what's still wrong. There, Enter sends it, as in the note box, an
 **A page with nothing on it has the dog from the icon,** made of lights, with a sentence that says why it's empty and, where
 it helps, a button to where there is something (`Empty.tsx`, `NoNotes.tsx`). It sleeps when there's nothing to check, wags its
 tail when it's your turn, and smiles when you just copied your notes. Bogdan chose the dog on 2026-12-25, over a big sign and
-over the way a note goes. It only moves while Dogear is the window you're using, so it takes nothing from a game (`Dog.tsx`).
+over the way a note goes. It only moves while Dogear is the window you're using, so it takes nothing from a game
+(`Dog.tsx`, with the drawings in `dogPictures.ts`).
 
 **Take me there puts you back where you made a note.** Bogdan said yes to it on 2026-12-25, to check fixes in the game without
 looking for the spot again. The button is in **Check this**, in an open note, at a step that checks a note, and in the small
@@ -265,6 +266,8 @@ steps, the commands, the points to stop at and the questions.
     stops it. A plan whose results were copied before you opened it stays.
   - The checkmark only draws itself after your last answer, and not at all if Windows is set to show no animations. The
     small box has it too.
+  - The dog lies beside it, watches it light up, hops, smiles and wags its tail. Bogdan asked for it on 2026-12-25 and chose
+    that over a dog that looks out from behind the checkmark. In a small window only the checkmark is there.
 - After a new build only some steps open again: the ones with a new `[again: …]`, and a wrong one whose note Claude has set
   to `check`. They show what you said the last time, and in which version.
 - `Alt+A` shows the step you're on over the app, and closes it. It's from the plan you or your agent did something with last,
