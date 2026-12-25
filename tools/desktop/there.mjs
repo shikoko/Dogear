@@ -14,7 +14,7 @@ export function thereSteps({ app, press, place, front, until, note, project, win
     [live.asked, live.problem] = [[], ""];
     place("-Front");
     await until("Dogear being in front", () => front() === "Dogear");
-    await app.click(button);
+    await app.click(button, "Go there");
     const [asked] = await until("Going there", () => live.asked.length > 0 && live.asked);
     if (JSON.stringify(asked) !== JSON.stringify(wanted)) throw new Error(JSON.stringify({ asked, wanted }, null, 2));
     const seen = new Set();
