@@ -1,19 +1,22 @@
 import { useState } from "react";
 import * as api from "./api";
+import { BoxCommands } from "./BoxCommands";
 import { PartDots, RunningDots } from "./dots";
 import { address } from "./lib/address";
 import { copyText } from "./lib/clipboard";
+import { numbersOf } from "./lib/inApp";
 import { isElsewhere, nextToRun, toRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
-import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
+import { answerable, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
 import { goThere, says, type Way, wayAt } from "./lib/there";
 import { isOlder } from "./lib/version";
 import { sayingYes } from "./lib/ways";
 import { NoKeys } from "./NoKeys";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
-import { BoxCommands, StepBoxParts } from "./StepBoxParts";
+import { StepBoxParts } from "./StepBoxParts";
 import { useKeys } from "./useKeys";
+import { useNumbers } from "./useNumbers";
 import { useRuns } from "./useRuns";
 import { Wall } from "./Wall";
 import { Words } from "./Words";
@@ -57,6 +60,8 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
   // The way through a menu, and what to do beside its command, take the box's whole width. The picture is small then.
   const large = picture && !step?.parts.some((part) => ["menu", "do", "run"].includes(part.what));
   const wait = step && onlyWait(step);
+  const numbered = step ? numbersOf(plan.project, step, running) : [];
+  const numbers = useNumbers(plan.project, numbered, setProblem);
   const reply = draft ?? plan.answers[plan.on]?.text ?? "";
 
   function attempt(asked: Promise<unknown>) {
@@ -66,7 +71,7 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
   const answer = (given: Answer) => step && void attempt(answerStep(plan, step.key, given, true));
   const go = (key: string) => void attempt(goToStep(plan, key));
   // Then you're back in the app, to paste it there.
-  const command = (text: string) => void copyText(text).then(onClose, (reason: unknown) => setProblem(String(reason)));
+  const copyWay = (text: string) => void copyText(text).then(onClose, (reason: unknown) => setProblem(String(reason)));
   const results = () => void attempt(copyResults(plan).then(() => setCopied(true)));
   const run = (text: string) => step && void attempt(start(step.key, text));
   const said = () => answer(reply.trim() ? { verdict: "done", text: reply } : { verdict: "skipped" });
@@ -75,7 +80,7 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
     arrowleft: () => back && go(back.key),
     arrowright: () => step && after !== undefined && go(after),
   };
-  if (step) commandsOf(step).slice(0, 9).forEach((text, index) => (keys[index + 1] = () => command(text)));
+  numbered.slice(0, 9).forEach((_, index) => (keys[index + 1] = () => numbers.press(index + 1)));
   if (step?.kind === "step") {
     if (step.asks) {
       keys.y = () => answer(sayingYes(true));
@@ -97,7 +102,7 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
       setGoing(false);
     });
   }
-  if (way) keys.t = () => (way.goes ? take(way) : command(way.command));
+  if (way) keys.t = () => (way.goes ? take(way) : copyWay(way.command));
   // Enter never runs anything.
   const next = step && nextToRun(runs, step);
   if (next !== undefined) keys.r = () => runIfSeen(() => run(next));
@@ -148,10 +153,10 @@ export function StepBox({ plan, checks, version, shortcut, running, draft, onDra
             </p>
             {step?.again && <small>{step.again}</small>}
             {copied && <small role="status">Copied. Paste it to Claude.</small>}
-            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} onCommand={command} runs={runs} onRun={run} />}
+            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} numbers={numbers} runs={runs} onRun={run} />}
           </div>
           {step?.kind === "ask" && <Reply key={step.key} text={reply} onText={onDraft} onSend={said} />}
-          {step?.parts.length === 0 && <BoxCommands commands={step.commands} from={1} onCommand={command} />}
+          {step?.parts.length === 0 && <BoxCommands commands={step.commands} from={1} numbers={numbers} />}
         </div>
       </div>
       <footer className={way ? "full" : undefined}>

@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   goToStep: vi.fn(),
   writeOnStep: vi.fn(),
   backToStep: vi.fn(),
+  backToApp: vi.fn(),
   planResults: vi.fn(),
   toldResults: vi.fn(),
 }));
@@ -26,6 +27,7 @@ beforeEach(() => {
   for (const command of [...Object.values(notes), ...Object.values(api)]) command.mockReset().mockResolvedValue(undefined);
   notes.noteBox.mockImplementation(async () => view);
   notes.onNoteBox.mockResolvedValue(() => {});
+  Element.prototype.scrollIntoView = vi.fn();
   api.planResults.mockResolvedValue({ text: "How it went", notes: [] });
   writeText.mockReset().mockResolvedValue(undefined);
 });
@@ -73,11 +75,12 @@ describe("the step you're on, over the app", () => {
     expect(await screen.findByText("Walk in the rain")).toBeTruthy();
   });
 
-  it("copies a command with its number, and goes back to the app", async () => {
+  it("copies a command with its number, gives the app the keyboard, and stays open", async () => {
     const user = await open();
     await user.keyboard("1");
     expect(writeText).toHaveBeenCalledWith("npm run game");
-    await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
+    await waitFor(() => expect(api.backToApp).toHaveBeenCalled());
+    expect(notes.discardNote).not.toHaveBeenCalled();
   });
 
   it("stays open and says why, if the command can't be copied", async () => {
@@ -85,7 +88,7 @@ describe("the step you're on, over the app", () => {
     const user = await open();
     await user.keyboard("1");
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(notes.discardNote).not.toHaveBeenCalled();
+    expect(api.backToApp).not.toHaveBeenCalled();
   });
 
   it("opens the note box for what's wrong, and Escape comes back from it", async () => {

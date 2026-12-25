@@ -7,6 +7,7 @@ pub use dogear_notes::{
 };
 
 pub mod app;
+mod ask;
 pub mod capture;
 pub mod clip;
 mod cloud;
@@ -19,6 +20,7 @@ mod find_claude;
 mod follow;
 mod gpu;
 mod icon;
+mod in_app;
 mod note_box;
 mod notes;
 mod pace;

@@ -13,7 +13,7 @@ export interface Way {
 }
 
 /** It can be pasted as it is: with a line break, it would be two commands. */
-const isOneLine = (command: string) => !/[\p{Cc}\p{Cf}]/u.test(command);
+export const isOneLine = (command: string) => !/[\p{Cc}\p{Cf}]/u.test(command);
 
 /** What the app said gets you back there. */
 function commandOf({ place }: Listed["note"]): string {
@@ -33,7 +33,7 @@ export function wayThere({ project, id, note }: Listed, apps: Running[]): Way | 
 }
 
 /** What these have to copy isn't for the app. */
-const ELSEWHERE: Part["what"][] = ["run", "commit", "files", "message"];
+export const ELSEWHERE: Part["what"][] = ["run", "commit", "files", "message"];
 
 /** To where a step is tested: where the note it checks was made, or else where its own command goes. That one has a button
  * that copies it already, so it's only here if the app takes you there. */
