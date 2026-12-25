@@ -46,7 +46,7 @@ async function parts(page: Page, scale: number): Promise<Part[]> {
         while (isIts(bottom)) bottom++;
         const letters = [...button.querySelectorAll(".caps, kbd")].flatMap((it) => {
           const words = document.createTreeWalker(it, NodeFilter.SHOW_TEXT).nextNode();
-          if (!words || getComputedStyle(it).visibility === "hidden" || Number(getComputedStyle(it).opacity) < 1) return [];
+          if (!words || it.getClientRects().length === 0 || getComputedStyle(it).visibility === "hidden" || Number(getComputedStyle(it).opacity) < 1) return [];
           const range = document.createRange();
           range.setStart(words, 0);
           range.setEnd(words, 1);

@@ -58,7 +58,7 @@ keyring = { version = "3.6", default-features = false, features = ["windows-nati
 # Records one window, and makes the MP4 with Windows own encoder (capture.rs, clip.rs).
 windows-capture = "2"
 # The version Tauri and windows-capture use, so window handles and pictures fit (target.rs, gpu.rs).
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi_Common", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -9,6 +9,7 @@ import { JustDone } from "./JustDone";
 import { answered, asChecked, byBranch, nextAfter, sentBack } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude, keyOf } from "./lib/notes";
+import { wayThere } from "./lib/there";
 import { NothingToCheck } from "./NoNotes";
 import { StillWrong } from "./StillWrong";
 import { Summary } from "./Summary";
@@ -159,7 +160,7 @@ export function Checking({ notes, done, onDone, change, running, onBack, onClaud
               />
             )}
             <span className="tail">
-              <TakeMeThere key={`${keyOf(open)} there`} listed={open} running={running} change={change} keys />
+              <TakeMeThere key={`${keyOf(open)} there`} way={wayThere(open, running)} change={change} keys />
               <button
                 type="button"
                 title="Open its folder"

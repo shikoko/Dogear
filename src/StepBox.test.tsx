@@ -6,7 +6,7 @@ import { NoteBox } from "./NoteBox";
 import type { Plan } from "./planApi";
 import { menu, part, plan, step } from "./testPlan";
 
-const notes = vi.hoisted(() => ({ noteBox: vi.fn(), discardNote: vi.fn(), saveNote: vi.fn(), onNoteBox: vi.fn(), takeMeThere: vi.fn() }));
+const notes = vi.hoisted(() => ({ noteBox: vi.fn(), discardNote: vi.fn(), saveNote: vi.fn(), onNoteBox: vi.fn(), takeMeThere: vi.fn(), takeMeTo: vi.fn() }));
 vi.mock("./api", () => notes);
 const api = vi.hoisted(() => ({
   answerStep: vi.fn(),
@@ -157,8 +157,17 @@ describe("the step you're on, over the app", () => {
     expect(notes.discardNote).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "T Go there" }));
     await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
-    expect(notes.takeMeThere).toHaveBeenLastCalledWith(checks);
+    expect(notes.takeMeThere).toHaveBeenLastCalledWith({ project: "Lantern", id: "bench" });
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("takes you where the step's command goes", async () => {
+    notes.takeMeTo.mockResolvedValue(undefined);
+    const walk = { on: "Walk", sections: [{ name: "", about: "", steps: [step("Walk", { commands: ["go 4 5 6"] })] }] };
+    const user = await open(walk, { running: [{ project: "Lantern", version: "", takesYouThere: true }] });
+    await user.keyboard("t");
+    await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
+    expect(notes.takeMeTo).toHaveBeenLastCalledWith("Lantern", "go 4 5 6");
   });
 
   it("copies the way there for an app that can't go by itself", async () => {

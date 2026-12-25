@@ -8,6 +8,7 @@ use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, 
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconFromResourceEx, DestroyIcon, GetForegroundWindow, GetWindowPlacement, GetWindowThreadProcessId, HICON,
     ICON_BIG, IsIconic, IsWindow, IsZoomed, LR_DEFAULTCOLOR, SW_RESTORE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
@@ -158,13 +159,23 @@ pub fn bring_back(hwnd: isize) {
     }
 }
 
-/// Puts an app's window in front, also if it was minimized. Windows only does it if Dogear is in front itself.
+/// Puts an app's window in front, also if it was minimized, when you've pressed a button in Dogear.
 pub fn bring_up(hwnd: isize) {
     if unsafe { IsIconic(handle(hwnd)).as_bool() } {
         // This one doesn't wait for the app, which may be busy.
         let _ = unsafe { ShowWindowAsync(handle(hwnd), SW_RESTORE) };
     }
-    let _ = unsafe { SetForegroundWindow(handle(hwnd)) };
+    let in_front = || unsafe {
+        let _ = SetForegroundWindow(handle(hwnd));
+        GetForegroundWindow() == handle(hwnd)
+    };
+    if !in_front() {
+        // Windows leaves this to the program that you're using, and Dogear's pages are in a program of their own. It also
+        // lets the one do it that sent the last input. This is a mouse that doesn't move, and presses nothing.
+        let still = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+        unsafe { SendInput(&[still], size_of::<INPUT>() as i32) };
+        in_front();
+    }
 }
 
 /// Shows one of Dogear's own windows, and leaves the keyboard to the app in front.

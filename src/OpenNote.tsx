@@ -10,6 +10,7 @@ import { Labels } from "./Labels";
 import { answered } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude } from "./lib/notes";
+import { wayThere } from "./lib/there";
 import { Pictures } from "./Pictures";
 import { StatusLabel } from "./StatusLabel";
 import { StillWrong } from "./StillWrong";
@@ -136,7 +137,7 @@ export function OpenNote({ listed, parts, change, running }: Props) {
               <span role="status">{copied ? "Copied. Paste it to Claude." : "Claude hasn't read your change yet."}</span>
             )}
             <span className="tail">
-              <TakeMeThere listed={listed} running={running} change={change} />
+              <TakeMeThere way={wayThere(listed, running)} change={change} />
               <button
                 type="button"
                 title="Open its folder"

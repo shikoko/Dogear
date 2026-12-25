@@ -6,7 +6,7 @@ import { copyText } from "./lib/clipboard";
 import { isElsewhere, nextToRun, toRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
 import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
-import { wayThere } from "./lib/there";
+import { goThere, says, wayAt } from "./lib/there";
 import { sayingYes } from "./lib/ways";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
@@ -77,10 +77,10 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, o
     keys.enter = results;
     if (step) keys.g = () => answer({ verdict: "done" });
   }
-  const way = checks && wayThere(checks, running);
+  const way = step && wayAt(plan.project, step, checks, running);
   // Then you're in the app, and the box is in the way.
-  const take = (note: api.Listed) => void api.takeMeThere(note).then(onClose, (reason: unknown) => setProblem(String(reason)));
-  if (way) keys.t = () => (way.goes ? take(checks) : command(way.command));
+  const take = () => way && void goThere(way).then(onClose, (reason: unknown) => setProblem(String(reason)));
+  if (way) keys.t = () => (way.goes ? take() : command(way.command));
   // Enter never runs anything.
   const next = step && nextToRun(runs, step);
   if (next !== undefined) keys.r = () => runIfSeen(() => run(next));
@@ -154,7 +154,7 @@ export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, o
         {step?.kind === "ask" && <Key name={reply.trim() ? "Enter" : ""} words={reply.trim() ? "Next" : "Skip it"} onClick={said} />}
         {(!step || step.kind === "stop") && <Key name="Enter" words="Copy results" onClick={results} />}
         {step?.kind === "stop" && <Key name="G" words="Go on" onClick={keys.g} />}
-        {way && <Key name="T" words={way.goes ? "Go there" : "Copy spot"} onClick={keys.t} />}
+        {way && <Key name="T" words={says(way).short} onClick={keys.t} />}
         {/* There isn't room for its word beside all the others. */}
         <Key name="Esc" words={way ? "" : "Close"} label={way ? "Close" : undefined} onClick={onClose} />
         <span className="end">

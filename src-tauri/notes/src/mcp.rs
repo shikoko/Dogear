@@ -183,9 +183,8 @@ impl Server {
         in_words(self.ready(asked))
     }
 
-    /// Gives the person a test plan in Dogear: what to try in what you built. They tick the steps off there, copy the
-    /// commands and answer your questions. If something's wrong in the plan, this says what and where, and nothing is
-    /// saved.
+    /// Gives the person a test plan in Dogear: what to try in what you built. If something's wrong in it, this says what
+    /// and where, and saves nothing.
     ///
     /// ```markdown
     /// # Rainy evenings
@@ -203,7 +202,7 @@ impl Server {
     ///
     /// ## The old well
     /// - Draw water from the well [id: well] [note: 2026-12-24 184210 the-bucket-is-empty]
-    ///   Do: Go to the well: `go well`
+    ///   Do: Go to the well: `go 120 40 8`
     ///   Menu: Tools > Well > Lower the Bucket
     ///   Wait: a minute
     ///   See: It comes up full
@@ -215,17 +214,18 @@ impl Server {
     /// - Each list item is a step: one thing to test, in a few words. What it takes goes on lines under it, in order:
     ///   `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it takes, and `See:` one thing they
     ///   should see.
-    /// - A command goes between backticks at the end of the step or the `Do:` it's for.
+    /// - A command goes between backticks at the end of the step or the `Do:` it's for. A step with one that starts with
+    ///   `go `, or with a `[note: …]`, has the button Take me there if the app can.
     /// - `Run:` is a command for a terminal in the project's folder, without backticks. It has to end by itself. They press
     ///   Run, and `read_results` has its errors.
     /// - `Ask:` is a yes or no question about the step. `If yes:` or `If no:` starts a step only for that answer.
-    /// - `Commit:` is the branch to commit on, with `new` before one they have to make.
+    /// - `Commit:` is the branch to commit on, with `new` before one to make.
     /// - `Stop:` is where they report back before going on. A section called Questions has what you want to know.
     /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
     ///   step, with a comma between several. Call `ready_to_check` with them first.
     ///
     /// There's one plan for each branch. After a new build, change its steps with `change_plan`. To write it anew, send
-    /// all of it with the same `Branch:`. End every step with an `[id: …]` of its own: it keeps its answer when you
+    /// it all with the same `Branch:`. End every step with an `[id: …]` of its own: it keeps its answer when you
     /// change its words or add a note. End it with `[again: what changed]` to have it tested again.
     #[tool(annotations(
         title = "Send a test plan",
