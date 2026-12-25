@@ -67,6 +67,11 @@ body.window-notebook,
   margin: 0 1px;
 }
 
+/* And as wide with an arrow. */
+.sidebar > button[aria-expanded] > .dots {
+  margin: 0 2.5px;
+}
+
 /* The room above and below is for letters like g, which would be cut off. */
 .sidebar b {
   padding: 5px 0;

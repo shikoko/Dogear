@@ -80,7 +80,7 @@ impl Store {
             let used =
                 [&kept, &plan.file].into_iter().find_map(|file| fs::metadata(file).and_then(|it| it.modified()).ok());
             self.change_answers(&plan, |answers| answers.steps.extend(from))?;
-            // It isn't a plan you used just now: a new note would be taken for one about it.
+            // You said nothing just now, so what there is to test again still comes first.
             if let Some(used) = used {
                 OpenOptions::new().write(true).open(&kept)?.set_modified(used)?;
             }

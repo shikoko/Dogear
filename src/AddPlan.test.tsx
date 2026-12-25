@@ -32,7 +32,7 @@ describe("adding a plan", () => {
     await user.selectOptions(screen.getByLabelText("Project"), "Lantern");
     await user.type(screen.getByLabelText("The plan"), "1. Walk in the rain{Control>}{Enter}{/Control}");
     expect(api.addPlan).toHaveBeenCalledWith("Lantern", "1. Walk in the rain");
-    expect(onAdded).toHaveBeenCalledWith("Garden");
+    expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ project: "Garden" }));
   });
 
   it("keeps what you pasted if it can't be added", async () => {

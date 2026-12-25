@@ -9,12 +9,21 @@ export const stepsOf = (plan: Plan): Step[] => plan.sections.flatMap((section) =
 /** What to call it. */
 export const nameOf = (plan: Plan) => plan.branch || plan.title || plan.name;
 
+/** What to call it in a list. A part starts with its number, because the end of a long title is cut off. */
+export function inList(plan: Plan): string {
+  const words = plan.title || nameOf(plan);
+  return plan.part && !/^\W*(part\s*)?\d/i.test(words) ? `${plan.part.number}. ${words}` : words;
+}
+
 export type State = Answer["verdict"] | "open";
 
 export const stateOf = (plan: Plan, step: Step): State => plan.answers[step.key]?.verdict ?? "open";
 
 /** How many steps have no answer yet. */
 export const left = (plan: Plan) => stepsOf(plan).filter((step) => stateOf(plan, step) === "open").length;
+
+/** There's something left to do, or to tell Claude. One that can't be read needs you too. */
+export const isGoing = (plan: Plan) => !!plan.unreadable || stepsOf(plan).some((step) => !plan.answers[step.key]?.told);
 
 /** How many steps have each answer. */
 export function tally(plan: Plan): Record<State, number> {

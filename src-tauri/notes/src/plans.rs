@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use chrono::{DateTime, Local};
 use serde::Serialize;
@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Plan, Step};
 use crate::plan_answers::{Answer, Answers, Verdict, answer_of, is_same, stands};
+use crate::plan_order::{Part, part_in, part_of};
 use crate::recycle::bin;
 use crate::store::{Listed, Store, folder_name, folders, is_plain, read as read_note, write_whole};
 
@@ -22,8 +23,6 @@ const PLANS: &str = "plans";
 /// Tells an agent how to write one. It's beside the plans, and isn't one.
 const GUIDE: &str = "how-to-write-one";
 const GUIDE_WORDS: &str = include_str!("../../../docs/test-plans.md");
-/// A note made this long after you last did something with a plan isn't about it.
-const RECENT: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// A plan, your answers, and where it is.
 #[derive(Clone, Debug, Serialize)]
@@ -36,6 +35,8 @@ pub struct ListedPlan {
     pub at: String,
     #[serde(flatten)]
     pub plan: Plan,
+    /// Which part of a round of testing it is, if it says so.
+    pub part: Option<Part>,
     /// The key of the step you're on. Empty at the end.
     pub on: String,
     pub answers: BTreeMap<String, Answer>,
@@ -44,7 +45,10 @@ pub struct ListedPlan {
     /// Why there are no steps, if the file can't be read.
     pub unreadable: String,
     #[serde(skip)]
-    used: Option<SystemTime>,
+    written: Option<SystemTime>,
+    /// When you last went to it, or answered a step.
+    #[serde(skip)]
+    pub(crate) went: Option<SystemTime>,
     /// An answer is still kept under a key that its step had before.
     #[serde(skip)]
     moved: bool,
@@ -77,8 +81,9 @@ impl ListedPlan {
         format!("Step {at} of {}", self.plan.steps().count())
     }
 
-    fn used_lately(&self) -> bool {
-        self.used.and_then(|used| used.elapsed().ok()).is_none_or(|ago| ago < RECENT)
+    /// When you, or your agent, last did something with it.
+    pub(crate) fn used(&self) -> Option<SystemTime> {
+        self.written.max(self.went)
     }
 }
 
@@ -93,8 +98,12 @@ fn modified(path: &Path) -> Option<SystemTime> {
     fs::metadata(path).and_then(|file| file.modified()).ok()
 }
 
-/// Two plans for the same work: the same branch, or the same title if one doesn't say its branch.
+/// Two plans for the same work: the same branch, or the same title if one doesn't say its branch. Two parts of a round
+/// aren't, even on the same branch.
 fn same_work(one: &Plan, other: &Plan) -> bool {
+    if part_of(one).zip(part_of(other)).is_some_and(|(one, other)| one.number != other.number) {
+        return false;
+    }
     if !one.branch.is_empty() && !other.branch.is_empty() {
         one.branch == other.branch
     } else {
@@ -158,13 +167,14 @@ impl Store {
                 before.insert(step.key.clone(), said.clone());
             }
         }
-        let answered = modified(&kept);
-        let used = at.max(answered);
         // Something to test again, since you last did anything, comes before whatever you were at.
-        let news = !before.is_empty() && at >= answered;
+        let news = !before.is_empty() && at >= modified(&kept);
+        let went = DateTime::parse_from_rfc3339(&said.went).ok().map(SystemTime::from);
+        let (written, on) = (at, said.on);
+        let part = part_of(&plan).or_else(|| part_in(&name));
         let at = at.map(|at| DateTime::<Local>::from(at).to_rfc3339()).unwrap_or_default();
-        let on = said.on;
-        let mut listed = ListedPlan { project, name, file, at, plan, on, answers, before, unreadable, used, moved };
+        let mut listed =
+            ListedPlan { project, name, file, at, plan, part, on, answers, before, unreadable, written, went, moved };
         let on = listed.step(&listed.on).filter(|_| !news).map(|step| step.key.clone());
         listed.on = on.unwrap_or_else(|| listed.next(""));
         Some(listed)
@@ -179,22 +189,6 @@ impl Store {
         let file = self.plan_file(project, name)?;
         let at = modified(&file);
         self.listed_plan(project.to_string(), file, at).ok_or_else(|| Error::said("That plan isn't there any more."))
-    }
-
-    /// The plan to show for this project: its newest, or the newest of all if it has none to test.
-    pub fn live_plan(&self, project: Option<&str>) -> Option<ListedPlan> {
-        let mut seen = HashSet::new();
-        let mut newest: Vec<_> = self.plans();
-        newest.retain(|plan| seen.insert(plan.project.clone()) && plan.is_live());
-        let own = newest.iter().position(|plan| Some(plan.project.as_str()) == project);
-        (own.is_some() || !newest.is_empty()).then(|| newest.swap_remove(own.unwrap_or_default()))
-    }
-
-    /// The plan a note made now in this project is probably about, and the step you're on.
-    pub fn testing(&self, project: &str) -> Option<(ListedPlan, Step)> {
-        let plan = self.live_plan(Some(project)).filter(|plan| plan.project == project && plan.used_lately())?;
-        let step = plan.step(&plan.on)?.clone();
-        Some((plan, step))
     }
 
     /// Keeps a plan you pasted. One for the same work as another takes its place, and the steps that are in both keep
@@ -254,7 +248,7 @@ impl Store {
     /// Goes to a step. Empty for the first that's left, or the end.
     pub fn go_to_step(&self, project: &str, name: &str, key: &str) -> Result<()> {
         let plan = self.plan(project, name)?;
-        self.change_answers(&plan, |answers| answers.on = key.to_string())
+        self.change_answers(&plan, |answers| answers.go_to(key.to_string()))
     }
 
     /// Answers a step, or takes the answer back, and goes on to the next one if `go_on`. If the step checks a note that
@@ -294,9 +288,8 @@ impl Store {
             None => drop(plan.answers.remove(key)),
         }
         self.change_answers(&plan, |answers| {
-            if go_on {
-                answers.on = plan.next(key);
-            }
+            let on = if go_on { plan.next(key) } else { answers.on.clone() };
+            answers.go_to(on);
             let mut last = answers.steps.remove(key).unwrap_or_default();
             let mut before = std::mem::take(&mut last.before);
             let new = answer.map(|(verdict, text, note)| {

@@ -147,6 +147,7 @@ export const PLAN: Plan = {
   title: "Rainy evenings",
   branch: "feature/rainy-evenings-by-the-well-and-the-bakery",
   version: "0.4.12",
+  part: null,
   sections: [
     {
       name: "Build",

@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { Listed, Status } from "./api";
-import { BarsDots, HomeDots, PlanDots, StatusDots } from "./dots";
+import { BarsDots, DownDots, HomeDots, PlanDots, StatusDots, UpDots } from "./dots";
 import { AllIcon, PlusIcon } from "./icons";
 import { GROUPS } from "./lib/notes";
-import { keyOf, left, nameOf } from "./lib/plans";
+import { inList, isGoing, keyOf, left, nameOf } from "./lib/plans";
 import type { Plan } from "./planApi";
 
 export type Overall = "home" | "statistics";
@@ -17,7 +17,7 @@ interface Props {
   /** Which notes are showing: null for all of them, and undefined while something else is. */
   status: Status | null | undefined;
   onStatus: (status: Status | null) => void;
-  /** The ones to list. */
+  /** The project's, or everyone's, in the order to list them. */
   plans: Plan[];
   /** The key of the plan that's showing, "" while you add one, and null while something else is showing. */
   planOn: string | null;
@@ -28,6 +28,16 @@ interface Props {
 }
 
 export function Sidebar({ overall, onOverall, notes, status, onStatus, plans, planOn, onPlan, onAddPlan, children }: Props) {
+  const [finished, setFinished] = useState(false);
+  // The one you're looking at stays where it is.
+  const going = plans.filter((plan) => isGoing(plan) || keyOf(plan) === planOn);
+  const done = plans.filter((plan) => !going.includes(plan));
+  const item = (plan: Plan) => (
+    <Item key={keyOf(plan)} on={planOn === keyOf(plan)} onClick={() => onPlan(plan)}>
+      <PlanDots /> <b title={[plan.title, nameOf(plan)].filter(Boolean).join("\n")}>{inList(plan)}</b>{" "}
+      <span title="Steps left">{left(plan)}</span>
+    </Item>
+  );
   return (
     <nav className="sidebar" aria-label="Notebook">
       {children}
@@ -38,11 +48,13 @@ export function Sidebar({ overall, onOverall, notes, status, onStatus, plans, pl
         <BarsDots /> <b>Statistics</b>
       </Item>
       <h2>Test plans</h2>
-      {plans.map((plan) => (
-        <Item key={keyOf(plan)} on={planOn === keyOf(plan)} onClick={() => onPlan(plan)}>
-          <PlanDots /> <b title={nameOf(plan)}>{plan.title || nameOf(plan)}</b> <span title="Steps left">{left(plan)}</span>
-        </Item>
-      ))}
+      {going.map(item)}
+      {done.length > 0 && (
+        <button type="button" aria-expanded={finished} onClick={() => setFinished(!finished)}>
+          {finished ? <UpDots /> : <DownDots />} <b>Finished</b> <span>{done.length}</span>
+        </button>
+      )}
+      {finished && done.map(item)}
       <Item on={planOn === ""} onClick={onAddPlan}>
         <PlusIcon /> <b>Add a plan</b>
       </Item>

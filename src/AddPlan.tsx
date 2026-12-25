@@ -1,7 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { CopyDots } from "./dots";
 import { copyText } from "./lib/clipboard";
-import { addPlan, planGuide } from "./planApi";
+import { addPlan, type Plan, planGuide } from "./planApi";
 import { useNameOf } from "./useNameOf";
 import "./styles/open-note.css";
 import "./styles/pixel-button.css";
@@ -13,7 +13,7 @@ interface Props {
   /** The one that's showing. */
   current: string | null;
   change: (asked: Promise<void>) => Promise<boolean>;
-  onAdded: (project: string) => void;
+  onAdded: (plan: Plan) => void;
 }
 
 /** What your agent needs to write plans here by itself from now on. */
@@ -31,8 +31,8 @@ export function AddPlan({ projects, current, change, onAdded }: Props) {
   async function add(event?: FormEvent) {
     event?.preventDefault();
     if (!text.trim() || !project.trim()) return;
-    let added = "";
-    if (await change(addPlan(project, text).then((plan) => void (added = plan.project)))) onAdded(added);
+    const adding = addPlan(project, text);
+    if (await change(adding.then(() => {}))) onAdded(await adding);
   }
 
   function onKey(event: KeyboardEvent) {

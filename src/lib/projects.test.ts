@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Listed, Settings } from "../api";
-import { plan, step } from "../testPlan";
-import { listedPlans, projectsOf, suggestedName } from "./projects";
+import { plan } from "../testPlan";
+import { projectsOf, suggestedName } from "./projects";
 
 const note = (project: string, status = "new", window = "", place?: Record<string, unknown>) =>
   ({ project, note: { status, app: `${project}.exe`, window, place } }) as unknown as Listed;
@@ -31,22 +31,5 @@ describe("the projects", () => {
     expect(suggestedName(editor, notes)).toBe("Lantern of the Town");
     expect(suggestedName(named, notes)).toBe("My game");
     expect(suggestedName(editor, [note("Editor", "new", "Untitled")])).toBe("Editor");
-  });
-});
-
-describe("the plans to list", () => {
-  const done = { sections: [{ name: "", about: "", steps: [step("Look")] }], answers: { Look: { verdict: "done" as const } } };
-  const names = (...args: Parameters<typeof listedPlans>) => listedPlans(...args).map((it) => it.name);
-
-  it("are the newest, others with steps left, and the open one", () => {
-    const plans = [plan({ name: "new", ...done }), plan({ name: "old", ...done }), ...["b", "c", "d"].map((name) => plan({ name }))];
-    expect(names(plans, null)).toEqual(["new", "b", "c"]);
-    expect(names(plans, "Lantern/old")).toEqual(["new", "old", "b", "c"]);
-    expect(names([], null)).toEqual([]);
-  });
-
-  it("have each project's newest, however many there are", () => {
-    const plans = ["a", "b", "c", "d"].flatMap((project) => [plan({ project, name: `${project}1` }), plan({ project, name: `${project}2` })]);
-    expect(names(plans, null)).toEqual(["a1", "b1", "c1", "d1"]);
   });
 });

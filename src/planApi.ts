@@ -59,6 +59,8 @@ export interface Plan {
   title: string;
   branch: string;
   version: string;
+  /** Which part of a round of testing it is, if it says so. */
+  part: { number: number; of: number | null } | null;
   sections: Section[];
   /** The key of the step you're on. Empty after the last one. */
   on: string;
@@ -78,7 +80,7 @@ export interface Results {
 type Which = Pick<Plan, "project" | "name">;
 const which = ({ project, name }: Which) => ({ project, name });
 
-/** Every plan, the one that changed last first. */
+/** Every plan, the newest first. The parts of one round of testing are together, from the first to the last. */
 export const plans = () => invoke<Plan[]>("plans");
 export const addPlan = (project: string, text: string) => invoke<Plan>("add_plan", { project, text });
 /** Null takes the answer back. `goOn` goes to the next step. */

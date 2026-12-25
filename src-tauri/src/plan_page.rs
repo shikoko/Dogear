@@ -25,7 +25,7 @@ pub struct Said {
 
 #[tauri::command(async)]
 pub fn plans(dogear: State<'_, Dogear>) -> Vec<ListedPlan> {
-    dogear.store.plans()
+    dogear.store.plans_in_order()
 }
 
 #[tauri::command(async)]
