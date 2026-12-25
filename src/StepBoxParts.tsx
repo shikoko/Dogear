@@ -40,6 +40,14 @@ export function StepBoxParts({ step, checks, picture, onCommand, runs, onRun }: 
           <BoxRuns commands={line.filter((part) => part.what === "run").flatMap((part) => part.commands)} step={step} runs={runs} onRun={onRun} />
         </Line>
       ))}
+      {step.asks && (
+        <div className="part asks">
+          <PartDots kind="asks" small />
+          <p>
+            <Words text={step.asks} />
+          </p>
+        </div>
+      )}
       {checks && (
         <div className="yours">
           {picture && <img src={picture} alt="The window when you made this note" />}
@@ -62,15 +70,16 @@ interface LineProps {
 }
 
 function Line({ line, from, onCommand, children }: LineProps) {
-  const [{ what, menu, commands }] = line;
-  const hasCommand = line.some((part) => part.commands.length > 0);
+  const [{ what, menu, commands, new: isNew }] = line;
+  const hasCommand = what === "do" && line.some((part) => part.commands.length > 0);
   return (
-    <div className={what === "do" || what === "run" ? "part run" : "part"}>
+    <div className={["menu", "wait", "see"].includes(what) ? "part" : "part run"}>
       <PartDots kind={hasCommand ? "run" : what} small />
       {what === "menu" ? (
         <MenuPath menu={menu} />
       ) : (
         <div>
+          {what === "commit" && commands.length > 0 && <p>{isNew ? "On a new branch" : "On this branch"}</p>}
           {line
             .filter((part) => part.text)
             .map((part, index) => (

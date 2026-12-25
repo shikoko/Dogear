@@ -136,6 +136,8 @@ const step = (text: string, rest: Partial<Step> = {}): Step => ({
   of: 0,
   again: "",
   was: [],
+  asks: "",
+  only: null,
   ...rest,
 });
 

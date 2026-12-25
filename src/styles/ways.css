@@ -1,0 +1,87 @@
+/* The steps for a Yes and for a No, under the one that asks, with a line of dots down to each (step-parts.css). */
+.ways {
+  --line: 2px, transparent 2px 5.14px;
+  position: relative;
+  margin: 2px 0 4px 18px;
+  padding-left: 16px;
+}
+
+.way {
+  position: relative;
+  padding-top: 2px;
+}
+
+.way::before,
+.way h3::before {
+  position: absolute;
+  content: "";
+}
+
+.way::before {
+  top: 0;
+  bottom: 0;
+  left: -16px;
+  width: 2px;
+  background: repeating-linear-gradient(var(--bg-key-hover) 0 var(--line));
+}
+
+/* It ends at the last answer. */
+.way:last-child::before {
+  bottom: auto;
+  height: 17px;
+}
+
+.list .way h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  margin: 0;
+  font: 500 12.5px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.way h3::before {
+  top: 15px;
+  left: -11px;
+  width: 7px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--bg-key-hover) 0 var(--line));
+}
+
+.way h3 small {
+  overflow: hidden;
+  font: 400 12.5px/18px var(--mono);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+.list .way.on > h3 {
+  color: var(--claude);
+}
+
+.list .way.off > h3 {
+  color: var(--text-faint);
+}
+
+.way .step {
+  padding-left: 8px;
+}
+
+.way .step-tick,
+.way .step-tick:hover:enabled {
+  left: 1px;
+}
+
+.way.maybe .step > * {
+  opacity: 0.55;
+}
+
+.way div.step:hover {
+  background: transparent;
+}

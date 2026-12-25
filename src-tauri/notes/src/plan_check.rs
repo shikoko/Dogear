@@ -3,10 +3,12 @@
 
 use serde::Serialize;
 
-use crate::plan::{self, Line, Step, line};
+use crate::plan::{self, Kind, Line, Step, line};
+use crate::plan_commit::{self, branch_in};
 use crate::plan_keys::{by_words, normal};
 use crate::plan_parts::{What, part};
 use crate::plan_step;
+use crate::plan_ways;
 use crate::run_line;
 use crate::store::{Store, folder_name};
 
@@ -23,6 +25,9 @@ const LONGEST: usize = 300;
 const LONGEST_WAIT: usize = 30;
 /// Each command has a key, from 1 to 9.
 const MOST_COMMANDS: usize = 9;
+
+const ASKS_AT_A_NOTE: &str =
+    "This step checks a note, so its answer is whether that's fixed. Put the `Ask:` under a step of its own after it.";
 
 impl Store {
     /// Every mistake in this plan, in the order of its lines. None if it's fine to save.
@@ -59,8 +64,8 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
     let mut heading: Option<(usize, String)> = None;
     // There's a step in this section, for a line under it to be about.
     let mut step = false;
-    // How many commands it has so far.
-    let mut commands = 0;
+    // How many commands it has so far, and whether it asks something.
+    let (mut commands, mut asked) = (0, false);
     let mut ids: Vec<String> = Vec::new();
     // The line before has a command to run.
     let mut run = false;
@@ -106,6 +111,16 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
                 if run {
                     continue;
                 }
+                if part(said).is_some_and(|it| it.0 == What::Ask) && under_a_step {
+                    let about = plan.steps().find(|step| step.lines.contains(&(at - 1)));
+                    if about.is_some_and(|step| step.kind != Kind::Step) {
+                        add(at, "Only a step with something to do can have an `Ask:`.".into());
+                    } else if about.is_some_and(|step| !step.note.is_empty()) {
+                        add(at, ASKS_AT_A_NOTE.into());
+                    } else if std::mem::replace(&mut asked, true) {
+                        add(at, "This step asks two things, and it can have one `Ask:`. Split it.".into());
+                    }
+                }
                 let before = commands;
                 commands += commands_of(said);
                 if before <= MOST_COMMANDS && commands > MOST_COMMANDS {
@@ -115,7 +130,7 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
             Line::Bullet(words) | Line::Numbered(words) => {
                 (heading, step) = (None, true);
                 in_step(words).into_iter().for_each(|words| add(at, words));
-                commands = commands_of(words);
+                (commands, asked) = (commands_of(words), false);
                 if commands > MOST_COMMANDS {
                     add(at, too_many(commands));
                 }
@@ -141,11 +156,17 @@ pub(crate) fn mistakes(text: &str) -> Vec<Mistake> {
     if let Some(line) = fence {
         add(line, "This block of code has no end. Close it with ```.".into());
     }
+    found.extend(plan_ways::mistakes(&plan).into_iter().chain(plan_commit::mistakes(&plan)));
+    found.sort_by_key(|mistake| mistake.line);
     found
 }
 
+/// How many keys its line takes. A branch and a commit's message are there to copy, too.
 fn commands_of(words: &str) -> usize {
-    words.matches('`').count() / 2
+    match part(words) {
+        Some((What::Commit | What::Message, _)) => 1,
+        _ => words.matches('`').count() / 2,
+    }
 }
 
 fn too_many(commands: usize) -> String {
@@ -169,6 +190,14 @@ fn in_part(words: &str, under_a_step: bool) -> Vec<String> {
         found.push(format!("There's nothing after \"{name}:\"."));
     } else if which == What::Wait && length > LONGEST_WAIT {
         found.push(format!("Write only how long after \"{name}:\", in {LONGEST_WAIT} letters or fewer."));
+    } else if which == What::Ask && !said.ends_with('?') {
+        found.push(format!(
+            "Write a question that Yes or No answers after \"{name}:\", and end it with a question mark."
+        ));
+    } else if which == What::Commit && branch_in(said).is_none() {
+        found.push(format!(
+            "Write only the branch's name after \"{name}:\", with \"new\" before it if they have to make the branch."
+        ));
     }
     found
 }

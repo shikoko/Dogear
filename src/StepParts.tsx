@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { Listed, Running } from "./api";
 import { Commands } from "./Command";
-import { PartDots } from "./dots";
+import { CopyButton } from "./CopyButton";
+import { PartDots, StepDots } from "./dots";
 import { capital, linesOf } from "./lib/plans";
 import { MenuPath } from "./MenuPath";
 import { NoteAtStep, NoteGone } from "./NoteAtStep";
@@ -30,7 +31,7 @@ interface Props {
 /** What a step takes, in the order it happens: what to do, the wait, what you should see, and your note about it. */
 export function StepParts(props: Props) {
   const { step, checks } = props;
-  if (step.parts.length === 0 && !step.note) return null;
+  if (step.parts.length === 0 && !step.note && !step.asks) return null;
   return (
     <ol className="step-parts">
       {step.parts.length > 0 && step.commands.length > 0 && <ToCopy commands={step.commands} />}
@@ -38,6 +39,14 @@ export function StepParts(props: Props) {
         <Line key={index} line={line} {...props} />
       ))}
       {checks ? <NoteAtStep {...props} checks={checks} /> : step.note && <NoteGone {...props} />}
+      {step.asks && (
+        <li className="do">
+          <PartDots kind="asks" />
+          <p>
+            <Words text={step.asks} />
+          </p>
+        </li>
+      )}
     </ol>
   );
 }
@@ -73,13 +82,44 @@ function Line({ line, ...props }: { line: Part[] } & Props) {
       </li>
     );
   }
+  if (what === "commit" && commands.length > 0) return <CommitOn part={line[0] as Part} runs={props.runs} />;
+  if (what === "message") {
+    return (
+      <Named kind="message" name="What to write">
+        <Commands commands={commands} />
+      </Named>
+    );
+  }
   return (
-    <Named kind={what} name={what === "wait" ? "Wait" : "You should see"}>
+    <Named kind={what} name={{ wait: "Wait", see: "You should see", files: "What goes in", commit: "Commit" }[what]}>
       {line.map((part, index) => (
         <p key={index}>
           <Words text={capital(part.text)} />
         </p>
       ))}
+    </Named>
+  );
+}
+
+/** The branch to commit on, and whether the code is on it. */
+function CommitOn({ part, runs }: { part: Part; runs: Runs | null }) {
+  const branch = part.commands.join();
+  return (
+    <Named kind="commit" name={part.new ? "Commit on a new branch" : "Commit on this branch"}>
+      <div className="commit-on">
+        <b>{branch}</b>
+        <CopyButton key={branch} text={branch} what="the branch's name" />
+      </div>
+      {runs?.branch === branch && (
+        <p className="now-on">
+          <StepDots kind="done" small /> The code is on it already.
+        </p>
+      )}
+      {runs?.branch && runs.branch !== branch && (
+        <p className="now-on">
+          The code is on <b>{runs.branch}</b> now.
+        </p>
+      )}
     </Named>
   );
 }
@@ -92,7 +132,7 @@ const ToCopy = ({ commands, children }: { commands: string[]; children?: ReactNo
   </Named>
 );
 
-const Named = ({ kind, name, children }: { kind: "menu" | "run" | "wait" | "see"; name: string; children: ReactNode }) => (
+const Named = ({ kind, name, children }: { kind: Part["what"]; name: string; children: ReactNode }) => (
   <li>
     <PartDots kind={kind} />
     <h2>

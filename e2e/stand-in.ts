@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Fixed, Listed, NoteView, Overview, Status } from "../src/api";
-import type { Answer, Plan } from "../src/planApi";
+import type { Answer, Plan, Step } from "../src/planApi";
 import type { Runs } from "../src/runApi";
 import type { Info } from "../src-tauri/setup/ui/api";
 
@@ -63,7 +63,7 @@ function standIn(answers: Answers) {
       if (answer) found.answers[key] = answer as Answer;
       else delete found.answers[key];
       const steps = found.sections.flatMap((section) => section.steps);
-      const left = (it: { key: string }) => !found.answers[it.key];
+      const left = ({ key, only }: Step) => !found.answers[key] && (!only || found.answers[only.step]?.text === (only.yes ? "Yes" : "No"));
       const after = steps.slice(steps.findIndex((it) => it.key === key) + 1).find(left) ?? steps.find(left);
       if (args.goOn !== false) found.on = after?.key ?? "";
     }

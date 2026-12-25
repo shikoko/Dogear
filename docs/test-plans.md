@@ -41,7 +41,16 @@ Version: 0.4.12
   Do: Build the game
   Run: npm run build
   See: It ends with: Lantern Town is ready
+  Ask: Did it get to the end?
+- If yes: Check that it lists 12 lamps [id: lamps-listed]
+- If no: Build the houses by hand [id: houses]
+  Menu: Tools > Lantern Town > Build All Houses
+- If no: Stop: Tell me what it says, so I can fix it [id: broken]
 - Start the game. The menu shows the town at dusk [id: menu]
+- Commit the new houses [id: commit]
+  Commit: new feature/new-houses
+  Files: Everything that changed, the deleted files too
+  Message: Build the houses anew
 
 ## Try it on a copy
 - Fill the puddles in the square [id: puddles]
@@ -81,6 +90,25 @@ Version: 0.4.12
   - `Menu:` is the way through a menu, with `>` between the parts.
   - `Wait:` is how long it takes, in a few words.
   - `See:` is one thing they should see. Write one line for each.
+  - `Ask:` is a question that Yes or No answers, once they've done the rest (below).
+  - `Commit:`, `Files:` and `Message:` are for a commit (below).
+- **A step that's only needed sometimes starts with `If yes:` or `If no:`.** The step before it that decides asks the question,
+  with `Ask:`. Dogear shows both ways under that step, and only the ones for their answer are theirs to do. The others
+  aren't counted, and they never have to tick them.
+  - Never write "Only if the build fails: …" as a step, or "If it isn't 12, tell me" at the end of one. Those have to be ticked
+    either way. Write the question and both ways instead. `If no: Stop: …` is where they'd tell you.
+  - Each step for an answer has it at its start, and there can be several. A way with nothing to do needs no step.
+  - They belong to the last step before them with an `Ask:`, in the same section. A step for an answer can ask something
+    too. The ones for its answers come right after it, so put the other way of the first question before it.
+  - A step with a `[note: …]` can't ask something else, because Fixed or Still wrong is its answer. Ask in a step after it.
+  - Ask what they can see: "Did it get to the end?", and not "Was everything fine?". If something's wrong they can still say
+    so instead of answering.
+- **A step where they have to commit has a `Commit:` line,** with the name of the branch and nothing else. Write `new` before it
+  if they have to make the branch: `Commit: new feature/new-houses`. Dogear shows the branch, with a button that copies
+  it, and says whether the code is on it.
+  - `Files:` says what goes in, in a few words, and `Message:` is the commit's message, which they can copy.
+  - Say it whenever something has to be committed, and never only in a step's words. Without a `Commit:` they don't commit
+    anything.
 - **A command goes between backticks at the end of the step, or of the `Do:` line it's for,** after a colon, with a comma
   between two. Each one gets a button and a key that copies it. A step can have as many as nine, but one or two are easier.
 - **`Run:` is one command for a terminal,** all of it on that line and without backticks. Dogear shows it with a **Run**
@@ -127,7 +155,8 @@ Change the same file, with its new `Version:`, and open only the steps that your
 ## What comes back
 
 They copy the results and paste them to you, at a stop or at the end. The message says what was done, what was wrong, what
-they answered, how the commands went and what's left. Something wrong is an ordinary note, and the message says where it is. Read its `note.md`.
+they answered, how the commands went and what's left. Steps for another answer than theirs aren't in it. Something wrong is an
+ordinary note, and the message says where it is. Read its `note.md`.
 
 You can also look for yourself. Dogear keeps the answers beside the plan, in `<name>.json`:
 
@@ -145,8 +174,8 @@ You can also look for yourself. Dogear keeps the answers beside the plan, in `<n
   under it. If a step checks several notes, there's one for each, with the note's name at the end:
   `bakery [2026-12-24 184210 the-bench]`.
 - `verdict` is `done`, `wrong` or `skipped`. A step that isn't there hasn't been answered.
-- `text` is what they typed, `note` is the folder of the note they made there, and `told` means it was in results they
-  copied for you.
+- `text` is what they typed, or `Yes` or `No` if the step has an `Ask:`. `note` is the folder of the note they made there, and
+  `told` means it was in results they copied for you.
 - `version` is what the plan said when they answered.
 - `again` is what the step said when they tested it again, and `before` has what they said the times before.
 - `was` says what a step was under before you gave it an id, or another note.

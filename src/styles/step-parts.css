@@ -77,16 +77,57 @@
 
 .part-do,
 .part-run,
-.part-menu {
+.part-menu,
+.part-commit,
+.part-files,
+.part-message {
   color: var(--accent);
 }
 
+.part-asks,
 .part-wait {
   color: var(--claude);
 }
 
 .part-see {
   color: var(--new);
+}
+
+/* The branch, as at the top of a plan. */
+.commit-on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.commit-on b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 500 17px/24px var(--mono);
+  color: var(--accent);
+}
+
+.commit-on .quiet {
+  height: 28px;
+  padding: 0 7px;
+}
+
+.body .step-parts .now-on {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.now-on .dots {
+  display: inline-block;
+  margin-right: 7px;
+  color: var(--fixed);
+}
+
+.now-on b {
+  font: 500 13.5px var(--mono);
+  color: var(--text-secondary);
 }
 
 .body .note-at-step .said {

@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::plan_keys;
 use crate::plan_parts::{Part, What, part};
 use crate::plan_step::understood;
+use crate::plan_ways::{self, Only};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -50,6 +51,13 @@ pub struct Step {
     pub of: usize,
     /// Why it has to be tested again, as the agent wrote it. New words open the step again.
     pub again: String,
+    /// What you answer with Yes or No once you've done it. Other steps can depend on that (plan_ways.rs).
+    pub asks: String,
+    /// It's only for one answer to another step.
+    pub only: Option<Only>,
+    /// The answer that its words say it's for, whether or not a step before it asks something.
+    #[serde(skip)]
+    pub when: Option<bool>,
     /// The lines it's written on, from 0. Steps that come from the same item have the same.
     #[serde(skip)]
     pub lines: Range<usize>,
@@ -310,7 +318,9 @@ impl Reading {
             let steps = std::mem::take(&mut section.steps);
             section.steps = steps.into_iter().flat_map(|step| understood(step, asks)).collect();
         }
+        let ways = plan_ways::find(&mut self.plan);
         plan_keys::give(&mut self.plan);
+        plan_ways::tie(&mut self.plan, &ways);
         self.plan
     }
 }

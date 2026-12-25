@@ -14,12 +14,22 @@ export const step = (key: string, rest: Partial<Step> = {}): Step => ({
   turn: 0,
   of: 0,
   again: "",
+  asks: "",
+  only: null,
   ...rest,
 });
 
-export const part = (what: Part["what"], text: string, commands: string[] = []): Part => ({ what, text, menu: [], commands });
+export const part = (what: Part["what"], text: string, commands: string[] = []): Part => ({ what, text, menu: [], commands, new: false });
 export const menu = (...path: string[]): Part => ({ ...part("menu", ""), menu: path });
 
+/** A step with a question, and one for each answer. */
+export const ways = (rest: Partial<Step> = {}) => [
+  step("Build it", { asks: "Did it end well?", ...rest }),
+  step("Look at the lamps", { only: { step: "Build it", yes: true } }),
+  step("Build it by hand", { only: { step: "Build it", yes: false } }),
+  step("Light the lamps", { only: { step: "Build it", yes: false } }),
+  step("Walk in the rain"),
+];
 
 /** How a command of a step went. */
 export const run = (step: string, command: string, rest: Partial<Run> = {}): Run => ({

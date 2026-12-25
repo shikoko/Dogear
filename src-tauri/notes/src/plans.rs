@@ -65,20 +65,20 @@ impl ListedPlan {
 
     /// The first step without an answer after this one, or the first of all. Empty if there's none left.
     fn next(&self, key: &str) -> String {
-        let left = |step: &&Step| !self.answers.contains_key(&step.key);
+        let left = |step: &&Step| !self.answers.contains_key(&step.key) && self.counts(step);
         let after = self.plan.steps().skip_while(|step| step.key != key).skip(1).find(left);
         after.or_else(|| self.plan.steps().find(left)).map(|step| step.key.clone()).unwrap_or_default()
     }
 
     /// There's something left to do, or to tell the agent.
     pub fn is_live(&self) -> bool {
-        self.plan.steps().any(|step| self.answers.get(&step.key).is_none_or(|answer| !answer.told))
+        self.steps().any(|step| self.answers.get(&step.key).is_none_or(|answer| !answer.told))
     }
 
     /// "Step 10 of 13"
     pub fn place(&self, key: &str) -> String {
-        let at = self.plan.steps().position(|step| step.key == key).map_or(0, |at| at + 1);
-        format!("Step {at} of {}", self.plan.steps().count())
+        let at = self.steps().position(|step| step.key == key).map_or(0, |at| at + 1);
+        format!("Step {at} of {}", self.steps().count())
     }
 
     /// When you, or your agent, last did something with it.
@@ -175,7 +175,7 @@ impl Store {
         let at = at.map(|at| DateTime::<Local>::from(at).to_rfc3339()).unwrap_or_default();
         let mut listed =
             ListedPlan { project, name, file, at, plan, part, on, answers, before, unreadable, written, went, moved };
-        let on = listed.step(&listed.on).filter(|_| !news).map(|step| step.key.clone());
+        let on = listed.step(&listed.on).filter(|step| !news && listed.counts(step)).map(|step| step.key.clone());
         listed.on = on.unwrap_or_else(|| listed.next(""));
         Some(listed)
     }
@@ -284,7 +284,9 @@ impl Store {
         let test_again = plan.before.contains_key(key);
         // Only which step is next depends on this one.
         match answer {
-            Some(_) => drop(plan.answers.insert(key.to_string(), Answer::default())),
+            Some((verdict, text, _)) => {
+                plan.answers.insert(key.to_string(), Answer { verdict, text: text.into(), ..Answer::default() });
+            }
             None => drop(plan.answers.remove(key)),
         }
         self.change_answers(&plan, |answers| {

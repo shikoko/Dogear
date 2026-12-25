@@ -1,11 +1,15 @@
 import type { Plan, Step } from "../planApi";
 import type { Run, Runs } from "../runApi";
-import { stepsOf } from "./plans";
+import { everyStep } from "./ways";
 
 /** The commands of a step that Dogear can run, in order. */
 export const toRun = (step: Step): string[] => step.parts.filter((part) => part.what === "run").flatMap((part) => part.commands);
 
-export const hasCommands = (plan: Plan) => stepsOf(plan).some((step) => toRun(step).length > 0);
+const branchesOf = (plan: Plan): string[] =>
+  everyStep(plan).flatMap((step) => step.parts.filter((part) => part.what === "commit").flatMap((part) => part.commands));
+
+/** It has commands to run, or something to commit, so it matters where the project's code is. */
+export const usesCode = (plan: Plan) => branchesOf(plan).length > 0 || everyStep(plan).some((step) => toRun(step).length > 0);
 
 export const runOf = (runs: Runs | null, step: Step, command: string): Run | undefined =>
   runs?.runs.find((run) => run.step === step.key && run.command === command);
@@ -17,9 +21,9 @@ export const isReady = (runs: Runs | null) => !!runs?.folder && !runs.problem &&
 export const nextToRun = (runs: Runs | null, step: Step): string | undefined =>
   isReady(runs) ? toRun(step).find((command) => runOf(runs, step, command)?.state !== "worked") : undefined;
 
-/** The folder is on another branch than the plan is for. */
+/** The folder is on another branch than the plan is for, and not on one it said to commit on. */
 export const isElsewhere = (runs: Runs | null, plan: Plan) =>
-  !!runs?.folder && !!runs.branch && !!plan.branch && runs.branch !== plan.branch;
+  !!runs?.folder && !!runs.branch && !!plan.branch && ![plan.branch, ...branchesOf(plan)].includes(runs.branch);
 
 /** "3 s", "1 min 42 s" or "1 h 5 min" */
 export function took(seconds: number): string {

@@ -141,6 +141,15 @@ pub struct SendPlan {
     /// The whole plan, in Markdown, as this tool's description says. If you split a round of testing into several plans, say
     /// in each title which part it is, like `# Rainy evenings, part 2 of 5`: they're tested in that order, and can have the
     /// same branch.
+    ///
+    /// Never write "only if the build fails" or "if it isn't 12, tell me" in a step's words, because they'd have to tick it
+    /// either way. End the step before it with `Ask:` and a question that Yes or No answers, like `Ask: Did it get to the
+    /// end?`. Then start each step that depends on it with `If yes:` or `If no:`, like `- If no: Stop: Tell me what it says`.
+    /// They belong to the last step before them that asks, in the same section, and only the ones for the person's answer
+    /// are theirs to do.
+    ///
+    /// Whenever they have to commit something, give that a step with `Commit:` and the branch's name under it. `Files:` can
+    /// say what goes in, in a few words, and `Message:` the commit's message.
     pub plan: String,
 }
 

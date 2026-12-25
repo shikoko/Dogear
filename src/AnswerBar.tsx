@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { CopyDots } from "./dots";
 import { LeftIcon, RightIcon } from "./icons";
+import { sayingYes } from "./lib/ways";
 import type { Answer, Plan, Step } from "./planApi";
 import { StillWrong } from "./StillWrong";
-import { Verdict } from "./Verdict";
+import { Verdict, YesNo } from "./Verdict";
 import "./styles/checking.css";
 import "./styles/pixel-button.css";
 
@@ -49,7 +50,10 @@ export function AnswerBar(props: Props) {
   return (
     <div className="answer">
       <div className={answer || step?.kind === "stop" ? "actions crowded" : "actions"}>
-        {step?.kind === "step" && (
+        {step?.kind === "step" && step.asks && (
+          <YesNo answer={answer} onYes={(yes) => onAnswer(sayingYes(yes), true)} onWrong={() => onWrong(true)} />
+        )}
+        {step?.kind === "step" && !step.asks && (
           <Verdict
             keys
             first="Enter"

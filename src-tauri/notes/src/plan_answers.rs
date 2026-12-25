@@ -152,13 +152,15 @@ pub(crate) fn stands(step: &Step, said: Option<&Answer>, note: Option<&Note>) ->
     if from_note.is_some_and(|note| note.status == Status::Check) {
         return None;
     }
-    match from_note.and_then(answer_of) {
+    let answer = match from_note.and_then(answer_of) {
         Some(answer) if said.is_none_or(|said| !is_same(answer, (said.verdict, &said.text))) => {
             let (verdict, text) = (answer.0, answer.1.to_string());
             Some(Answer { verdict, text, told: false, ..said.cloned().unwrap_or_default() })
         }
         _ => said.cloned(),
-    }
+    };
+    // It may ask something since you said it.
+    answer.filter(|answer| step.is_answered_by(answer.verdict, &answer.text))
 }
 
 #[cfg(test)]

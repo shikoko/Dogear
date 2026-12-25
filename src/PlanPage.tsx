@@ -4,6 +4,7 @@ import { AnswerBar } from "./AnswerBar";
 import { answerable, checkedAt, copyResults, draftAt, madeOn, stateOf, stepsOf } from "./lib/plans";
 import { nextToRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
+import { sayingYes } from "./lib/ways";
 import { type Answer, answerStep, deletePlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
 import { Reply } from "./Reply";
@@ -74,7 +75,10 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   if (!step || step.kind === "stop") keys.enter = () => void copy();
   if (step?.kind === "stop") keys.g = () => done();
   if (step?.kind === "step") {
-    keys.enter = () => done();
+    if (step.asks) {
+      keys.y = () => void answer(step, sayingYes(true), true);
+      keys.n = () => void answer(step, sayingYes(false), true);
+    } else keys.enter = () => done();
     keys.w = () => setWrong(true);
     if (stateOf(plan, step) !== "open") keys["ctrl+z"] = () => void answer(step, null, false);
   }

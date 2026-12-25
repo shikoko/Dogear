@@ -2,6 +2,7 @@
 
 use crate::plan::{Kind, Step, plain};
 use crate::plan_parts::{Part, What, found_in, is_path, menus, shown_in};
+use crate::plan_ways::only_if;
 
 /// Phrases that mean "wait for me", for a plan that doesn't mark its stops.
 const WAITS: [&str; 6] =
@@ -22,30 +23,42 @@ pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
         id = if id.is_empty() { plain(&own).split_whitespace().collect::<Vec<_>>().join(" ") } else { id };
     }
     let words = std::mem::take(&mut step.text);
+    let (when, words) = only_if(&words).map_or((None, words.as_str()), |(yes, rest)| (Some(yes), rest));
     let marked = ["Stop:", "STOP:", "stop:", "Stop.", "STOP."].iter().find_map(|mark| words.strip_prefix(mark));
     let (words, kind, stop) = if asks {
-        (words.as_str(), Kind::Ask, "")
+        (words, Kind::Ask, "")
     } else if let Some(rest) = marked.filter(|rest| !rest.trim().is_empty()) {
         (rest, Kind::Stop, "")
     } else if words.starts_with("Stop here") {
-        (words.as_str(), Kind::Stop, "")
-    } else if let Some(at) = last_sentence(&words).filter(|at| waits(&words[*at..])) {
+        (words, Kind::Stop, "")
+    } else if let Some(at) = last_sentence(words).filter(|at| waits(&words[*at..])) {
         (&words[..at], Kind::Step, &words[at..])
     } else {
-        (words.as_str(), Kind::Step, "")
+        (words, Kind::Step, "")
     };
     let (text, mut commands) = commands_in(words);
     commands.append(&mut step.commands);
+    // Fixed or Still wrong is the answer to a step that checks a note.
+    let asks = question(&mut step.parts, kind == Kind::Step && notes.is_empty());
     let parts = step.parts.drain(..).map(Part::understood).filter(|part| !part.is_empty()).collect();
-    let mut first = Step { kind, text, commands, parts, again: again.clone(), id: id.clone(), ..step };
+    let mut first = Step { kind, text, commands, parts, asks, when, again: again.clone(), id: id.clone(), ..step };
     if kind == Kind::Step {
         find_parts(&mut first);
     }
     let (text, commands) = commands_in(stop);
-    let stop = Step { kind: Kind::Stop, text, commands, again, id, lines: first.lines.clone(), ..Step::default() };
+    let lines = first.lines.clone();
+    let stop = Step { kind: Kind::Stop, text, commands, when, again, id, lines, ..Step::default() };
     let is_something = |step: &Step| !(step.text.is_empty() && step.commands.is_empty() && step.parts.is_empty());
     let first = Some(first).filter(is_something).map(|step| for_each_note(step, &notes)).unwrap_or_default();
     first.into_iter().chain(Some(stop).filter(is_something)).collect()
+}
+
+/// Takes out the question that Yes or No answers, if there can be one. Anything else after "Ask:" is something to do.
+fn question(parts: &mut Vec<Part>, can_ask: bool) -> String {
+    let asks = parts.iter().rposition(|part| can_ask && part.what == What::Ask && part.text.ends_with('?'));
+    let asks = asks.map(|at| parts.remove(at).text).unwrap_or_default();
+    parts.iter_mut().filter(|part| part.what == What::Ask).for_each(|part| part.what = What::Do);
+    asks
 }
 
 /// One step for each of its notes, so that each gets an answer of its own.

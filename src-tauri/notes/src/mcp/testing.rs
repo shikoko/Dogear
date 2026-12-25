@@ -11,6 +11,7 @@ use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Plan, Step};
 use crate::plan_change::{Action, Change, ids};
+use crate::plan_ways::has_an_if;
 use crate::plans::ListedPlan;
 use crate::settings;
 use crate::store::{Listed, Store};
@@ -26,11 +27,16 @@ pub fn send(store: &Store, project: &str, text: &str, now: DateTime<Local>) -> R
     }
     let old = store.replaced_by(project, &plan::read(text));
     let plan = store.add_plan(project, text, now)?;
-    let count = plan.plan.steps().count();
-    let left = plan.plan.steps().filter(|step| !plan.answers.contains_key(&step.key)).count();
+    let count = plan.steps().count();
+    let left = plan.steps().filter(|step| !plan.answers.contains_key(&step.key)).count();
     let kept = if left < count { " The others keep their answers." } else { "" };
+    let more = match plan.plan.steps().count() - count {
+        0 => String::new(),
+        1 => " 1 more depends on what they answer.".into(),
+        more => format!(" {more} more depend on what they answer."),
+    };
     let mut words = format!(
-        "It's in Dogear as `{}`. Steps left to do: {left} of {count}.{kept} Tell the person that it's there. \
+        "It's in Dogear as `{}`. Steps left to do: {left} of {count}.{more}{kept} Tell the person that it's there. \
          `read_results` says how it went.",
         plan.name
     );
@@ -47,6 +53,15 @@ pub fn send(store: &Store, project: &str, text: &str, now: DateTime<Local>) -> R
             words,
             "\n\nDogear had to take \"{}\" apart by itself. Steps like that are easier to follow with `Do:`, `Menu:`, `Wait:` \
              and `See:` on lines of their own under a short step, and each command at the end of the `Do:` it's for.",
+            step.text
+        );
+    }
+    let two_ways = |step: &&Step| has_an_if(step) && !plan.answers.contains_key(&step.key);
+    if let Some(step) = plan.plan.steps().find(two_ways) {
+        let _ = write!(
+            words,
+            "\n\n\"{}\" has an if in it. End that step with `Ask:` and a yes or no question instead, and start the steps that \
+             depend on it with `If yes:` or `If no:`. Dogear then only gives them the ones that are needed.",
             step.text
         );
     }
@@ -117,9 +132,9 @@ pub fn change(store: &Store, project: &str, name: &str, changes: &[Change]) -> R
     let old = named(store, project, name)?.0;
     let name = old.name;
     let (plan, keys) = store.change_plan(project, &name, changes, true)?;
-    let count = plan.plan.steps().count();
+    let count = plan.steps().count();
     let is_left = |key: &&String| !plan.answers.contains_key(*key);
-    let left = plan.plan.steps().filter(|step| is_left(&&step.key)).count();
+    let left = plan.steps().filter(|step| is_left(&&step.key)).count();
     let mut words = format!("`{name}` is changed. It has {count} steps now, and {left} of them are left to do.\n");
     let mut linked = Vec::new();
     for (change, keys) in changes.iter().zip(&keys) {

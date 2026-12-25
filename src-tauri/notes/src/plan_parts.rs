@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::plan_commit::branch_in;
 use crate::plan_step::{capital, commands_in};
 use crate::run_line;
 
@@ -17,6 +18,12 @@ pub enum What {
     Menu,
     Wait,
     See,
+    /// The branch to commit on, what goes in, and the commit's message (plan_commit.rs).
+    Commit,
+    Files,
+    Message,
+    /// What you answer once the step is done. It becomes the step's own (plan_ways.rs).
+    Ask,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -26,8 +33,11 @@ pub struct Part {
     pub text: String,
     /// The way through a menu, from the first one to what to choose.
     pub menu: Vec<String>,
-    /// What to copy for this part, or the one command to run.
+    /// What to copy for this part, or the one command to run. For a commit, its branch or its message.
     pub commands: Vec<String>,
+    /// The branch to commit on isn't there yet.
+    #[serde(rename = "new")]
+    pub is_new: bool,
 }
 
 impl Part {
@@ -47,7 +57,12 @@ impl Part {
                 commands.extend(self.commands);
                 Part { text, commands, ..self }
             }
-            What::Run | What::Wait | What::See => self,
+            What::Commit => match branch_in(&self.text) {
+                Some((branch, is_new)) => Part { text: String::new(), commands: vec![branch], is_new, ..self },
+                None => self,
+            },
+            What::Message if !self.text.is_empty() => Part { commands: vec![self.text], text: String::new(), ..self },
+            What::Run | What::Wait | What::See | What::Files | What::Message | What::Ask => self,
         }
     }
 
@@ -56,8 +71,17 @@ impl Part {
     }
 }
 
-const NAMES: [(&str, What); 5] =
-    [("do:", What::Do), ("run:", What::Run), ("menu:", What::Menu), ("wait:", What::Wait), ("see:", What::See)];
+const NAMES: [(&str, What); 9] = [
+    ("do:", What::Do),
+    ("run:", What::Run),
+    ("menu:", What::Menu),
+    ("wait:", What::Wait),
+    ("see:", What::See),
+    ("commit:", What::Commit),
+    ("files:", What::Files),
+    ("message:", What::Message),
+    ("ask:", What::Ask),
+];
 
 /// "Menu: Tools > Rain" is a menu, and gives what's after the colon.
 pub(crate) fn part(words: &str) -> Option<(What, &str)> {

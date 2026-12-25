@@ -52,7 +52,7 @@ const quickest = {
 
 export const numbers = [quickest, ...year];
 
-const step = (nth) => ({ key: `${nth}`, kind: "step", text: "Walk to the well in the rain", title: "", commands: [], parts: [], note: "", turn: 0, of: 0, again: "", was: [] });
+const step = (nth) => ({ key: `${nth}`, kind: "step", text: "Walk to the well in the rain", title: "", commands: [], parts: [], note: "", turn: 0, of: 0, again: "", was: [], asks: "", only: null });
 const section = (from, to) => ({ name: "", about: "", steps: Array.from({ length: to - from }, (_, nth) => step(from + nth)) });
 
 /** Half done, with something wrong at one step. */

@@ -259,6 +259,17 @@ steps, the commands, the points to stop at and the questions.
 - In a plan without those lines, a menu and what you should see are still found in the step's words, and the step keeps its
   answer (`plan_parts.rs`). A sentence is only something to see if it starts like one ("It comes up full") and asks nothing
   of you. Which command goes with which action can't be told, so they stay together.
+- A step can end with a question that Yes or No answers (`Ask:`), and a step after it can be for one of the two (`If yes:`,
+  `If no:`). Bogdan asked on 2026-12-25 how to show steps like "Only if the command can't go on: …", which had to be ticked
+  either way. They chose both ways in the list, over only the way you're on and over all of it in one step.
+  - **Y** and **N** answer it, and **W** still says that something's wrong. The steps for the other answer fold into one line.
+    Only the ones for your answer are counted, and only they are in the results (`plan_ways.rs`, `ways.ts`).
+  - Dogear doesn't guess what depends on what. `send_plan` and `change_plan` refuse a step that starts with "Only if" or
+    "If", and say how to write it. A plan written straight into the folder shows it as an ordinary step.
+  - A step that checks a note can't ask something else, because a Yes would close the note.
+- A step where you have to commit says so on a line of its own (`Commit:`): the branch, and whether you have to make it.
+  `Files:` says what goes in and `Message:` what to write. Dogear says which branch the code is on, if it knows the
+  project's folder, and never commits anything itself. Bogdan asked for this on 2026-12-25 (`plan_commit.rs`).
 - A step that checks a note shows it, with Before and After, and answers it: Done closes it and Wrong sends it back, with a
   new picture beside the first. A step that checks several is one step for each, so that each gets its own answer.
 - Under the branch is a light for each step (`Lights.tsx`). The one under the pointer glows, as the marks beside
@@ -278,7 +289,7 @@ that a build error never has to be copied again.
 - A command with a character that can't be seen is refused. In the small box a long command is only named, and runs from
   the notebook.
 - It runs in the project's folder. You choose it once, and Dogear suggests the one the app gives in its live file. A plan
-  can't set it. Dogear says so when the folder is on another branch than the plan.
+  can't set it. Dogear says so when the folder is on another branch than the plan, unless the plan said to commit on it.
 - One command runs at a time, in `cmd`, without a window, an answer or administrator rights. It goes on while the notebook is
   closed. Stop ends it with everything it started, and so does Quit. Dogear doesn't update while one runs.
 - A program that a command leaves open, like a game, stays open.
@@ -508,6 +519,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Choosing and naming a project in the real app, and adding a finished game beside its editor.
 - Test plans in the real app, beyond what GitHub's Windows machine does: Alt+A over a full-screen game, the game back in
   front after a command is copied, and a plan that an agent writes while Dogear is open.
+- A plan with `Ask:`, `If no:` and `Commit:` from a real AI, and whether it writes them without being told to.
 - A step's command on Bogdan's PC: `git pull`, the game's build and its errors, choosing the folder in Windows' own window,
   and the line over a full-screen game when it ends. GitHub's Windows machine tries small commands.
 - The front end in Edge's WebView. It was looked at in Chromium, with made-up answers from the app.

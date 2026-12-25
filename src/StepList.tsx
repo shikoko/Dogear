@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { Listed } from "./api";
-import { CopyDots, StepDots } from "./dots";
+import { CopyDots, PartDots, StepDots } from "./dots";
 import { checkedAt, inList, keyOf, kindOf, left, nameOf, SAID, stateOf, stepsOf, wordsOf } from "./lib/plans";
 import { when } from "./lib/notes";
+import { isNeeded, treeOf } from "./lib/ways";
 import type { Plan, Step } from "./planApi";
 import { Thumbnail } from "./Thumbnail";
+import { Twigs } from "./Ways";
 import "./styles/copy-new.css";
 import "./styles/pixel-button.css";
 
@@ -27,6 +29,18 @@ export function StepList({ plan, others, notes, on, copied, onCopy, onStep, onTi
   // What comes after a point to stop at waits until you go on.
   const stop = steps.findIndex((step) => step.kind === "stop" && stateOf(plan, step) === "open");
   const waits = new Set(stop < 0 ? [] : steps.slice(stop + 1).map((step) => step.key));
+  const row = (step: Step) => (
+    <Row
+      key={step.key}
+      plan={plan}
+      step={step}
+      checks={checkedAt(plan, step, notes)}
+      open={step.key === on}
+      waits={waits.has(step.key)}
+      onOpen={() => onStep(step.key)}
+      onTick={(ticked) => onTick(step, ticked)}
+    />
+  );
   const older = others.some((it) => it.at > plan.at) ? "Other plans" : "Earlier plans";
   return (
     <div className="list">
@@ -45,18 +59,7 @@ export function StepList({ plan, others, notes, on, copied, onCopy, onStep, onTi
           section.steps.length > 0 && (
             <section key={index}>
               {section.name && <h2>{section.name}</h2>}
-              {section.steps.map((step) => (
-                <Row
-                  key={step.key}
-                  plan={plan}
-                  step={step}
-                  checks={checkedAt(plan, step, notes)}
-                  open={step.key === on}
-                  waits={waits.has(step.key)}
-                  onOpen={() => onStep(step.key)}
-                  onTick={(ticked) => onTick(step, ticked)}
-                />
-              ))}
+              <Twigs plan={plan} twigs={treeOf(section.steps)} row={row} />
             </section>
           ),
       )}
@@ -93,6 +96,21 @@ function Row({ plan, step, checks, open, waits, onOpen, onTick }: RowProps) {
   }, [open]);
   const kind = kindOf(plan, step);
   const words = wordsOf(step, checks);
+  const says = (
+    <>
+      <StepDots kind={kind} /> <span>{words}</span>
+      {step.parts.some((part) => part.what === "commit") && <PartDots kind="commit" small />}
+      {checks && <Thumbnail listed={checks} />}
+    </>
+  );
+  // Whether it's yours to do depends on what you answer, so there's nothing to open yet.
+  if (!isNeeded(plan, step)) {
+    return (
+      <div className={`step is-${kind}`} title={step.title ? step.text : words}>
+        {says}
+      </div>
+    );
+  }
   return (
     <div className="row" ref={row}>
       <button
@@ -103,11 +121,11 @@ function Row({ plan, step, checks, open, waits, onOpen, onTick }: RowProps) {
         title={step.title ? step.text : words}
         onClick={onOpen}
       >
-        <StepDots kind={kind} /> <span>{words}</span>
-        {checks && <Thumbnail listed={checks} />}
+        {says}
       </button>
-      {/* Over the light, so that it can be ticked without opening the step. What's wrong is only taken back in the step. */}
-      {step.kind === "step" && (state === "open" || state === "done") && (
+      {/* Over the light, so that it can be ticked without opening the step. What's wrong is only taken back in the step, and
+          a question is answered there. */}
+      {step.kind === "step" && !step.asks && (state === "open" || state === "done") && (
         <button
           type="button"
           className="step-tick"

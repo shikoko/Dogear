@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { part, plan, run, runs, step } from "../testPlan";
-import { countOf, hasCommands, howItWent, isElsewhere, nextToRun, silence, took, toRun } from "./runs";
+import { countOf, howItWent, isElsewhere, nextToRun, silence, took, toRun, usesCode } from "./runs";
+import type { Step } from "../planApi";
 import { commandsOf, linesOf, wordsOf } from "./plans";
 
 const build = step("Pull and build", {
   parts: [part("do", "Get the newest code", ["look"]), part("run", "", ["git pull"]), part("run", "", ["npm run build"]), part("see", "it's ready")],
 });
+const commit = step("Commit it", { parts: [{ ...part("commit", "", ["feature/houses"]), new: true }] });
 const [pull, npm] = [run(build.key, "git pull"), run(build.key, "npm run build", { number: 2, state: "failed" })];
 
 describe("a step's commands", () => {
@@ -16,9 +18,11 @@ describe("a step's commands", () => {
     expect(wordsOf(step("", { text: "", parts: [part("run", "", ["git pull"])] }), undefined)).toBe("git pull");
   });
 
-  it("only count if there are any", () => {
-    expect(hasCommands(plan())).toBe(false);
-    expect(hasCommands(plan({ sections: [{ name: "", about: "", steps: [build] }] }))).toBe(true);
+  it("matter for where the code is, and so does a commit", () => {
+    const uses = (...steps: Step[]) => usesCode(plan({ sections: [{ name: "", about: "", steps }] }));
+    expect([usesCode(plan()), uses(build), uses(commit)]).toEqual([false, true, true]);
+    // The commands of a step you may not need do too.
+    expect(uses(step("a", { asks: "Well?" }), { ...build, only: { step: "a", yes: false } })).toBe(true);
   });
 
   it("run one after the other, and one that failed runs again", () => {
@@ -42,6 +46,9 @@ it("says when the folder is on another branch", () => {
   // Without git, or for a plan without a branch, there's nothing to compare.
   expect(isElsewhere(runs({ branch: "" }), plan())).toBe(false);
   expect(isElsewhere(runs({ branch: "main" }), plan({ branch: "" }))).toBe(false);
+  // It's where the plan says to go.
+  const committed = plan({ sections: [{ name: "", about: "", steps: [commit, build] }] });
+  expect(["feature/houses", "feature/rain", "main"].map((branch) => isElsewhere(runs({ branch }), committed))).toEqual([false, false, true]);
 });
 
 it("says how it went as you would", () => {

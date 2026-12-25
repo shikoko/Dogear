@@ -149,6 +149,28 @@ fn an_agent_is_told_which_answers_a_plan_lost_and_how_to_keep_them() {
 }
 
 #[test]
+fn an_agent_is_told_how_to_write_what_is_only_for_some_cases() {
+    let mut agent = Agent::new();
+    agent.note("Town", "Too dark", 0.0);
+    let send = |steps: &str| {
+        let plan = format!("# Rain\nBranch: rain\n\n{steps}\n");
+        agent.call("send_plan", json!({ "project": "Town", "plan": plan }))
+    };
+    let (worked, why) = send("- Build\n- Only if it can't go on: build by hand");
+    assert!(!worked && why.contains("- Line 5: This step is only for some cases. Put `Ask:`"), "{why}");
+    let (worked, said) = send("- Build\n- Count the lamps. If it isn't 12, tell me");
+    assert!(worked && said.contains("\"Count the lamps. If it isn't 12, tell me\" has an if in it."), "{said}");
+    let plan = "- Build\n  Ask: Did it end well?\n- If yes: Look\n- If no: Build by hand\n- If no: Look twice\n- Commit it\n  \
+                Commit: new rain/build";
+    let (worked, said) = send(plan);
+    assert!(worked && said.contains("left to do: 2 of 2. 3 more depend on what they answer."), "{said}");
+    agent.store.answer_step("Town", "rain", "build", Some((Verdict::Done, "No")), true).unwrap();
+    let read = agent.call("read_results", json!({ "project": "Town" })).1;
+    let steps = "- Done: Build\n  Did it end well? No.\n- Not yet: Build by hand\n- Not yet: Look twice\n- Not yet: Commit it\n";
+    assert!(read.contains(steps), "{read}");
+}
+
+#[test]
 fn a_note_that_another_part_has_isnt_missing() {
     let mut agent = Agent::new();
     let [bench, lamp] = ["The bench", "The lamp"].map(|text| agent.note("Town", text, 0.0));
