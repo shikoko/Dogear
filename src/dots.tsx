@@ -61,8 +61,13 @@ const STEP = {
 
 export const StepDots = ({ kind }: { kind: keyof typeof STEP }) => <Dots rows={STEP[kind]} size={18 / 7} />;
 
-/** The parts of a step: a pointer for the menu, an hourglass for the wait, and an eye for what you should see. */
+/**
+ * The parts of a step: an arrow for something to do, a command line's sign if it has a command, a pointer for the menu, an
+ * hourglass for the wait, and an eye for what you should see.
+ */
 const PART = {
+  do: [".......", "...#...", "...##..", "######.", "...##..", "...#...", "......."],
+  run: ["#......", ".#.....", "..#....", "...#...", "..#....", ".#.....", "#...###"],
   menu: [".#.....", ".##....", ".###...", ".####..", ".#####.", ".#.##..", "....##."],
   wait: ["#######", ".#...#.", "..###..", "...#...", "..#.#..", ".#.#.#.", "#######"],
   see: STATUS.check,

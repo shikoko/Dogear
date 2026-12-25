@@ -1,21 +1,27 @@
-// What the windows ask the app about test plans. The shapes match plan.rs, plans.rs and plan_page.rs.
+// What the windows ask the app about test plans. The shapes match plan.rs, plan_parts.rs, plans.rs and plan_page.rs.
 import { invoke } from "@tauri-apps/api/core";
+
+/** One of the things a step takes, in the order they happen. */
+export interface Part {
+  what: "do" | "menu" | "wait" | "see";
+  /** Empty for a menu. Commands in the middle of a sentence are between backticks. */
+  text: string;
+  /** The way through a menu, from the first one to what to choose. */
+  menu: string[];
+  /** What to copy for this part. */
+  commands: string[];
+}
 
 export interface Step {
   key: string;
   kind: "step" | "stop" | "ask";
   /** Commands in the middle of a sentence are between backticks. */
   text: string;
-  /** What to call it, if the way through a menu was found in its words. */
+  /** What to call it, if parts of it were found in its words. */
   title: string;
-  /** The way through a menu, from the first one to what to choose. */
-  menu: string[];
-  /** How long it takes, in Claude's words. */
-  wait: string;
-  /** What you should see. */
-  see: string[];
-  /** What there is to copy, in order. */
+  /** What there is to copy, in order, that isn't in one of its parts. */
   commands: string[];
+  parts: Part[];
   /** The id of the note it checks. */
   note: string;
   /** A step that checks several notes is one step for each: which of them this is, from 1, and how many there are. */

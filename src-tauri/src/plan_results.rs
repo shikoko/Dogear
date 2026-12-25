@@ -120,8 +120,7 @@ fn in_words(plan: &ListedPlan, section: &Section, notes: &[Listed], made: &[&Lis
 }
 
 fn step_in_words(step: &Step, answer: Option<&Answer>, notes: &[Listed], made: &[&Listed]) -> String {
-    let words = [step.text.clone(), step.commands.join(", "), step.menu.join(" > ")];
-    let mut what = words.into_iter().find(|words| !words.is_empty()).unwrap_or_default();
+    let mut what = step.in_words(", ");
     if step.of > 1 {
         what += &format!(" [note: {}]", step.note);
     }

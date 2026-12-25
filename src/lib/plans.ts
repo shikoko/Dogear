@@ -1,5 +1,5 @@
 import type { Listed } from "../api";
-import { type Answer, type Plan, planResults, type Step, toldResults } from "../planApi";
+import { type Answer, type Part, type Plan, planResults, type Step, toldResults } from "../planApi";
 import { copyText } from "./clipboard";
 
 export const keyOf = (plan: Plan) => `${plan.project}/${plan.name}`;
@@ -50,13 +50,37 @@ export async function copyResults(plan: Plan): Promise<void> {
 /** What to call a step. */
 export const titleOf = (step: Step) => step.title || step.text;
 
+/** Everything there is to copy in it, in the order it's needed. */
+export const commandsOf = (step: Step): string[] => [...step.commands, ...step.parts.flatMap((part) => part.commands)];
+
+/** Its parts, with the things to see right after each other together. */
+export function linesOf(step: Step): [Part, ...Part[]][] {
+  const lines: [Part, ...Part[]][] = [];
+  for (const part of step.parts) {
+    const last = lines.at(-1);
+    if (last && part.what === "see" && last[0].what === "see") last.push(part);
+    else lines.push([part]);
+  }
+  return lines;
+}
+
+/** The key that copies the first command of this part, from 1. */
+export const keyAt = (step: Step, part: Part): number =>
+  step.commands.length + step.parts.slice(0, step.parts.indexOf(part)).flatMap((it) => it.commands).length + 1;
+
+/** How long the step takes, if it waits only once. */
+export function onlyWait(step: Step): Part | undefined {
+  const waits = step.parts.filter((part) => part.what === "wait");
+  return waits.length === 1 ? waits[0] : undefined;
+}
+
 /** The note it checks. */
 export const checkedAt = (plan: Plan, step: Step, notes: Listed[]) =>
   notes.find((it) => it.project === plan.project && it.id === step.note);
 
 /** A step in a few words. One for each of several notes is told by its note. */
 export const wordsOf = (step: Step, checks: Listed | undefined): string =>
-  (step.of > 1 && checks?.note.text) || titleOf(step).replaceAll("`", "") || step.commands.join(", ");
+  (step.of > 1 && checks?.note.text) || titleOf(step).replaceAll("`", "") || commandsOf(step).join(", ");
 
 /** What a step says about itself in a list of them. */
 export const SAID = { done: "Done", wrong: "Wrong", skipped: "Skipped", stop: "Stop", ask: "Question", again: "Test again", open: "" };

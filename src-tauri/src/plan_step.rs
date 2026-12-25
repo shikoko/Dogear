@@ -1,7 +1,7 @@
 //! What one step of a test plan says: its kind, its commands, its parts and the notes it checks.
 
 use crate::plan::{Kind, Step, plain};
-use crate::plan_parts::{found_in, is_path, menus};
+use crate::plan_parts::{Part, What, found_in, is_path, menus, shown_in};
 
 /// Phrases that mean "wait for me", for a plan that doesn't mark its stops.
 const WAITS: [&str; 6] =
@@ -12,7 +12,7 @@ const WAITS: [&str; 6] =
 pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
     // They can be at the end of any line.
     let (mut notes, mut again) = (Vec::new(), String::new());
-    for words in [&mut step.text, &mut step.wait].into_iter().chain(&mut step.menu).chain(&mut step.see) {
+    for words in [&mut step.text].into_iter().chain(step.parts.iter_mut().map(|part| &mut part.text)) {
         let (rest, linked) = linked(words);
         let (rest, why) = said_aside(&rest, "again");
         *words = plain(&rest);
@@ -34,15 +34,14 @@ pub(crate) fn understood(mut step: Step, asks: bool) -> Vec<Step> {
     };
     let (text, mut commands) = commands_in(words);
     commands.append(&mut step.commands);
-    let menu = step.menu.iter().flat_map(|path| menus(path)).collect();
-    let mut first = Step { kind, text, commands, menu, again: again.clone(), ..step };
-    first.see.retain(|words| !words.is_empty());
-    if kind == Kind::Step && first.menu.is_empty() {
-        find_menu(&mut first);
+    let parts = step.parts.drain(..).map(Part::understood).filter(|part| !part.is_empty()).collect();
+    let mut first = Step { kind, text, commands, parts, again: again.clone(), ..step };
+    if kind == Kind::Step {
+        find_parts(&mut first);
     }
     let (text, commands) = commands_in(stop);
     let stop = Step { kind: Kind::Stop, text, commands, again, ..Step::default() };
-    let is_something = |step: &Step| !(step.text.is_empty() && step.commands.is_empty() && step.menu.is_empty());
+    let is_something = |step: &Step| !(step.text.is_empty() && step.commands.is_empty() && step.parts.is_empty());
     let first = Some(first).filter(is_something).map(|step| for_each_note(step, &notes)).unwrap_or_default();
     first.into_iter().chain(Some(stop).filter(is_something)).collect()
 }
@@ -59,21 +58,28 @@ fn for_each_note(step: Step, notes: &[String]) -> Vec<Step> {
     notes.iter().enumerate().map(|(at, note)| Step { note: note.clone(), turn: turn(at), of, ..step.clone() }).collect()
 }
 
-/// For a step that doesn't have it on a line of its own: a command that's a path, or a path in its words.
-fn find_menu(step: &mut Step) {
+/// What a step doesn't have on lines of its own: a command that's the way through a menu, one in its words, or what you
+/// should see. If the agent wrote any part, it said what there is.
+fn find_parts(step: &mut Step) {
+    if step.parts.iter().any(|part| part.what != What::Wait && part.what != What::See) {
+        return;
+    }
+    let written = !step.parts.is_empty();
     if let Some(at) = step.commands.iter().position(|command| is_path(command)) {
         let path = step.commands.remove(at);
-        step.menu = menus(&path);
-        let last = step.menu.last().cloned().unwrap_or_default();
+        let menu = menus(&path);
+        let last = menu.last().cloned().unwrap_or_default();
         let marked = format!("`{path}`");
         if step.text.is_empty() || step.text.contains(&marked) {
             step.title = if step.text.is_empty() { last } else { step.text.replace(&marked, &last) };
         }
-    } else if let Some(found) = found_in(&step.text) {
-        (step.title, step.menu) = (found.title, found.menu);
-        if step.wait.is_empty() && step.see.is_empty() {
-            (step.wait, step.see) = (found.wait, found.see);
-        }
+        step.parts.insert(0, Part { what: What::Menu, menu, ..Part::default() });
+    } else if let Some(mut found) = found_in(&step.text) {
+        step.title = found.title;
+        found.parts.truncate(if written { 1 } else { found.parts.len() });
+        step.parts.splice(..0, found.parts);
+    } else if let Some(found) = shown_in(&step.text).filter(|_| !written) {
+        (step.title, step.parts) = (found.title, found.parts);
     }
 }
 
@@ -173,6 +179,48 @@ mod tests {
         read(text).steps().cloned().collect()
     }
 
+    /// Every part in one line, as "do go home [go home]".
+    fn parts(step: &Step) -> Vec<String> {
+        let words = |part: &Part| {
+            let said = format!("{:?} {}{}", part.what, part.text, part.menu.join("/")).to_lowercase();
+            if part.commands.is_empty() { said } else { format!("{said} {:?}", part.commands) }
+        };
+        step.parts.iter().map(words).collect()
+    }
+
+    #[test]
+    fn what_there_is_to_do_keeps_its_order_and_its_commands() {
+        let steps = steps(
+            "- Draw water from the well\n  Do: Go to the well: `go well`\n  See: The cat\n  Do: Lower the bucket\n    slowly\n  \
+             Do: `moon full`\n  Do: Run this\n  ```\n  one\n  ```\n  See: It shines [again: brighter]\n- `go 1`\n  Do: Look",
+        );
+        assert_eq!(
+            parts(&steps[0]),
+            [
+                "do go to the well [\"go well\"]",
+                "see the cat",
+                "do lower the bucket slowly",
+                "do  [\"moon full\"]",
+                "do run this [\"one\"]",
+                "see it shines"
+            ]
+        );
+        assert_eq!((steps[0].key.as_str(), steps[0].again.as_str()), ("draw water from the well", "brighter"));
+        assert_eq!((steps[0].commands.len(), steps[1].key.as_str()), (0, "go 1"));
+    }
+
+    #[test]
+    fn what_you_should_see_is_found_and_the_step_keeps_its_answer() {
+        let words = "Go to the well and lower the bucket. It comes up full";
+        let steps =
+            steps(&format!("- {words}: `go well`, `moon full`\n- {words}\n  See: It shines\n- Stop: Wait. The end"));
+        assert_eq!((steps[0].key.as_str(), steps[0].text.as_str()), (words.to_lowercase().as_str(), words));
+        assert_eq!(steps[0].title, "Go to the well and lower the bucket");
+        assert_eq!((parts(&steps[0]), steps[0].commands.len()), (vec!["see it comes up full".to_string()], 2));
+        assert_eq!((steps[1].title.as_str(), parts(&steps[1])), ("", vec!["see it shines".to_string()]));
+        assert_eq!((steps[2].title.as_str(), steps[2].parts.len()), ("", 0));
+    }
+
     #[test]
     fn a_step_with_its_parts_on_lines_of_their_own() {
         let steps = steps(
@@ -183,10 +231,10 @@ mod tests {
         let [fill, look] = &steps[..] else { panic!("{steps:?}") };
         assert_eq!((fill.key.as_str(), fill.text.as_str()), ("fill the puddles", "Fill the puddles"));
         assert_eq!((fill.title.as_str(), fill.again.as_str()), ("", "wetter now"));
-        assert_eq!(fill.menu, ["Tools", "Lantern Town", "Fill the Puddles"]);
-        assert_eq!(fill.wait, "a few minutes");
-        assert_eq!(fill.see, ["A window says how many puddles it filled", "The stones are wet"]);
-        assert_eq!((look.see.len(), look.menu.len()), (0, 0));
+        let menu = "menu tools/lantern town/fill the puddles";
+        let see = ["see a window says how many puddles it filled", "see the stones are wet"];
+        assert_eq!(parts(fill), [menu, "wait a few minutes", see[0], see[1]]);
+        assert_eq!(look.parts, []);
     }
 
     #[test]
@@ -194,10 +242,10 @@ mod tests {
         let words = "Run Tools > Lantern Town > Try It. After some minutes it rains";
         let steps = steps(&format!("- {words}\n- Open the levels: `Window > Levels`\n- `Tools > Rain`, `go 1 2`"));
         assert_eq!((steps[0].key.as_str(), steps[0].text.as_str()), (words.to_lowercase().as_str(), words));
-        assert_eq!((steps[0].title.as_str(), steps[0].wait.as_str()), ("Run Try It", "Some minutes"));
-        assert_eq!(steps[0].see, ["It rains"]);
+        assert_eq!(steps[0].title, "Run Try It");
+        assert_eq!(parts(&steps[0]), ["menu tools/lantern town/try it", "wait some minutes", "see it rains"]);
         assert_eq!((steps[1].text.as_str(), steps[1].title.as_str()), ("Open the levels", ""));
-        assert_eq!((steps[1].menu.join("/").as_str(), steps[1].commands.len()), ("Window/Levels", 0));
+        assert_eq!((parts(&steps[1]), steps[1].commands.len()), (vec!["menu window/levels".to_string()], 0));
         assert_eq!((steps[2].title.as_str(), steps[2].commands.join("/").as_str()), ("Rain", "go 1 2"));
     }
 
@@ -217,7 +265,7 @@ mod tests {
                 ("tell me", "4 a", 0, 0),
             ]
         );
-        assert!(steps[..2].iter().all(|step| step.menu == ["Tools", "Bakery"]));
+        assert!(steps[..2].iter().all(|step| parts(step) == ["menu tools/bakery"]));
         assert_eq!(linked("A [note: a] b (Notes: c, d)"), ("A b".into(), vec!["a".into(), "c".into(), "d".into()]));
     }
 }

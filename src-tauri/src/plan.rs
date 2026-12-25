@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use crate::plan_parts::{Part, part};
+use crate::plan_parts::{Part, What, part};
 use crate::plan_step::understood;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -27,16 +27,12 @@ pub struct Step {
     pub kind: Kind,
     /// Commands in the middle of a sentence are still in it, between backticks.
     pub text: String,
-    /// What to call it, if the way through a menu was found in its words. Empty if its words are fine as they are.
+    /// What to call it, if parts of it were found in its words. Empty if its words are fine as they are.
     pub title: String,
-    /// The way through a menu, from the first one to what to choose.
-    pub menu: Vec<String>,
-    /// How long it takes, in the agent's words.
-    pub wait: String,
-    /// What you should see.
-    pub see: Vec<String>,
-    /// What there is to copy, in order.
+    /// What there is to copy, in order, that isn't in one of its parts.
     pub commands: Vec<String>,
+    /// What it takes, in the order it happens.
+    pub parts: Vec<Part>,
     /// The folder of the note it checks.
     pub note: String,
     /// A step that checks several notes is one step for each. Which of them this is, from 1, and how many there are. Both
@@ -45,6 +41,16 @@ pub struct Step {
     pub of: usize,
     /// Why it has to be tested again, as the agent wrote it. New words open the step again.
     pub again: String,
+}
+
+impl Step {
+    /// Its words. Without any, its commands, or the first thing to do.
+    pub(crate) fn in_words(&self, between: &str) -> String {
+        let commands = self.commands.join(between);
+        let first =
+            self.parts.iter().flat_map(|part| [part.text.clone(), part.menu.join(" > "), part.commands.join(between)]);
+        [self.text.clone(), commands].into_iter().chain(first).find(|words| !words.is_empty()).unwrap_or_default()
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -132,23 +138,19 @@ struct Reading {
     plan: Plan,
     /// The line before belongs to a step, so words right after it do too.
     joined: bool,
-    /// The part of the step that the line before is in. None for the step's own words.
-    part: Option<Part>,
+    /// The line before is in the step's last part, and not in its own words.
+    in_part: bool,
 }
 
 impl Reading {
     fn line(&mut self, line: Line, indented: bool, after: &[&str]) {
         if let Line::Bullet(words) | Line::Words(words) = line
-            && let Some((part, said)) = part(words)
+            && let Some((what, said)) = part(words)
             && (indented || (self.joined && matches!(line, Line::Words(_))))
             && let Some(step) = self.last_step()
         {
-            match part {
-                Part::Menu => step.menu.push(said.to_string()),
-                Part::Wait => step.wait = said.to_string(),
-                Part::See => step.see.push(said.to_string()),
-            }
-            (self.joined, self.part) = (true, Some(part));
+            step.parts.push(Part::new(what, said));
+            (self.joined, self.in_part) = (true, true);
             return;
         }
         match line {
@@ -198,15 +200,10 @@ impl Reading {
 
     /// The step's last line goes on.
     fn go_on(&mut self, words: &str) {
-        let part = self.part;
+        let in_part = self.in_part;
         let Some(step) = self.last_step() else { return };
-        let line = match part {
-            None => Some(&mut step.text),
-            Some(Part::Menu) => step.menu.last_mut(),
-            Some(Part::Wait) => Some(&mut step.wait),
-            Some(Part::See) => step.see.last_mut(),
-        };
-        line.into_iter().for_each(|line| *line += &format!(" {words}"));
+        let line = step.parts.last_mut().filter(|_| in_part).map_or(&mut step.text, |part| &mut part.text);
+        *line += &format!(" {words}");
         self.joined = true;
     }
 
@@ -218,17 +215,21 @@ impl Reading {
 
     fn step(&mut self, words: &str) {
         self.last_section().steps.push(Step { text: words.to_string(), ..Step::default() });
-        (self.joined, self.part) = (true, None);
+        (self.joined, self.in_part) = (true, false);
     }
 
-    /// A block of code belongs to the step before it.
+    /// A block of code belongs to the step before it, or to the last thing to do in it.
     fn command(&mut self, code: &str) {
         let code = code.trim().to_string();
         if !code.is_empty() {
             if self.last_step().is_none() {
                 self.step("");
             }
-            self.last_step().into_iter().for_each(|step| step.commands.push(code.clone()));
+            let in_part = self.in_part;
+            if let Some(step) = self.last_step() {
+                let act = step.parts.last_mut().filter(|part| in_part && part.what == What::Do);
+                act.map_or(&mut step.commands, |part| &mut part.commands).push(code);
+            }
         }
         self.joined = false;
     }
@@ -254,8 +255,7 @@ impl Reading {
             section.steps = steps.into_iter().flat_map(|step| understood(step, asks)).collect();
             for step in &mut section.steps {
                 let words = step.text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
-                let words = if words.is_empty() { step.commands.join(" ") } else { words };
-                let words = if words.is_empty() { step.menu.join(" > ") } else { words };
+                let words = if words.is_empty() { step.in_words(" ") } else { words };
                 let words = if step.of > 1 { format!("{words} [{}]", step.note) } else { words };
                 let times = seen.entry(words.clone()).or_default();
                 *times += 1;

@@ -3,10 +3,10 @@ import * as api from "./api";
 import { PartDots } from "./dots";
 import { address } from "./lib/address";
 import { copyText } from "./lib/clipboard";
-import { answerable, copyResults, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
+import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
-import { StepBoxParts } from "./StepBoxParts";
+import { BoxCommands, StepBoxParts } from "./StepBoxParts";
 import { useKeys } from "./useKeys";
 import { Words } from "./Words";
 import "./styles/step-box.css";
@@ -37,8 +37,9 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
   const fix = checks && answerable(checks);
   const file = checks && (checks.note.markedPicture || checks.note.picture);
   const picture = checks && file ? address(checks, file) : "";
-  // The way through a menu takes the box's whole width, so the picture is small then.
-  const large = picture && !step?.menu.length;
+  // The way through a menu, and what to do beside its command, take the box's whole width. The picture is small then.
+  const large = picture && !step?.parts.some((part) => part.what === "menu" || part.what === "do");
+  const wait = step && onlyWait(step);
   const reply = draft ?? plan.answers[plan.on]?.text ?? "";
 
   function attempt(asked: Promise<unknown>) {
@@ -56,7 +57,7 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
     arrowleft: () => back && go(back.key),
     arrowright: () => step && after !== undefined && go(after),
   };
-  step?.commands.slice(0, 9).forEach((text, index) => (keys[index + 1] = () => command(text)));
+  if (step) commandsOf(step).slice(0, 9).forEach((text, index) => (keys[index + 1] = () => command(text)));
   if (step?.kind === "step") {
     keys.enter = () => answer({ verdict: "done" });
     keys.w = () => void attempt(writeOnStep());
@@ -91,11 +92,11 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
                 Note {step.turn} of {step.of}
               </b>
             )}
-            {step?.wait && (
+            {wait && (
               <span className="takes">
                 <PartDots kind="wait" small />
                 <span>
-                  <Words text={step.wait} />
+                  <Words text={wait.text} />
                 </span>
               </span>
             )}
@@ -106,24 +107,10 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
             </p>
             {step?.again && <small>{step.again}</small>}
             {copied && <small role="status">Copied. Paste it to Claude.</small>}
-            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} />}
+            {step && <StepBoxParts step={step} checks={checks} picture={large ? "" : picture} onCommand={command} />}
           </div>
           {step?.kind === "ask" && <Reply key={step.key} text={reply} onText={onDraft} onSend={said} />}
-          {step && step.commands.length > 0 && (
-            <div className={step.commands.length > 3 ? "commands many" : "commands"}>
-              {step.commands.slice(0, 9).map((text, index) => (
-                <button
-                  type="button"
-                  className={text.length < 18 ? "command short" : "command"}
-                  key={index}
-                  title={text}
-                  onClick={() => command(text)}
-                >
-                  <kbd>{index + 1}</kbd> <code>{text}</code>
-                </button>
-              ))}
-            </div>
-          )}
+          {step?.parts.length === 0 && <BoxCommands commands={step.commands} from={1} onCommand={command} />}
         </div>
       </div>
       <footer>

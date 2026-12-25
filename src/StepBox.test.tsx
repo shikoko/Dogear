@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NoteView } from "./api";
 import { NoteBox } from "./NoteBox";
 import type { Plan } from "./planApi";
-import { plan, step } from "./testPlan";
+import { menu, part, plan, step } from "./testPlan";
 
 const notes = vi.hoisted(() => ({ noteBox: vi.fn(), discardNote: vi.fn(), saveNote: vi.fn(), onNoteBox: vi.fn() }));
 vi.mock("./api", () => notes);
@@ -120,7 +120,12 @@ describe("the step you're on, over the app", () => {
   });
 
   it("shows the menu, the wait, what you should see and your note", async () => {
-    const walk = step("Walk", { menu: ["Tools", "Go To", "Bakery"], wait: "a minute", see: ["the door opens"], note: "bench", turn: 1, of: 2 });
+    const walk = step("Walk", {
+      parts: [menu("Tools", "Go To", "Bakery"), part("wait", "a minute"), part("see", "the door opens")],
+      note: "bench",
+      turn: 1,
+      of: 2,
+    });
     const note = { text: "The bench blocks the door", status: "check", fix: "Moved the bench", picture: "picture.png" };
     const checks = { project: "Lantern", id: "bench", folder: "C:\\bench", unreadable: "", note } as NoteView["checks"];
     await open({ on: "Walk", sections: [{ name: "", about: "", steps: [walk] }] }, { checks });
@@ -129,6 +134,15 @@ describe("the step you're on, over the app", () => {
     }
     expect(screen.getByText("Still wrong")).toBeTruthy();
     expect(screen.getAllByRole("img")).toHaveLength(1);
+  });
+
+  it("has the key of each command beside what it's for", async () => {
+    const parts = [part("do", "go to the well", ["go well"]), part("wait", "a minute"), part("do", "look"), part("do", "again", ["moon", "sun"])];
+    const user = await open({ on: "Walk", sections: [{ name: "", about: "", steps: [step("Walk", { commands: ["start"], parts })] }] });
+    const lines = [...document.querySelectorAll(".part")].map((it) => it.textContent);
+    expect(lines).toEqual(["1 start", "Go to the well2 go well", "Look", "Again3 moon4 sun"]);
+    await user.keyboard("3");
+    expect(writeText).toHaveBeenCalledWith("moon");
   });
 
   it("says when the plan is for another version of the app", async () => {

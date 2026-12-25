@@ -5,7 +5,7 @@ import type { Listed, Running } from "./api";
 import { stepsOf } from "./lib/plans";
 import type { Answer, Plan } from "./planApi";
 import { PlanPage } from "./PlanPage";
-import { plan, step } from "./testPlan";
+import { menu, part, plan, step } from "./testPlan";
 
 const api = vi.hoisted(() => ({
   answerStep: vi.fn(),
@@ -118,7 +118,10 @@ describe("a test plan", () => {
 
   it("shows the menu, the wait and what you should see on their own", () => {
     const words = "Run Tools > Rain > Try It. After some minutes it rains";
-    const long = step(words, { title: "Run Try It", menu: ["Tools", "Rain", "Try It"], wait: "some minutes", see: ["it rains", "`stat wet` says 1"] });
+    const long = step(words, {
+      title: "Run Try It",
+      parts: [menu("Tools", "Rain", "Try It"), part("wait", "some minutes"), part("see", "it rains"), part("see", "`stat wet` says 1")],
+    });
     open({ on: words, sections: [{ name: "Rain", about: "Before the shops open.", steps: [long] }] });
     expect(title()).toBe("Run Try It");
     expect(screen.getAllByRole("listitem").filter((it) => it.title).map((it) => it.title)).toEqual(["Tools", "Rain", "Try It"]);
@@ -129,6 +132,24 @@ describe("a test plan", () => {
     expect(screen.getByText("It rains")).toBeTruthy();
     expect(screen.getByText("stat wet").tagName).toBe("CODE");
     expect(button("Run Try It").title).toBe(words);
+  });
+
+  it("shows each thing to do with its command, in order", async () => {
+    const well = step("Draw water", {
+      parts: [part("do", "go to the well", ["go well"]), part("see", "the cat"), part("do", "lower the bucket"), part("do", "", ["moon full"])],
+    });
+    const user = open({ on: "Draw water", sections: [{ name: "", about: "", steps: [well] }] });
+    const lines = [...document.querySelectorAll(".step-parts > li")].map((it) => it.textContent);
+    expect(lines).toEqual(["Go to the wellgo well", "You should seeThe cat", "Lower the bucket", "Commandmoon full"]);
+    await user.click(button("Copy moon full"));
+    expect(writeText).toHaveBeenCalledWith("moon full");
+  });
+
+  it("keeps commands together if nothing says what each is for", () => {
+    const well = step("Go. It shines", { title: "Go", commands: ["go well", "moon full"], parts: [part("see", "It shines")] });
+    open({ on: "Go. It shines", sections: [{ name: "", about: "", steps: [well] }] });
+    expect(screen.getByRole("heading", { name: "Commands" }).parentElement?.querySelectorAll(".command")).toHaveLength(2);
+    expect(document.querySelectorAll(".command")).toHaveLength(2);
   });
 
   it("shows every note that a step checks, one after another", async () => {

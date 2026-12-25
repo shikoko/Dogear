@@ -147,8 +147,13 @@ steps, the commands, the points to stop at and the questions.
   wrong is an ordinary note, with `plan` and `step` in its `note.json`. An ordinary note made while testing says which step
   you were on too.
 - A step shows what it takes in the order it happens: the menu, the wait and what you should see. Bogdan chose this on
-  2026-12-24, over one row of keys and over stairs. An agent writes each on a line under the step (`Menu:`, `Wait:`, `See:`).
-  In a plan without those lines, a menu is still found in the step's words, and the step keeps its answer.
+  2026-12-24, over one row of keys and over stairs. An agent writes each on a line under the step (`Do:`, `Menu:`, `Wait:`,
+  `See:`), in the order they happen.
+- Each thing to do has its command under it, and beside it in the small box, which is too short for the other. Bogdan chose
+  this on 2026-12-25, over a command beside the words everywhere.
+- In a plan without those lines, a menu and what you should see are still found in the step's words, and the step keeps its
+  answer (`plan_parts.rs`). A sentence is only something to see if it starts like one ("It comes up full") and asks nothing
+  of you. Which command goes with which action can't be told, so they stay together.
 - A step that checks a note shows it, with Before and After, and answers it: Done closes it and Wrong sends it back, with a
   new picture beside the first. A step that checks several is one step for each, so that each gets its own answer.
 - Under the branch is a light for each step (`Lights.tsx`). The one under the pointer glows, as the marks beside

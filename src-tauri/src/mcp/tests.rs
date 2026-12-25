@@ -246,7 +246,7 @@ fn a_plan_is_told_which_notes_it_leaves_out() {
         "{said}"
     );
     assert!(
-        said.contains(&format!("what you changed for `{dog}` yet")) && said.contains("in \"Run Tools > Town"),
+        said.contains(&format!("what you changed for `{dog}` yet")) && said.contains("take \"Run Tools > Town"),
         "{said}"
     );
 

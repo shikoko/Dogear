@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import type { Listed, Running } from "./api";
+import { Commands } from "./Command";
 import { PartDots } from "./dots";
-import { capital } from "./lib/plans";
+import { capital, linesOf } from "./lib/plans";
 import { MenuPath } from "./MenuPath";
 import { NoteAtStep } from "./NoteAtStep";
-import type { Plan, Step } from "./planApi";
+import type { Part, Plan, Step } from "./planApi";
 import { Words } from "./Words";
 import "./styles/step-parts.css";
 
@@ -21,39 +22,61 @@ interface Props {
   onStep: (key: string) => void;
 }
 
-/** What a step takes, in the order it happens: the menu, the wait, what you should see, and your note about it. */
+/** What a step takes, in the order it happens: what to do, the wait, what you should see, and your note about it. */
 export function StepParts(props: Props) {
   const { step, checks } = props;
-  if (step.menu.length === 0 && !step.wait && step.see.length === 0 && !checks) return null;
+  if (step.parts.length === 0 && !checks) return null;
   return (
     <ol className="step-parts">
-      {step.menu.length > 0 && (
-        <Part kind="menu" name="In the menu">
-          <MenuPath menu={step.menu} />
-        </Part>
-      )}
-      {step.wait && (
-        <Part kind="wait" name="Wait">
-          <p>
-            <Words text={capital(step.wait)} />
-          </p>
-        </Part>
-      )}
-      {step.see.length > 0 && (
-        <Part kind="see" name="You should see">
-          {step.see.map((words, index) => (
-            <p key={index}>
-              <Words text={capital(words)} />
-            </p>
-          ))}
-        </Part>
-      )}
+      {step.parts.length > 0 && step.commands.length > 0 && <Run commands={step.commands} />}
+      {linesOf(step).map((line, index) => (
+        <Line key={index} line={line} />
+      ))}
       {checks && <NoteAtStep {...props} checks={checks} />}
     </ol>
   );
 }
 
-const Part = ({ kind, name, children }: { kind: "menu" | "wait" | "see"; name: string; children: ReactNode }) => (
+function Line({ line }: { line: Part[] }) {
+  const [{ what, text, menu, commands }] = line as [Part];
+  if (what === "menu") {
+    return (
+      <Named kind="menu" name="In the menu">
+        <MenuPath menu={menu} />
+      </Named>
+    );
+  }
+  if (what === "do") {
+    if (!text) return <Run commands={commands} />;
+    return (
+      <li className="do">
+        <PartDots kind={commands.length > 0 ? "run" : "do"} />
+        <p>
+          <Words text={capital(text)} />
+        </p>
+        <Commands commands={commands} />
+      </li>
+    );
+  }
+  return (
+    <Named kind={what} name={what === "wait" ? "Wait" : "You should see"}>
+      {line.map((part, index) => (
+        <p key={index}>
+          <Words text={capital(part.text)} />
+        </p>
+      ))}
+    </Named>
+  );
+}
+
+/** Commands that don't say what they're for. */
+const Run = ({ commands }: { commands: string[] }) => (
+  <Named kind="run" name={commands.length > 1 ? "Commands" : "Command"}>
+    <Commands commands={commands} />
+  </Named>
+);
+
+const Named = ({ kind, name, children }: { kind: "menu" | "run" | "wait" | "see"; name: string; children: ReactNode }) => (
   <li>
     <PartDots kind={kind} />
     <h2>
