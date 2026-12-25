@@ -1,0 +1,42 @@
+name: Speech model
+
+# Puts the speech model on GitHub, for Dogear to download when you turn on talking to the note box.
+# It's a release of its own, apart from Dogear's versions, and a pre-release, so that it's never the
+# latest one. It's made once: older versions of Dogear download it too, so it never changes. A new
+# model gets a new name, like speech-2.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - .github/speech-model/**
+      - .github/scripts/speech-model.sh
+      - .github/workflows/speech-model.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: speech-1
+      SUM: e2b93f5373d1a5334f5689276f54c45acc04f405bedc36ef956e1a67ba4a4a71
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish it, unless it's there
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
+            echo "::notice::$TAG is there already."
+            exit 0
+          fi
+          .github/scripts/speech-model.sh parakeet-v2.tar.gz
+          sha256sum --check --strict <<<"$SUM  parakeet-v2.tar.gz"
+          gh release create "$TAG" parakeet-v2.tar.gz \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "The speech model" \
+            --notes-file .github/speech-model/release.md

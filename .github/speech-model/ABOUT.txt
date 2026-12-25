@@ -1,0 +1,10 @@
+This is NVIDIA's speech model Parakeet TDT 0.6B V2, which turns spoken English into text:
+https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+
+NVIDIA shares it under the Creative Commons Attribution 4.0 licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+The sherpa-onnx project changed it to run on a computer's processor and made it smaller (int8):
+https://github.com/k2-fsa/sherpa-onnx
+
+Dogear downloads it when you turn speaking on, and deletes it when you turn it off. It runs on your own computer.
