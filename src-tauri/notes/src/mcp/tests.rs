@@ -35,9 +35,9 @@ impl Agent {
     /// Sends messages to a server on the same folder, and gives its answers.
     fn say(&self, messages: &[Value]) -> Vec<Value> {
         let server = Server::new(Store::new(self.folder.path().to_path_buf()));
-        tauri::async_runtime::block_on(async {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
             let (mine, its) = tokio::io::duplex(1 << 20);
-            let running = tauri::async_runtime::spawn(async move {
+            let running = tokio::spawn(async move {
                 if let Ok(running) = server.serve(tokio::io::split(its)).await {
                     let _ = running.waiting().await;
                 }

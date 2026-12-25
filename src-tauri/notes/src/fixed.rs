@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::moves::written;
 use crate::note::{Moved, Status};
-use crate::store::{Listed, Store, bin, write_whole};
+use crate::recycle::bin;
+use crate::store::{Listed, Store, write_whole};
 
 const FILE: &str = ".fixed.json";
 

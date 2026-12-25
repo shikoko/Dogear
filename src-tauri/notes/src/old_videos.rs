@@ -4,10 +4,10 @@
 use chrono::{DateTime, Local, TimeDelta};
 
 use crate::error::Result;
-use crate::fix_files::is_here;
+use crate::fix_files::{STILL_WRONG, is_here};
 use crate::note::{Note, Status};
-use crate::save::STILL_WRONG;
-use crate::store::{Store, bin, read, write};
+use crate::recycle::bin;
+use crate::store::{Store, read, write};
 
 const KEEP: TimeDelta = TimeDelta::days(7);
 

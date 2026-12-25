@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Local, TimeDelta};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::capture::{AFTER, Recorded, lock};
+use crate::capture::{AFTER, Recorded};
 use crate::error::{Error, Result};
 use crate::marks::Mark;
 use crate::pending::{JUST_ADDED, NOT_LISTED, PAUSED, Pending, View, cut_short};
@@ -19,6 +19,7 @@ use crate::state::{CHANGED, Dogear};
 use crate::step_box;
 use crate::target::{self, Target};
 use crate::told::{self, Told};
+use crate::turns::lock;
 use crate::windows;
 
 /// Tells the note box that it's about something new.

@@ -14,13 +14,14 @@ use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Plan, Step};
 use crate::plan_answers::{Answer, Answers, Verdict, answer_of, is_same, stands};
-use crate::store::{Listed, Store, bin, folder_name, folders, is_plain, read as read_note, write_whole};
+use crate::recycle::bin;
+use crate::store::{Listed, Store, folder_name, folders, is_plain, read as read_note, write_whole};
 
 /// The folder in a project's folder.
 const PLANS: &str = "plans";
 /// Tells an agent how to write one. It's beside the plans, and isn't one.
 const GUIDE: &str = "how-to-write-one";
-const GUIDE_WORDS: &str = include_str!("../../docs/test-plans.md");
+const GUIDE_WORDS: &str = include_str!("../../../docs/test-plans.md");
 /// A note made this long after you last did something with a plan isn't about it.
 const RECENT: Duration = Duration::from_secs(12 * 60 * 60);
 

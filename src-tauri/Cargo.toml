@@ -6,10 +6,13 @@ authors = ["shikoko"]
 license = "MIT"
 repository = "https://github.com/shikoko/Dogear"
 edition = "2024"
+# It isn't on crates.io, so it can use the crates beside it by their folder.
+publish = false
 
-# The setup window for Windows is a program of its own (setup/).
+# The setup window for Windows is a program of its own (setup/). The notes are apart from the app (notes/), as the
+# cloud copy uses them too.
 [workspace]
-members = ["setup"]
+members = ["notes", "setup"]
 
 [lib]
 name = "dogear_lib"
@@ -19,6 +22,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+dogear-notes = { path = "notes", features = ["app"] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
@@ -32,10 +36,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "serd
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 jpeg-encoder = { version = "0.7", features = ["simd"] }
 fast_image_resize = "5"
-trash = "5"
 base64 = "0.22"
-# Lets Claude work with the notes (mcp.rs): the official library for the Model Context Protocol.
-rmcp = { version = "3.17", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 
 [target.'cfg(windows)'.dependencies]
 # Records one window, and makes the MP4 with Windows own encoder (capture.rs, clip.rs).
@@ -45,8 +46,6 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Di
 
 [dev-dependencies]
 tempfile = "3"
-# Talks to the server in its tests (mcp/tests.rs).
-tokio = { version = "1", features = ["io-util"] }
 
 [lints.rust]
 # The two exceptions, allowed where they are: asking Windows which window is in front (target.rs), and

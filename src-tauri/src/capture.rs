@@ -2,7 +2,7 @@
 //! full-size one when asked.
 
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,8 +20,10 @@ use windows_capture::window::Window;
 
 use crate::error::{Error, Result};
 use crate::gpu::{Coming, Fetcher};
+use crate::marks::Still;
 use crate::pace::Pace;
 use crate::ring::{ClipFrame, Ring};
+use crate::turns::lock;
 
 /// Pictures a second in a clip: enough to see how something moved.
 pub const RATE: u32 = 30;
@@ -36,13 +38,6 @@ const TALLEST: u32 = 960;
 
 /// How many pictures can wait to be compressed. `Fetcher` never has more than this on their way.
 const WAITING: usize = 4;
-
-/// A full-size picture of the window.
-pub struct Still {
-    pub width: u32,
-    pub height: u32,
-    pub rgba: Vec<u8>,
-}
 
 /// The size a picture gets in a clip: within the limits, the same shape, and even, which
 /// video needs.
@@ -267,11 +262,6 @@ fn end(session: Option<Session>) {
         lock(&session.ring).end(Instant::now());
         let _ = session.control.stop();
     }
-}
-
-/// A lock that a panic elsewhere doesn't take the app down with.
-pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

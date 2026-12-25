@@ -5,7 +5,8 @@ use base64::prelude::BASE64_STANDARD;
 use fast_image_resize::Resizer;
 use jpeg_encoder::{ColorType, Encoder};
 
-use crate::capture::{Still, small_jpeg};
+use crate::capture::small_jpeg;
+use crate::marks::Still;
 use crate::state::Dogear;
 
 /// How wide and tall a picture in the strip can be, for a screen at twice the usual scaling.

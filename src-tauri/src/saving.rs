@@ -2,7 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use crate::capture::lock;
+use crate::turns::lock;
 
 #[derive(Default)]
 pub struct Saving {

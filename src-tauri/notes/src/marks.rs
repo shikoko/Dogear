@@ -3,7 +3,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::capture::Still;
+/// A full-size picture of a window.
+pub struct Still {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
 
 /// How wide the line and its dark edge are on a picture whose longest side is 1600. The note box draws them the same
 /// (`Marks.tsx`).

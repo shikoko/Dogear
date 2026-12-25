@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 
 use tauri::{AppHandle, Emitter};
 
-use crate::capture::{Recorder, lock};
+use crate::capture::Recorder;
 use crate::error::Result;
 use crate::note_box::Wanted;
 use crate::pending::Pending;
@@ -15,6 +15,7 @@ use crate::saving::Saving;
 use crate::settings::{self, Settings};
 use crate::store::Store;
 use crate::target::Target;
+use crate::turns::lock;
 use crate::updates::Updates;
 
 /// Sent to the windows when the settings, or what's being recorded, changed.

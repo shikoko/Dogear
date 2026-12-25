@@ -18,6 +18,7 @@ pub enum Error {
     Refused,
     #[error("The clip couldn't be made: {0}")]
     Clip(String),
+    #[cfg(feature = "app")]
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
 }

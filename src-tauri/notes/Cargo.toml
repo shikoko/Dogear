@@ -1,0 +1,42 @@
+[package]
+name = "dogear-notes"
+version = "0.1.0"
+description = "Dogear's notes and test plans: the files, and the tools an AI gets for them"
+authors = ["shikoko"]
+license = "MIT"
+repository = "https://github.com/shikoko/Dogear"
+edition = "2024"
+publish = false
+
+[features]
+# The app's own errors can be a window's too (error.rs).
+app = ["dep:tauri"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+base64 = "0.22"
+# Lets an AI work with the notes (mcp.rs): the official library for the Model Context Protocol.
+rmcp = { version = "3.17", default-features = false, features = ["base64", "macros", "server"] }
+tokio = { version = "1", features = ["io-util", "rt"] }
+tauri = { version = "2", default-features = false, optional = true }
+
+# In the cloud copy there's no Recycle Bin, and each question comes on its own (cloud/).
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+trash = "5"
+rmcp = { version = "3.17", default-features = false, features = ["transport-io"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
