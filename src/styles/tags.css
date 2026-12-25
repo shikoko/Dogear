@@ -21,6 +21,11 @@
   border-radius: 4px;
 }
 
+/* Only a picture, with as much room on both sides. */
+.tags > .only {
+  padding: 0 5px;
+}
+
 .tags > span {
   color: var(--text-secondary);
   background: var(--bg-raised);

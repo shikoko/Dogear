@@ -20,13 +20,6 @@ export const keyOf = (note: Listed) => `${note.project}/${note.id}`;
 export const shown = (notes: Listed[], { status, project }: Filter) =>
   notes.filter((it) => (!status || it.note.status === status) && (!project || it.project === project));
 
-/** Shown notes by group, leaving out the empty groups. */
-export function grouped(notes: Listed[]) {
-  return GROUPS.map((group) => ({ ...group, notes: notes.filter((it) => it.note.status === group.status) })).filter(
-    (group) => group.notes.length > 0,
-  );
-}
-
 /** Each project's new notes, leaving out the ones that can't be read. */
 export function newByProject(notes: Listed[]): [string, Listed[]][] {
   const found = new Map<string, Listed[]>();

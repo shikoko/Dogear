@@ -111,6 +111,8 @@ export interface Fixed {
   fixedAt: string;
   /** How many fixes it took. */
   tries: number;
+  /** Its kind (labels.ts), if it had one. */
+  kind?: string;
   /** Notes from before Dogear wrote this down don't have it all. */
   moved: Moved[];
 }
@@ -154,6 +156,11 @@ export interface Listed {
     /** You changed the note after Claude got it. */
     unread?: boolean;
     status: Status;
+    /** What's wrong, as one of a few words that are always the same, and which part of the app it's about (labels.ts). */
+    kind?: string;
+    part?: string;
+    /** You chose them yourself, so an AI leaves them as they are. */
+    yourLabels?: boolean;
     fix: string;
     /** The git branch the fix is on. */
     fixBranch?: string;
@@ -212,6 +219,10 @@ export const editNote = (note: Which, text: string) => invoke<void>("edit_note",
 export const addToNote = (note: Which, text: string) => invoke<void>("add_to_note", { ...which(note), text });
 /** Changes the addition with this number, from 0. No text removes it. */
 export const editAdded = (note: Which, at: number, text: string) => invoke<void>("edit_added", { ...which(note), at, text });
+/** With neither, it's up to Claude again. */
+export const labelNote = (note: Which, kind: string, part: string) => invoke<void>("label_note", { ...which(note), kind, part });
+/** Calls a part of the app something else in all of the project's notes. With the name of another part, they become one. */
+export const renamePart = (project: string, from: string, to: string) => invoke<void>("rename_part", { project, from, to });
 /** Takes back `closeNote` or `sendBack`. */
 export const checkAgain = (note: Which) => invoke<void>("check_again", which(note));
 export const deleteNote = (note: Which) => invoke<void>("delete_note", which(note));

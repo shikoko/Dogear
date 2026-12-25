@@ -66,7 +66,8 @@ second, a still in under 0.1 s, no border around the window, and an MP4 that pla
 **The look** is the one Bogdan chose on 2026-12-24, after using the app: `docs/look.jpg`, with a made-up game. It takes
 after Mathom: blue-black, told apart by shade and not by borders, with Google Sans, and JetBrains Mono for small capitals
 and numbers. Both fonts come with the app. The yellow of the folded corner is for what's chosen and what needs you. Each
-status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags.
+status has its own colour and a picture made of little lights (`dots.tsx`), and so do the **Image** and **Video** tags. The
+kinds of notes each have a picture, all in one blue.
 What's chosen has a bracket of yellow lights in its corners, and what's under the pointer a
 grey one (`pixels.css`). **Fixed** has a tint of green and **Still wrong** one of red, and both crumble into
 pixels on the left (`Verdict.tsx`). The buttons that copy for Claude, and the ones in the
@@ -96,7 +97,7 @@ goes, with Claude or waiting for you, is only counted for notes that Dogear saw 
 program of the same app, like the finished game, is suggested the same project when you add it.
 
 An open note has your sentence under the pictures, then what Claude changed, then the details in a group (`Details.tsx`):
-the app, when, the build, the level and the position. What isn't known has no row. A project nobody named, in an app that
+the app, when, the build and how smoothly it ran, then the place, what you looked at, the weather and the position. What isn't known has no row. A project nobody named, in an app that
 says where you are, is called what its window says, without what's in brackets at the end. `note.md` keeps the full title.
 
 **Changing a note after it's made.** Bogdan asked for it on 2026-12-24, and chose a pencil after the sentence, with **Add to
@@ -132,8 +133,8 @@ it goes, its answer is written down in each plan that has it. The step then show
 name of the note's folder, and that the note is deleted. An agent can send the plan again with that note in it.
 
 **A fixed note still counts once it's deleted.** Bogdan asked for statistics about them on 2026-12-25. `.fixed.json`, beside
-the projects' folders, has a few dates and numbers for each note you marked fixed: its project, when you made it, when it was
-fixed, how many tries it took, and when it went to Claude and came back. It never has your words or a picture, so what you
+the projects' folders, has a few dates and numbers for each note you marked fixed: its project, its kind, when you made it,
+when it was fixed, how many tries it took, and when it went to Claude and came back. It never has your words or a picture, so what you
 delete is gone. **Check again** takes a note out until it's fixed again. A note deleted before it's fixed isn't counted.
 
 `moved` in `note.json` says when the note went where (`moves.rs`). If Claude answers by writing the file itself, the file's
@@ -174,6 +175,28 @@ drawing on it. `note.json` has the marks as parts of the picture's width and hei
 The notebook shows the marked picture, and **Hide drawing** shows the clean one. Bogdan chose a smooth yellow line on
 2026-12-24, over one of little squares. There are only two shapes and no colours or text: the sentence is for the rest. The
 video isn't marked.
+
+**Labels, filters and sorting.** Bogdan asked for them on 2026-12-25, and chose two buttons over the list, over more in the
+sidebar and over a wall of pictures. A note has a `kind` and a `part` in `note.json`.
+
+- The kind is one of eight that are always the same: look, movement, behaviour, speed, crash, sound, text and idea
+  (`labels.rs`, `lib/labels.ts`). The part is what it's about in the app, like "Lamps", in the project's own words.
+- Dogear has no AI, so Claude adds both when it looks at the notes, over MCP (`label_notes`) or in `note.json`. An AI left
+  alone finds a new word each time. So `label_notes` only takes a part that the project has, and a new one has to be asked for
+  by name, in `new_parts`. "Street lamp" and "street-lamps" are the same part.
+- You can change them in the open note. Then `yourLabels` is set, and an AI leaves them as they are. With both taken away,
+  they're up to the AI again. A label isn't something you said, so changing it doesn't ask Claude to read the note again.
+- **Filter** has the kinds, the parts and what the app said, with how many notes each would show. Two of the same sort show
+  the notes with either, and a kind with a place shows those with both. The copy button only copies what's showing. The
+  filter is gone when Dogear opens again, as notes that are hidden for no reason you remember look lost.
+- **By status** puts the notes in other groups and in another order (`lib/arrange.ts`), and that is kept. By part, a pencil
+  renames one in all of its notes, and with another part's name the two become one.
+- What the app says in its live file is for filtering too (`lib/facts.ts`). A few names are known, like `area` and `weather`.
+  Any other short text shows under **More from the app**. Only what tells notes apart is offered: not a value that all notes
+  have, nor one that's different in nearly each of them.
+- By the time you press the shortcut, a stutter is over and the frame rate is fine again. So an app can say how long the
+  longest frame took (`longestFrameMs`), and the open note says how long it stood still.
+- The statistics keep the kind of a fixed note. They don't keep its part, as that's a word of yours or Claude's.
 
 **Test plans.** The agent that builds something also says what to test. Bogdan asked on 2026-12-24 for Dogear to keep hold
 of that, and chose a page in the notebook and a small box over the app. `docs/test-plans.md` tells an agent how to write a
@@ -243,8 +266,8 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
 - It works with any AI tool that takes MCP servers. What an AI has to know is in the server's own words: its instructions,
   and what it says about each tool. The instructions are under 2,048 characters, as some versions of Claude Code cut them
   there.
-- It has six tools: `list_notes`, `read_note`, `see_pictures` and `ready_to_check` for notes, and `send_plan` and
-  `read_results` for test plans. None of them can mark a note as fixed.
+- It has seven tools: `list_notes`, `label_notes`, `read_note`, `see_pictures` and `ready_to_check` for notes, and `send_plan`
+  and `read_results` for test plans. None of them can mark a note as fixed.
 - `read_note` moves a new note to With Claude, as copying it does.
 - `ready_to_check` takes as many notes as the AI has fixed, because one round had 57. Each is saved or refused by itself, and
   the AI is told which weren't saved and why.
@@ -306,7 +329,8 @@ Choices made on the way:
   keys of a shortcut that's in use, so Dogear passes them on while you choose one.
 - The shortcut once is an image, and pressed again it's a video, with the seconds before the first press. A third press goes
   back. A video note keeps its picture. The note box, the list and the open note have the same
-  tags, for what a note has: **Image**, **Video**, both, or none for one with only words. Fixed bins the clip, so its Video
+  tags, for what a note has: **Image**, **Video**, both, or none for one with only words. The list only shows their pictures, as
+  the kind is there in words. Fixed bins the clip, so its Video
   tag goes too.
 - A video goes on for 3 seconds after the shortcut, while you type. The game's Claude asked for that, and for 30 pictures a
   second instead of 12, to see how a dog runs.
@@ -401,6 +425,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Where the note box goes with two screens, and with screens scaled differently.
 - The notebook's own title bar: dragging it, its buttons, and resizing the window by its edges.
 - Dragging the window by Dogear's name.
+- Claude labelling a whole list of real notes: whether it keeps to a few parts, and whether they're the ones Bogdan would use.
 - Choosing and naming a project in the real app, and adding a finished game beside its editor.
 - Test plans in the real app, beyond what GitHub's Windows machine does: Alt+A over a full-screen game, the game back in
   front after a command is copied, and a plan that an agent writes while Dogear is open.

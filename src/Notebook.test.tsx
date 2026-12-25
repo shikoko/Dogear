@@ -188,9 +188,10 @@ describe("the notebook", () => {
   it("tags a note with what it has", async () => {
     const nothing = { picture: "", clip: "", frames: [], clipSeconds: 0 };
     await open(NEW, note("4", { ...nothing, text: "Too dark", picture: "picture.png" }), note("5", { ...nothing, text: "No sound" }));
-    expect(button(/The bench blocks the door/).textContent).toMatch(/Image.*Video/);
-    expect(button(/Too dark/).textContent).toMatch(/Image(?!.*Video)/);
-    expect(button(/No sound/).textContent).not.toMatch(/Image|Video/);
+    const has = (name: RegExp) => within(button(name)).queryAllByRole("img").map((it) => it.getAttribute("aria-label"));
+    expect(has(/The bench blocks the door/)).toEqual(["Image", "Video"]);
+    expect(has(/Too dark/)).toEqual(["Image"]);
+    expect(has(/No sound/)).toEqual([]);
     expect(document.querySelector(".open .tags")?.textContent).toBe("ImageVideo, 10s");
   });
 

@@ -109,3 +109,16 @@ export function NothingToCheck({ count, onClaude }: { count: number; onClaude: (
     </Empty>
   );
 }
+
+/** There are notes, but none with everything you look for. */
+export const NoneFit = ({ onAll }: { onAll: () => void }) => (
+  <Empty
+    mood="awake"
+    title="No note has all of that"
+    action={
+      <button type="button" className="pixel" onClick={onAll}>
+        <span className="caps">Show all the notes</span>
+      </button>
+    }
+  />
+);

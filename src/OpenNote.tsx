@@ -6,6 +6,7 @@ import { Details } from "./Details";
 import { CopyDots, StatusDots } from "./dots";
 import { UpdateFirst, WhereFixed } from "./FixVersion";
 import { BinIcon, FolderIcon, PlusIcon } from "./icons";
+import { Labels } from "./Labels";
 import { answered } from "./lib/checking";
 import { copyText } from "./lib/clipboard";
 import { forClaude } from "./lib/notes";
@@ -21,13 +22,15 @@ import "./styles/pixel-button.css";
 
 interface Props {
   listed: api.Listed;
+  /** The parts of the app that its project's notes are about. */
+  parts: string[];
   change: (asked: Promise<void>) => Promise<boolean>;
   /** The versions of the apps that are running. */
   running: api.Running[];
 }
 
 /** The note that's open: what you saw, what you said, and what to do next. */
-export function OpenNote({ listed, change, running }: Props) {
+export function OpenNote({ listed, parts, change, running }: Props) {
   const { note, unreadable } = listed;
   const [wrong, setWrong] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -75,7 +78,7 @@ export function OpenNote({ listed, change, running }: Props) {
             {edit && <ChangeButton what="what you said" onClick={() => setWriting("words")} />}
           </div>
         )}
-        {unreadable && <p role="alert">{unreadable}</p>}
+        {unreadable ? <p role="alert">{unreadable}</p> : <Labels listed={listed} parts={parts} change={change} />}
         <UpdateFirst listed={listed} apps={toCheck} />
         {note.problem && <p className="missing">{note.problem}</p>}
         <Tries listed={listed} edit={edit} />

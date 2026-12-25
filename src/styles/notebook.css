@@ -163,13 +163,25 @@ body.window-notebook,
 
 .words .tags {
   display: flex;
+  flex-wrap: wrap;
   margin: 7px 0 4px;
 }
 
 .words small {
+  display: flex;
+  gap: 7px;
   font-size: 13px;
+  line-height: 20px;
   font-weight: 400;
   color: var(--text-faint);
+}
+
+.words small .dots {
+  margin-top: 3.5px;
+}
+
+.words time {
+  white-space: nowrap;
 }
 
 .card[aria-current="true"] small {

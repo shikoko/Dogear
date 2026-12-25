@@ -92,8 +92,8 @@ const server = `http://127.0.0.1:${PORT}`;
 await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
 
 const app = await startSession(server, binary);
-const ask = (command) =>
-  app.executeAsync("const [command, done] = arguments; window.__TAURI_INTERNALS__.invoke(command).then(done, (error) => done({ error }));", [command]);
+const ask = (command, args = {}) =>
+  app.executeAsync("const [command, args, done] = arguments; window.__TAURI_INTERNALS__.invoke(command, args).then(done, (error) => done({ error }));", [command, args]);
 const project = join(notes, "Lantern");
 const folders = () => (existsSync(project) ? readdirSync(project) : []).filter((name) => name !== "plans").map((name) => join(project, name));
 const folder = () => folders()[0];
@@ -181,6 +181,21 @@ const steps = {
     if (text !== "The door is stuck again" || added[0]?.text !== "Only after loading" || !unread || !picture || !frames.length) {
       throw new Error(JSON.stringify(note(), null, 2));
     }
+  },
+  "lets an AI label the note, and lets you change that": async () => {
+    const ai = await startAi(binary, notes);
+    const labels = { note: basename(folder()), kind: "behaviour", part: "Doors" };
+    await ai.use("label_notes", { notes: [labels], new_parts: ["Doors"] });
+    await app.waitFor(".labels", { text: "Doors" });
+    await app.click(".labels button", "Change");
+    await app.click(".choose .chip", "Idea");
+    await until("Changing the kind", () => note().kind === "idea" && note().yourLabels);
+    await app.click(".choose button", "Done");
+    await ai.use("label_notes", { notes: [labels] });
+    await ask("rename_part", { project: "Lantern", from: "Doors", to: "Gates" });
+    await app.waitFor(".labels", { text: "Gates" });
+    if (note().kind !== "idea" || note().part !== "Gates") throw new Error(JSON.stringify(note(), null, 2));
+    await ai.stop();
   },
   "lets an AI read the note and answer it over MCP": async () => {
     const ai = await startAi(binary, notes);

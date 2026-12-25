@@ -3,6 +3,7 @@ import type { Listed } from "./api";
 import { CopyButton } from "./CopyButton";
 import { useNameOf } from "./useNameOf";
 import { appName, buildOf, dayAndTime, levelOf, positionOf } from "./lib/details";
+import { areaOf, framesOf, lookingAtOf, weatherOf } from "./lib/facts";
 import { KEPT_DAYS, keptUntil } from "./lib/notes";
 import "./styles/details.css";
 
@@ -28,7 +29,9 @@ export function Details({ listed }: { listed: Listed }) {
   const name = useNameOf()(listed.project);
   const [level, position, build] = [levelOf(note), positionOf(note), buildOf(note)];
   const until = keptUntil(note);
-  const few = !level && !position && !build && !note.branch && !until;
+  const [area, lookingAt, weather, frames] = [areaOf(note), lookingAtOf(note), weatherOf(note), framesOf(note)];
+  const there = level || area || lookingAt || weather || position;
+  const few = !there && !build && !frames && !note.branch && !until;
   return (
     <div className={few ? "details few" : "details"}>
       <dl>
@@ -41,13 +44,16 @@ export function Details({ listed }: { listed: Listed }) {
         <Row name={build ? "Build" : "Branch"} full={typeof note.place?.commit === "string" ? note.place.commit : undefined}>
           {(build || note.branch) && <code>{[build, note.branch].filter(Boolean).join(" on ")}</code>}
         </Row>
+        <Row name="Frames">{frames && <span className={frames.slow ? "slow" : undefined}>{frames.words}</span>}</Row>
         <Row name="Kept" full={`It goes to the Recycle Bin ${KEPT_DAYS} days after you marked it fixed.`}>
           {until && `Until ${until}`}
         </Row>
       </dl>
-      {(level || position) && (
+      {there && (
         <dl>
-          <Row name="Level">{level}</Row>
+          {area ? <Row name="Place">{area}</Row> : <Row name="Level">{level}</Row>}
+          <Row name="Looking at">{lookingAt}</Row>
+          <Row name="Weather">{weather}</Row>
           <Row name="Position">
             {position && (
               <>

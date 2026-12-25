@@ -1,0 +1,135 @@
+/* Something to choose, or something a note has, in a word or two. */
+.chips,
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 27px;
+  padding: 0 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--bg-raised);
+  border-radius: 4px;
+}
+
+/* As tall as its capitals, so that it has the same middle as a picture. The room is for letters like g. */
+.chip span,
+.chip em {
+  text-box: trim-both cap alphabetic;
+}
+
+.chip span {
+  overflow: hidden;
+  padding: 4px 0;
+  text-overflow: ellipsis;
+}
+
+.chip em {
+  font: 500 12px/1 var(--mono);
+  color: var(--text-muted);
+}
+
+.chip.quiet {
+  color: var(--text-muted);
+}
+
+.dots.let-go {
+  color: var(--text-faint);
+}
+
+.chip:hover .dots.let-go {
+  color: var(--text);
+}
+
+/* Many of them to choose from, over the list and in the open note. */
+.filters {
+  padding: 12px 12px 14px;
+  background: var(--bg-raised);
+}
+
+.filters section {
+  margin-bottom: 14px;
+}
+
+.filters h2,
+.list .filters h2,
+.body .filters h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.filters > :last-child {
+  margin-bottom: 0;
+}
+
+.filters .chip:not(.quiet) {
+  background: var(--bg-raised-hover);
+}
+
+.filters .chip:hover:enabled,
+.filters .chip[aria-pressed="true"] {
+  background: var(--bg-key-hover);
+}
+
+.filters .chip[aria-pressed="true"] em {
+  color: var(--accent);
+}
+
+.filters p,
+.body .filters p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* The open note's own, under what it says. */
+.labels {
+  align-items: center;
+  margin-top: 14px;
+}
+
+.labels .wait {
+  margin-right: 4px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.labels .dots.pencil {
+  color: var(--text-muted);
+}
+
+.filters.choose {
+  margin-top: 14px;
+  /* The note's buttons stay in sight, over the end of the window. */
+  scroll-margin-bottom: 90px;
+}
+
+.choose .another {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.choose input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  background: var(--bg-panel);
+  border-radius: 0;
+}
+
+/* On something as light as the button is elsewhere. */
+.choose .pixel {
+  --fill: var(--bg-raised-hover);
+}

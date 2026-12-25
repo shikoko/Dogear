@@ -10,8 +10,8 @@
 
 .details dl {
   display: grid;
-  /* As wide as "Position", so that the two groups line up when one is under the other. */
-  grid-template-columns: minmax(66px, auto) minmax(0, 1fr);
+  /* As wide as "Looking at", so that the two groups line up when one is under the other. */
+  grid-template-columns: minmax(82px, auto) minmax(0, 1fr);
   align-content: start;
   align-items: baseline;
   gap: 6px 12px;
@@ -40,6 +40,10 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--text-secondary);
+}
+
+.details .slow {
+  color: var(--danger-text);
 }
 
 .details code {
