@@ -11,7 +11,7 @@ import { fieldsOf } from "./lib/facts";
 import { partsOf } from "./lib/labels";
 import { type Filter, forClaude, keyOf, shown } from "./lib/notes";
 import { keyOf as planKey } from "./lib/plans";
-import { listedPlans, projectsOf, suggestedName } from "./lib/projects";
+import { projectsOf, suggestedName } from "./lib/projects";
 import { NoneFit, NoNotes } from "./NoNotes";
 import { NoteList } from "./NoteList";
 import { OpenNote } from "./OpenNote";
@@ -41,7 +41,7 @@ export function Notebook() {
   /** The notes answered in this round of checking. */
   const [done, setDone] = useState<string[]>([]);
   const [copied, setCopied] = useState<Copied | null>(null);
-  /** The plan that's showing: a project's newest if it has no name, and a new one if it has no project either. */
+  /** The plan that's showing. A new one if it has no project. */
   const [planned, setPlanned] = useState({ project: "", name: "" });
   const projects = now && notes && plans ? projectsOf(now.settings, notes, plans) : [];
   const [project, chooseProject] = useProject(projects);
@@ -79,13 +79,16 @@ export function Notebook() {
     <CopyNew notes={from} copied={copied} onCopy={(together) => void copyAll(together)} />
   );
 
-  function showPlan(project: string, name = "") {
+  function showPlan(project: string, name: string) {
     setPlanned({ project, name });
     setPage("plan");
   }
 
+  /** Opens the plan. It's the one you're testing from then on, so the small box over the app shows it too. */
   async function goOn(plan: Plan, step?: string) {
-    if (!step || (await change(goToStep(plan, step)))) showPlan(plan.project, plan.name);
+    const went = change(goToStep(plan, step ?? plan.on));
+    // The page starts at the step the plan is on.
+    if (!step || (await went)) showPlan(plan.project, plan.name);
   }
 
   function openOverall(page: Overall) {
@@ -145,10 +148,10 @@ export function Notebook() {
             notes={ofChosen(notes)}
             status={showing === "notes" ? status : undefined}
             onStatus={show}
-            plans={listedPlans(ofChosen(plans), planOn)}
+            plans={ofChosen(plans)}
             planOn={planOn}
-            onPlan={(it) => showPlan(it.project, it.name)}
-            onAddPlan={() => showPlan("")}
+            onPlan={(it) => void goOn(it)}
+            onAddPlan={() => showPlan("", "")}
           >
             {projects.length > 0 && (
               <ProjectSwitch
@@ -177,7 +180,7 @@ export function Notebook() {
             onCopy={(together) => void copyAll(together)}
             onStatus={show}
             onPlan={(it, step) => void goOn(it, step)}
-            onAddPlan={() => showPlan("")}
+            onAddPlan={() => showPlan("", "")}
             onStatistics={() => openOverall("statistics")}
           />
         )}
@@ -190,7 +193,7 @@ export function Notebook() {
             notes={notes}
             running={now.running}
             change={change}
-            onPlan={(it) => showPlan(it.project, it.name)}
+            onPlan={(it) => void goOn(it)}
             onNote={openNote}
           />
         )}
@@ -200,8 +203,8 @@ export function Notebook() {
             current={project?.folder ?? null}
             change={change}
             onAdded={(added) => {
-              if (project && project.folder !== added) chooseProject(added);
-              showPlan(added);
+              if (project && project.folder !== added.project) chooseProject(added.project);
+              showPlan(added.project, added.name);
             }}
           />
         )}

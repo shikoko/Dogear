@@ -22,6 +22,7 @@ pub mod plan_change;
 pub mod plan_check;
 mod plan_draft;
 mod plan_keys;
+pub mod plan_order;
 mod plan_parts;
 pub mod plan_results;
 mod plan_step;

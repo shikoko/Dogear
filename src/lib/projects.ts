@@ -2,7 +2,6 @@ import type { Listed, Settings } from "../api";
 import type { Plan } from "../planApi";
 import { appName } from "./details";
 import { inWords } from "./names";
-import { keyOf, left } from "./plans";
 
 export interface Project {
   /** Its folder's name, which never changes. */
@@ -36,14 +35,4 @@ export function suggestedName({ folder, name }: Project, notes: Listed[]): strin
   }
   const most = [...said].sort(([, a], [, b]) => b - a)[0]?.[0];
   return most ? inWords(most) : name;
-}
-
-/** How many plans the sidebar has room for. The page of each one has the others. */
-const ROOM = 3;
-
-/** The plans to list, the newest first: each project's newest, others with steps left, and the one that's open. */
-export function listedPlans(plans: Plan[], open: string | null): Plan[] {
-  const newest = plans.filter((plan, at) => plans.findIndex((it) => it.project === plan.project) === at);
-  const going = plans.filter((plan) => !newest.includes(plan) && left(plan) > 0).slice(0, Math.max(0, ROOM - newest.length));
-  return plans.filter((plan) => newest.includes(plan) || going.includes(plan) || keyOf(plan) === open);
 }

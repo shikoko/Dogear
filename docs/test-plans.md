@@ -14,11 +14,13 @@ In the `plans` folder of the project's own folder, beside the notes they give yo
 
     %USERPROFILE%\Dogear\<project>\plans\<name>.md
 
-Make the folder if it's missing. The plan that was changed last is the one they see.
+Make the folder if it's missing. They see every plan with something left to do, the newest first.
 
 - **Keep one plan for each branch.** Look in the folder first. If there's a plan with your branch in it, change that file,
   after a new build too. Don't start another one.
 - **Start a new file only for other work.** Name it after the branch, with `-` for `/`: `feature-rainy-evenings.md`.
+- **If you split a round of testing into several plans,** say in each title which part it is: `# Rainy evenings, part 2 of 5`.
+  They're tested in that order, and they can have the same branch. One plan with sections is usually enough.
 - **Give every step an `[id: …]`,** and it keeps its answer when you change its words or add a note to it. Take out the
   steps that don't matter any more, and add new ones.
 - Write to another name first, then move it over, so Dogear never reads half a file. Save it as UTF-8.

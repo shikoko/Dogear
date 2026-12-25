@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+use chrono::Local;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -51,6 +52,9 @@ pub struct Answer {
 pub(crate) struct Answers {
     /// The key of the step you went to. Empty for the first that's left.
     pub(crate) on: String,
+    /// When you last went to a step, or answered one.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) went: String,
     pub(crate) steps: BTreeMap<String, Answer>,
     /// The keys that answers had before the agent wrote their steps in another way, each with the one it has now.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -61,6 +65,10 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
+    pub(crate) fn go_to(&mut self, key: String) {
+        (self.on, self.went) = (key, Local::now().to_rfc3339());
+    }
+
     pub(crate) fn read(file: &Path) -> Result<Self> {
         let text = fs::read_to_string(file)?;
         Ok(serde_json::from_str(text.trim_start_matches('\u{feff}'))?)

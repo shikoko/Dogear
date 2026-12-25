@@ -141,3 +141,33 @@ test("the small box goes from step to step, and ties a note to one", async ({ pa
   await expect(page.locator(".what")).toBeHidden();
   expect(await copied(page)).toBe("weather rain");
 });
+
+for (const [width, height] of [[760, 480], [1100, 740]] as const) {
+  test(`all five parts of a round are in the sidebar at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const parts = [1, 2, 3, 4, 5].map((number) => ({
+      ...structuredClone(PLAN),
+      name: `part-${number}`,
+      title: `Rainy evenings by the well, part ${number} of 5`,
+      part: { number, of: 5 },
+    }));
+    const answers = Object.fromEntries(older.sections.flatMap((it) => it.steps).map((step) => [step.key, { verdict: "done" as const, told: true }]));
+    await openPage(page, { ...notebook, plans: [...parts, { ...older, title: "The bag", on: "", answers }] });
+    const sidebar = page.getByRole("navigation");
+    const plans = sidebar.getByRole("button", { name: /^\d\. Rainy evenings/ });
+    await expect(plans).toHaveText([1, 2, 3, 4, 5].map((number) => new RegExp(`^\\s*${number}\\. Rainy`)));
+    // The small box shows the one you open, too.
+    await plans.first().click();
+    await expect(plans.first()).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => last(page, "go_to_step")).toMatchObject({ name: "part-1" });
+    expect(await cutOff(page)).toEqual([]);
+
+    await expect(sidebar.getByRole("button", { name: /^The bag/ })).toBeHidden();
+    await sidebar.getByRole("button", { name: /^Finished/ }).click();
+    await sidebar.getByRole("button", { name: /^The bag/ }).click();
+    await expect(title(page)).toHaveText("That's the whole plan");
+    // The notes are still there, under all of them.
+    await sidebar.getByRole("button", { name: /^All \d/ }).click();
+    await expect(page.locator(".card").first()).toBeVisible();
+  });
+}

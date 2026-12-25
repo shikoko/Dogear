@@ -40,6 +40,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `preview.rs` | The pictures shown in the note box and the settings |
 | `plan.rs`, `plan_step.rs`, `plan_parts.rs`, `plan_check.rs` | Reads a test plan written in Markdown, what each step says and the menu in it, and tells an agent what's wrong with one |
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
+| `plan_order.rs`, `src/Sidebar.tsx` | The order of the plans, with the parts of one round together, and which one you're testing |
 | `plan_change.rs`, `plan_draft.rs` | Changes single steps of a plan for an agent, and leaves its other lines as they are |
 | `plan_keys.rs`, `plan_answers.rs` | Which step an answer belongs to, also after the agent wrote the step in another way |
 | `run_line.rs`, `runner.rs`, `run_now.rs`, `run_page.rs`, `src/RunCard.tsx`, `src/BoxRuns.tsx` | Runs a step's command when you press Run: what a `Run:` line may say, starting and stopping it, and its card |
@@ -88,8 +89,9 @@ if the cloud copy isn't copying. A shortcut that doesn't fit there isn't shown. 
 **The sidebar is about one project at a time,** with its test plans and its notes. Bogdan asked for that on 2026-12-24, and
 chose a switch at the top (`ProjectSwitch.tsx`) over every project under each other. The switch lists the others, with how
 many notes each has to check, and **All projects**. Dogear opens with the one you chose last. With only one project there's
-nothing to choose. The plans are listed by their titles: the newest, and older ones with steps left, three at most. The
-page of a plan has the rest.
+nothing to choose. The plans are listed by their titles, the newest first, and every one with something left to do or to
+tell Claude is there. Until 2026-12-25 there were three at most, and Bogdan's agent split a round of testing into five. The
+finished ones are folded away under **Finished**.
 
 **Dogear opens on Home** (`Home.tsx`), which shows the next thing to do. Bogdan asked for it on 2026-12-25, and chose one big
 picture over a page of equal tiles. It's the first note to check, as Claude's picture shows it fixed. With nothing to check,
@@ -236,13 +238,16 @@ steps, the commands, the points to stop at and the questions.
   the next one is written or the plan is sent again, and `was` in the file says what it was under. `send_plan` names the
   answers that a new plan lost, with the id that brings each back.
 - There's one plan for each branch, because an agent would otherwise write a new one for every build. Pasting a plan for a
-  branch that has one updates it. The sidebar has the project's newest plan, and the ones with steps left. Dogear never
-  deletes one by itself.
+  branch that has one updates it. Dogear never deletes one by itself.
+- An agent can split a round of testing into several plans. If their titles say which part each is ("part 2 of 5", "Part 2",
+  "2/5" or "2."), they're listed in that order, and one never takes the place of another (`plan_order.rs`).
 - After a new build only some steps open again: the ones with a new `[again: …]`, and a wrong one whose note Claude has set
   to `check`. They show what you said the last time, and in which version.
-- `Alt+A` shows the step you're on over the app, and closes it. The shortcut is only on while there's a plan with something
-  left to do, so its keys are yours the rest of the time. It shows a step over any app, but it only takes a picture of an
-  app on the list.
+- `Alt+A` shows the step you're on over the app, and closes it. It's from the plan you or your agent did something with last,
+  and opening one in the notebook counts. After a part it goes on with the next one. An older plan you left doesn't come
+  back by itself.
+- The shortcut is only on while there's a plan with something left to do, so its keys are yours the rest of the time. It
+  shows a step over any app, but it only takes a picture of an app on the list.
 - In the small box, **Enter** is Done, **W** is Wrong, and **1** to **9** copy a command and put the app back in front. What's
   wrong is an ordinary note, with `plan` and `step` in its `note.json`. An ordinary note made while testing says which step
   you were on too.

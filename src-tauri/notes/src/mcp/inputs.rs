@@ -138,7 +138,9 @@ pub struct FileToSend {
 pub struct SendPlan {
     /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
     pub project: String,
-    /// The whole plan, in Markdown, as this tool's description says.
+    /// The whole plan, in Markdown, as this tool's description says. If you split a round of testing into several plans, say
+    /// in each title which part it is, like `# Rainy evenings, part 2 of 5`: they're tested in that order, and can have the
+    /// same branch.
     pub plan: String,
 }
 

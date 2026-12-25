@@ -1,6 +1,7 @@
 use super::*;
 use crate::note::Note;
 use chrono::TimeZone;
+use std::time::Duration;
 
 const PLAN: &str =
     "# Rain\nBranch: feature/rain\nVersion: 0.4.12\n## Build\n- Pull\n- Build\n## Look\n- The bench: `go 1 2`\n";
@@ -102,38 +103,6 @@ fn a_note_that_isnt_waiting_for_an_answer_is_left_alone() {
     }
     assert_eq!(store.list().remove(0).note.status, Status::New);
     assert_eq!(store.plan("Town", "rain").unwrap().answers.len(), 2);
-}
-
-#[test]
-fn the_newest_plan_of_the_app_is_shown_until_its_results_are_copied() {
-    let (_folder, store) = store();
-    write_plan(&store, "Town", "old", PLAN, 90);
-    write_plan(&store, "Town", "rain", PLAN, 60);
-    write_plan(&store, "Garden", "weeds", "- Look", 30);
-    let live = |project| store.live_plan(project).map(|plan| plan.name);
-    assert_eq!(store.plans().iter().map(|plan| plan.name.as_str()).collect::<Vec<_>>(), ["weeds", "rain", "old"]);
-    assert_eq!((live(Some("Town")).unwrap(), live(None).unwrap()), ("rain".into(), "weeds".into()));
-    assert_eq!(store.testing("Town").unwrap().1.key, "pull");
-    assert!(store.testing("Elsewhere").is_none());
-
-    for key in ["pull", "build", "the bench"] {
-        store.answer_step("Town", "rain", key, Some((Verdict::Done, "")), true).unwrap();
-    }
-    assert_eq!(live(Some("Town")).unwrap(), "rain");
-    store.told_results("Town", "rain", &[]).unwrap();
-    assert_eq!(live(Some("Town")).unwrap(), "weeds");
-    store.answer_step("Garden", "weeds", "look", Some((Verdict::Done, "")), true).unwrap();
-    store.told_results("Garden", "weeds", &[]).unwrap();
-    assert!(live(None).is_none());
-}
-
-#[test]
-fn a_note_made_long_after_isnt_about_the_plan() {
-    let (_folder, store) = store();
-    write_plan(&store, "Town", "rain", PLAN, 60 * 13);
-    assert!(store.testing("Town").is_none());
-    store.answer_step("Town", "rain", "pull", Some((Verdict::Done, "")), true).unwrap();
-    assert_eq!(store.testing("Town").unwrap().1.key, "build");
 }
 
 #[test]

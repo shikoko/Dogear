@@ -88,7 +88,11 @@ fn in_words(ready: &[Ready], plans: &[ListedPlan]) -> String {
     for plan in plans {
         let (its, others): (Vec<&Ready>, _) = left.into_iter().partition(|note| is_its(plan, note));
         left = others;
-        let loose: Vec<_> = its.iter().filter(|note| !plan.plan.steps().any(|step| step.note == note.id)).collect();
+        // Another part of the same round can have it.
+        let has = |note: &Ready| {
+            plans.iter().any(|plan| is_its(plan, note) && plan.plan.steps().any(|step| step.note == note.id))
+        };
+        let loose: Vec<_> = its.iter().filter(|note| !has(note)).collect();
         if !loose.is_empty() {
             let _ = write!(
                 words,

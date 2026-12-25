@@ -147,3 +147,19 @@ fn an_agent_is_told_which_answers_a_plan_lost_and_how_to_keep_them() {
     let said = send("- Talk at the well [id: press [e] at the well]\n- The lamps go on [id: lamps]\n- Look");
     assert!(said.contains("0 of 3") && !said.contains("[id:"), "{said}");
 }
+
+#[test]
+fn a_note_that_another_part_has_isnt_missing() {
+    let mut agent = Agent::new();
+    let [bench, lamp] = ["The bench", "The lamp"].map(|text| agent.note("Town", text, 0.0));
+    let send = |part: u32, steps: &str| {
+        let plan = format!("# Rain, part {part} of 2\nBranch: rain\n\n{steps}\n");
+        agent.call("send_plan", json!({ "project": "Town", "plan": plan }))
+    };
+    let is_gone = format!("- The bench is gone [note: {}]", bench.strip_prefix("Town/").unwrap());
+    assert!(send(1, &is_gone).0 && send(2, "- Look up").0);
+    assert_eq!(agent.store.plans().len(), 2);
+    let fixed = |note: &str| json!({ "note": note, "fix": "Moved.", "why_no_after": "It's a sound." });
+    let (worked, said) = agent.ready(&[fixed(&bench), fixed(&lamp)], "rain");
+    assert!(worked && said.contains("the-lamp]`") && !said.contains("the-bench]`"), "{said}");
+}
