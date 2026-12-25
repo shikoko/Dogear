@@ -98,8 +98,10 @@ pub struct View {
     back: bool,
     /// You can hold a key and talk.
     pub talk: bool,
-    /// The version of the app in front, if it's another one than the plan is for.
-    pub other_version: String,
+    /// The version of the plan's app, in its own words, if that's in front and says it.
+    pub version: String,
+    /// Shows the step from any app. Empty if there's no such shortcut, or nothing left to do in the plan.
+    pub plan_shortcut: String,
     /// The plan, while its step is what's showing.
     pub plan: Option<ListedPlan>,
     /// The note that the step checks.
@@ -158,7 +160,8 @@ impl Pending {
             step: self.step.as_ref().filter(|step| step.wrong).map(|step| step.place.clone()).unwrap_or_default(),
             back: self.step.as_ref().is_some_and(|step| step.shown),
             talk: false,
-            other_version: String::new(),
+            version: String::new(),
+            plan_shortcut: String::new(),
             plan: None,
             checks: None,
             running: Vec::new(),

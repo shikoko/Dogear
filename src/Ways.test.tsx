@@ -32,7 +32,7 @@ function open(it: Plan) {
 }
 function openBox(it: Plan) {
   render(
-    <StepBox plan={it} checks={null} otherVersion="" running={[]} draft={undefined} fresh onDraft={vi.fn()} onChanged={async () => {}} onClose={vi.fn()} />,
+    <StepBox plan={it} checks={null} version="" shortcut="Alt+A" running={[]} draft={undefined} fresh onDraft={vi.fn()} onChanged={async () => {}} onClose={vi.fn()} />,
   );
   return userEvent.setup();
 }

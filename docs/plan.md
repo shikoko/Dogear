@@ -33,7 +33,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `edit.rs`, `src/Additions.tsx`, `src/WordsBox.tsx` | Changing what you said in a note after it's made, and adding to it |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
-| `running.rs`, `there.rs`, `src/TakeMeThere.tsx`, `src/lib/there.ts` | The apps that are running and say something about themselves, and **Take me there**, which asks one to put you back where you made a note |
+| `running.rs`, `there.rs`, `src/TakeMeThere.tsx`, `src/lib/there.ts` | The apps that are running and say something about themselves, and **Go there**, which asks one to put you back where you made a note |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
@@ -166,25 +166,26 @@ tail when it's your turn, and smiles when you just copied your notes. Bogdan cho
 over the way a note goes. It only moves while Dogear is the window you're using, so it takes nothing from a game
 (`Dog.tsx`, with the drawings in `dogPictures.ts`).
 
-**Take me there puts you back where you made a note.** Bogdan said yes to it on 2026-12-25, to check fixes in the game without
+**Go there puts you back where you made a note.** Bogdan said yes to it on 2026-12-25, to check fixes in the game without
 looking for the spot again. The button is in **Check this**, in an open note, at a step that checks a note, and in the small
 box, always with **T**.
 
 - Dogear can't move anything in an app. It writes the note's place in a file beside the app's live file, and the app says in
   its live file how it went (`there.rs`). `docs/telling-dogear.md` says what an app has to do, and has no names of one game.
-- The button only shows while a build is running whose live file says it can (`takesYouThere`). Otherwise there's **Copy the
-  way there**, if the app gave its command. A note without a place has neither.
+- The button only shows while a build is running whose live file says it can (`takesYouThere`). Otherwise there's **Copy
+  spot**, if the app gave its command. A note without a place has neither.
 - Feast of the Forgotten brings back the spot, the view and the weather. It leaves the time of day alone, as setting the clock
   would change the saved story. So Dogear never says that the time comes back.
 - A step whose own command starts with `go ` has the button too. Bogdan asked for it on 2026-12-25. A note that the step
   checks goes first, with everything the app said about its place. The command is sent as `goThere` with nothing else, so
-  the weather stays as it is (`wayAt` in `lib/there.ts`). It has no **Copy the way there**, as the command has its own button.
+  the weather stays as it is (`wayAt` in `lib/there.ts`). It has no **Copy spot**, as the command has its own button.
 - Only you can press it, as it moves you in a game you may be playing. There's no MCP tool for it.
 - An app that doesn't answer in 5 seconds isn't waited for, and Dogear takes its file away, so that nothing moves you later.
 - The app's window comes to the front afterwards. For a note it's the one where you made it. For a step it's the one that's
   recorded, or else the one of your newest note, as Unreal's editor has a bigger window than the game that runs in it.
-- In the small box the button says **Go there**, as all the keys have to fit on one line. So it does at a step in the
-  notebook, unless the window is wide.
+- The button has the same name everywhere. The small box has all its keys on one line, so it's a short one. It was **Take
+  me there** in the notebook until 2026-12-25, when Bogdan asked for one name.
+- Until the app answers, a turning light takes the place of the button's picture, and of its key in the small box.
 
 **A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
 `fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
@@ -273,6 +274,9 @@ steps, the commands, the points to stop at and the questions.
 - `Alt+A` shows the step you're on over the app, and closes it. It's from the plan you or your agent did something with last,
   and opening one in the notebook counts. After a part it goes on with the next one. An older plan you left doesn't come
   back by itself.
+- A click in the app takes the keyboard from the small box, and the box stays where it is. Bogdan pressed its keys then, and
+  nothing happened. Now it dims them and says "Alt+A to use the keys", and pressing that once gives the keyboard back. It
+  only closes the box if the box has the keyboard. While you type a note there, it's the note's shortcut (`NoKeys.tsx`).
 - The shortcut is only on while there's a plan with something left to do, so its keys are yours the rest of the time. It
   shows a step over any app, but it only takes a picture of an app on the list.
 - In the small box, **Enter** is Done, **W** is Wrong, and **1** to **9** copy a command and put the app back in front. What's
@@ -302,8 +306,9 @@ steps, the commands, the points to stop at and the questions.
 - Under the branch is a light for each step (`Lights.tsx`). The one under the pointer glows, as the marks beside
   Tributary's list do, a card says which step it is, and a click opens it.
 - At a stop, Enter copies the results. Only **G** goes on, so holding Enter down can't run past it.
-- `Version:` in the plan is the version to test. The small box says so if the app in front tells Dogear another one, and
-  the page does if an older one is running.
+- `Version:` in the plan is the version to test. The small box says so if the plan's app is in front and
+  tells Dogear an older one, and the page does if an older one is running. A newer build of the same version, like
+  0.5.66.28 for 0.5.66, is fine.
 
 **A step's command can run from Dogear,** and Claude gets what it printed. Bogdan chose this from drawings on 2026-12-25, so
 that a build error never has to be copied again.
@@ -518,7 +523,7 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.
 - The seconds after the shortcut, in the real app.
-- Take me there with Feast of the Forgotten, also from the small box, and with the game in full screen. The game's side is
+- Go there with Feast of the Forgotten, also from the small box, and with the game in full screen. The game's side is
   built, and hasn't been tried in the running game either. On GitHub's Windows machine the test itself plays the app, with a
   small window that's minimized.
 - How long a clip takes to save when the window changed its size in it, now that it resizes faster. It was about 20 seconds

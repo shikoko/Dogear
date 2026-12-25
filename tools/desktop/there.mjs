@@ -1,4 +1,4 @@
-// Take me there in the real app. The window that's recorded can't move you anywhere, so this plays its part: it says
+// Go there in the real app. The window that's recorded can't move you anywhere, so this plays its part: it says
 // where you are, and answers Dogear as docs/telling-dogear.md asks an app to. run.mjs runs these steps between its own.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

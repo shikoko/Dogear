@@ -49,7 +49,8 @@ async function open(rest: Partial<Plan> = {}, box: Partial<NoteView> = {}) {
     step: "",
     back: false,
   talk: false,
-    otherVersion: "",
+    version: "",
+    planShortcut: "Alt+A",
     plan: plan(rest),
     checks: null,
     running: [],
@@ -154,11 +155,30 @@ describe("the step you're on, over the app", () => {
     const user = await open({ on: "The bench" }, { checks, running: [{ project: "Lantern", version: "", takesYouThere: true }] });
     await user.keyboard("t");
     expect((await screen.findByRole("alert")).textContent).toBe("Lantern didn't answer.");
+    expect(screen.getByRole("button", { name: "T Go there" }).getAttribute("aria-busy")).toBe("false");
     expect(notes.discardNote).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "T Go there" }));
     await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
     expect(notes.takeMeThere).toHaveBeenLastCalledWith({ project: "Lantern", id: "bench" });
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("shows that it's going there until the app answers, and asks only once", async () => {
+    let fail: (why: string) => void = () => {};
+    notes.takeMeTo.mockReturnValueOnce(new Promise((_done, failed) => (fail = failed)));
+    const walk = { on: "Walk", sections: [{ name: "", about: "", steps: [step("Walk", { commands: ["go 4 5 6"] })] }] };
+    const user = await open(walk, { running: [{ project: "Lantern", version: "", takesYouThere: true }] });
+    await user.keyboard("tt");
+    const there = screen.getByRole("button", { name: "Go there" });
+    expect(there.getAttribute("aria-busy")).toBe("true");
+    expect(there.querySelector(".turning")).toBeTruthy();
+    expect(notes.takeMeTo).toHaveBeenCalledTimes(1);
+    fail("Lantern didn't answer.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Lantern didn't answer.");
+    // Trying again takes the reason away.
+    await user.keyboard("t");
+    expect(notes.takeMeTo).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
   });
 
   it("takes you where the step's command goes", async () => {
@@ -180,9 +200,14 @@ describe("the step you're on, over the app", () => {
     expect(notes.takeMeThere).not.toHaveBeenCalled();
   });
 
-  it("says when the plan is for another version of the app", async () => {
-    await open({}, { otherVersion: "0.4.11" });
+  it("says when the app is older than the plan", async () => {
+    await open({}, { version: "0.4.11" });
     expect(screen.getByRole("alert").textContent).toBe("This is 0.4.11, and the plan is for 0.4.12.");
+  });
+
+  it.each(["0.4.12", "0.4.12.28", "0.5", "nightly", ""])("says nothing when the app is %j", async (version) => {
+    await open({}, { version });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("has a key for the first nine commands", async () => {

@@ -96,7 +96,8 @@ export function NoteBox() {
           key={`${planKey(note.plan)}/${note.plan.on}`}
           plan={note.plan}
           checks={note.checks}
-          otherVersion={note.otherVersion}
+          version={note.version}
+          shortcut={note.planShortcut}
           running={note.running}
           draft={draftAt(drafts, stepsOf(note.plan).find((it) => it.key === note.plan?.on))}
           onDraft={(text) => setDrafts({ ...drafts, [note.plan?.on ?? ""]: text })}
@@ -230,6 +231,7 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
         </div>
       )}
       <Foot
+        shortcut={note.shortcut}
         problem={problem || talk.problem || note.problem}
         enter="Save"
         instead={letGo || undefined}

@@ -218,7 +218,7 @@ impl Server {
     ///   `Do:` is one action, `Menu:` the way through a menu, `Wait:` how long it takes, and `See:` one thing to
     ///   see.
     /// - A command goes between backticks at the end of the step or the `Do:` it's for. With a `[note: …]`, or a command
-    ///   that starts with `go `, the step has Take me there if the app can.
+    ///   that starts with `go `, the step has Go there if the app can.
     /// - `Run:` is a command for a terminal in the project's folder, without backticks. It has to end by itself. They run
     ///   it, and `read_results` has its errors.
     /// - `Ask:` is a yes or no question about the step. `If yes:` or `If no:` starts a step only for that answer.

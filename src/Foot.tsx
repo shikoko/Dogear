@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
+import { NoKeys } from "./NoKeys";
 
 interface Props {
+  /** What gives the box the keyboard back. */
+  shortcut: string;
   problem: string;
   /** What Enter does. */
   enter: string;
@@ -11,10 +14,11 @@ interface Props {
 }
 
 /** The keys at the bottom of the note box, and what's wrong. */
-export function Foot({ problem, enter, instead, escape = "Close", children }: Props) {
+export function Foot({ shortcut, problem, enter, instead, escape = "Close", children }: Props) {
   return (
     <footer>
       {problem && <span role="alert">{problem}</span>}
+      <NoKeys shortcut={shortcut} />
       <span>
         {instead ?? (
           <>

@@ -72,7 +72,9 @@ fn pressed_in(
 ) -> Result<()> {
     let ours = front.as_ref().is_some_and(|front| front.pid == std::process::id());
     let step_showing = lock(&dogear.pending).as_ref().is_some_and(|pending| pending.reading);
-    if step_showing && ours && wanted == Wanted::Plan {
+    // Without the keyboard it's given that instead. Another window of Dogear's can have it.
+    let has_keys = front.as_ref().is_some_and(|front| windows::is_note(app, front.hwnd));
+    if step_showing && has_keys && wanted == Wanted::Plan {
         discard(app);
         return Ok(());
     }

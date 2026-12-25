@@ -1,4 +1,4 @@
-//! Take me there: asks an app to put you back where you made a note, or where a step of a test plan is tested. The app
+//! Go there: asks an app to put you back where you made a note, or where a step of a test plan is tested. The app
 //! says in its live file that it can, Dogear writes the place beside that file, and the app says in its live file how it
 //! went. `docs/telling-dogear.md` describes it.
 //!

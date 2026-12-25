@@ -27,7 +27,7 @@ async function tooNarrow(page: Page) {
 test("the way back to a note's spot has room beside the answers", async ({ page }) => {
   await openPage(page, notebook);
   await page.getByRole("button", { name: /^Check this/ }).click();
-  const there = page.getByRole("button", { name: "Take me there" });
+  const there = page.getByRole("button", { name: "Go there" });
   await there.click();
   await page.keyboard.press("t");
   await expect.poll(() => asked(page)).toEqual([3, 3].map((id) => ({ project: "The Garden of Forgotten Things", id: `${id}` })));
@@ -48,7 +48,7 @@ test("the way back to a note's spot has room beside the answers", async ({ page 
 test("the way back is in an open note too", async ({ page }) => {
   await openPage(page, notebook);
   await page.getByRole("navigation").getByRole("button", { name: /^All \d/ }).click();
-  for (const [note, button] of [[/The bench blocks the door/, "Copy the way there"], [/Too dark by the well/, "Take me there"]] as const) {
+  for (const [note, button] of [[/The bench blocks the door/, "Copy spot"], [/Too dark by the well/, "Go there"]] as const) {
     await page.getByRole("button", { name: note }).click();
     await expect(page.getByRole("button", { name: button })).toBeVisible();
     expect(await tooNarrow(page)).toEqual([]);
@@ -60,7 +60,7 @@ test("the way back has room in a test plan", async ({ page }) => {
   const notes = NOTES.map((it) => (it.id === "1" ? { ...it, note: { ...it.note, ...fix } } : it));
   await openPage(page, { ...notebook, notes, plans: [{ ...PLAN, on: "too dark by the well, before" }] });
   await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).click();
-  const there = page.getByRole("button", { name: "Copy the way there" });
+  const there = page.getByRole("button", { name: "Copy spot" });
   await expect(there).toBeVisible();
   expect(await tooNarrow(page)).toEqual([]);
   await page.keyboard.press("Enter");
@@ -85,7 +85,7 @@ test("a step's own command has the way there too, with room for it", async ({ pa
   const overview = { ...OVERVIEW, running: [lantern] };
   await openPage(page, { ...notebook, overview, plans: [{ ...AT_THE_WELL, on: STEPS["that asks"].key }] });
   await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).click();
-  const there = page.getByRole("button", { name: "Take me there" });
+  const there = page.getByRole("button", { name: "Go there" });
   const words = page.getByRole("heading", { level: 1 });
   for (const { text } of Object.values(STEPS)) {
     await expect(words).toHaveText(text);
@@ -117,8 +117,7 @@ test("the way there says so in a window of the usual size", async ({ page }) => 
     const overview = { ...OVERVIEW, running: [{ ...lantern, takesYouThere }] };
     await openPage(page, { ...notebook, overview, notes: checks, plans: [{ ...PLAN, on: "too dark by the well, before" }] });
     await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).click();
-    await expect(page.locator(".there .short")).toHaveText(words);
-    await expect(page.locator(".there .short")).toBeVisible();
+    await expect(page.locator(".there").getByText(words)).toBeVisible();
     expect(await crowded(page)).toBe(0);
   }
 });
