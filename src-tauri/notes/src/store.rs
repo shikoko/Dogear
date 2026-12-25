@@ -97,7 +97,7 @@ pub(crate) fn change_in(folder: &Path, change: impl FnOnce(&mut Note)) -> Result
 }
 
 /// It's Claude's now, and note.md asks for what this version of Dogear asks for.
-fn to_claude(note: &mut Note) {
+pub(crate) fn to_claude(note: &mut Note) {
     note.status = Status::Claude;
     note.unread = false;
     note.asked_for_video = note.wants_video();
@@ -290,7 +290,7 @@ fn listed(project: &str, id: String, folder: PathBuf) -> Option<Listed> {
 }
 
 /// A name of a file or a folder, and not a way out of the one it's in.
-pub(crate) fn is_plain(name: &str) -> bool {
+pub fn is_plain(name: &str) -> bool {
     let mut parts = Path::new(name).components();
     matches!((parts.next(), parts.next()), (Some(Component::Normal(_)), None))
 }

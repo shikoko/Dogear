@@ -116,7 +116,8 @@ pub fn start(text: &str) -> String {
     line.chars().take(START).chain(['…']).collect()
 }
 
-pub fn note(listed: &Listed) -> String {
+/// `files` is what to say instead of the folder, if the AI can't open it.
+pub fn note(listed: &Listed, files: Option<String>) -> String {
     let note = &listed.note;
     if !listed.unreadable.is_empty() {
         let (name, folder) = (name(listed), listed.folder.display());
@@ -125,7 +126,8 @@ pub fn note(listed: &Listed) -> String {
             listed.unreadable
         );
     }
-    let mut page = format!("Note: `{}`\nFolder: `{}`\n", name(listed), listed.folder.display());
+    let files = files.unwrap_or_else(|| format!("Folder: `{}`", listed.folder.display()));
+    let mut page = format!("Note: `{}`\n{files}\n", name(listed));
     let pictures = pictures::names(note);
     if !pictures.is_empty() {
         let _ = writeln!(page, "Pictures for `see_pictures`: {}", pictures.join(", "));

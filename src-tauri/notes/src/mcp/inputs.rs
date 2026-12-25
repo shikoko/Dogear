@@ -60,6 +60,32 @@ pub struct SeePictures {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+pub struct GetFiles {
+    /// The note's name as `list_notes` gives it, or the path that `read_results` gives.
+    pub note: String,
+    /// The names of the files, as `read_note` gives them. Leave it out for all of them.
+    #[serde(default)]
+    pub files: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct SendFiles {
+    /// Every picture and video you want to send, once each.
+    pub files: Vec<FileToSend>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars", inline)]
+pub struct FileToSend {
+    /// Its name, with the ending: `.png`, `.jpg`, `.webp`, `.mp4` or `.webm`.
+    pub name: String,
+    /// Its exact size in bytes, as `wc -c` says it. 50 MB at most.
+    pub size: u64,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct SendPlan {
     /// The project's name in Dogear, as `list_notes` gives it before the note's own name.
     pub project: String,

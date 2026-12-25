@@ -3,6 +3,7 @@
 
 mod after;
 mod answer;
+pub mod done;
 pub mod edit;
 pub mod error;
 pub mod fix_files;

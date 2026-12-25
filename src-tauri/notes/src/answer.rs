@@ -4,12 +4,15 @@
 use std::fs;
 use std::path::Path;
 
+use serde::{Deserialize, Serialize};
+
 use crate::after::{self, Kind};
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::store::{Store, change_in, read};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Answer {
     pub fix: String,
     pub branch: String,
@@ -114,9 +117,9 @@ impl Draft {
     fn copy(from: &Path, folder: &Path, kind: Kind) -> Result<Self> {
         let name = kind.name();
         // Not a name that begins with "fix": the notebook would take it for the video.
-        let draft = folder.join(format!("after-{}-{name}.tmp", std::process::id()));
+        let draft = folder.join(format!("after-{}-{name}.tmp", program()));
         let this = Self { draft, name, kept: false };
-        fs::copy(from, &this.draft)?;
+        copy(from, &this.draft)?;
         Ok(this)
     }
 
@@ -127,6 +130,31 @@ impl Draft {
         self.kept = true;
         Ok(self.name.clone())
     }
+}
+
+/// Two programs can be at the same note.
+#[cfg(not(target_family = "wasm"))]
+fn program() -> u32 {
+    std::process::id()
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    fs::copy(from, to)?;
+    Ok(())
+}
+
+/// In the cloud copy there's only this one.
+#[cfg(target_family = "wasm")]
+fn program() -> u32 {
+    0
+}
+
+/// There the file is in memory, and there's no room for it twice.
+#[cfg(target_family = "wasm")]
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    fs::hard_link(from, to)?;
+    Ok(())
 }
 
 impl Drop for Draft {

@@ -4,9 +4,11 @@
 //! it, and it uses no AI of its own.
 
 mod asked;
+pub mod cloud;
+mod cloud_words;
 mod inputs;
 mod pages;
-mod pictures;
+pub mod pictures;
 mod ready;
 mod testing;
 
@@ -17,8 +19,10 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use chrono::Local;
 #[cfg(not(target_family = "wasm"))]
 use rmcp::ServiceExt;
+use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::service::RequestContext;
@@ -27,8 +31,11 @@ use rmcp::transport::stdio;
 use rmcp::{RoleServer, ServerHandler, tool, tool_handler, tool_router};
 
 pub use asked::Asked;
+use cloud::Cloud;
+use cloud_words::{change_tools, in_the_cloud};
 use inputs::{ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
 
+use crate::done::{Done, Seen};
 use crate::error::{self, Error};
 use crate::note::Status;
 use crate::settings;
@@ -62,6 +69,9 @@ const VERSION: &str = match option_env!("DOGEAR_VERSION") {
 #[derive(Clone)]
 pub struct Server {
     store: Arc<Store>,
+    tools: ToolRouter<Self>,
+    /// None on the person's own computer.
+    cloud: Option<Arc<Cloud>>,
 }
 
 /// Errors go to the AI in words, so that it can do better.
@@ -72,7 +82,12 @@ fn in_words<T>(result: error::Result<T>) -> Result<T, String> {
 #[tool_router]
 impl Server {
     pub fn new(store: Store) -> Self {
-        Self { store: Arc::new(store) }
+        Self { store: Arc::new(store), tools: Self::tool_router(), cloud: None }
+    }
+
+    fn in_the_cloud(store: Store, cloud: Arc<Cloud>) -> Self {
+        let tools = change_tools(Self::tool_router()) + Self::cloud_tools();
+        Self { store: Arc::new(store), tools, cloud: Some(cloud) }
     }
 
     /// Lists the notes the person made in Dogear: bugs, problems and wishes about an app, newest first.
@@ -191,7 +206,7 @@ impl Server {
         from: RequestContext<RoleServer>,
     ) -> Result<String, String> {
         self.was_asked(&from);
-        in_words(testing::send(&self.store, &asked.project, &asked.plan))
+        in_words(self.plan(&asked.project, asked.plan))
     }
 
     /// Reads how a Dogear test plan went so far: what was done, what was wrong and in which note, what the person
@@ -210,22 +225,26 @@ impl Server {
         from: RequestContext<RoleServer>,
     ) -> Result<String, String> {
         self.was_asked(&from);
-        in_words(testing::results(&self.store, &asked.project, &asked.plan))
+        in_words(self.results(&asked.project, &asked.plan))
     }
 }
 
-#[tool_handler]
+#[tool_handler(router = self.tools)]
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         let dogear = Implementation::new("dogear", VERSION).with_title("Dogear");
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(dogear)
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(if self.cloud.is_some() { in_the_cloud(INSTRUCTIONS) } else { INSTRUCTIONS.into() })
     }
 }
 
 impl Server {
     fn was_asked(&self, from: &RequestContext<RoleServer>) {
+        // The cloud copy keeps that itself.
+        if self.cloud.is_some() {
+            return;
+        }
         let (by, name) = from.client_info().map_or_else(Default::default, |client| {
             let name = client.title.unwrap_or_else(|| client.name.clone());
             (client.name, name)
@@ -266,18 +285,38 @@ impl Server {
     fn read(&self, named: &str) -> error::Result<String> {
         let (project, id) = self.find(named)?;
         let mut listed = self.store.one(&project, &id)?;
-        if listed.note.status == Status::New {
-            self.store.give(&project, &id)?;
-            listed = self.store.one(&project, &id)?;
-        } else if listed.note.unread {
-            self.store.change(&project, &id, |note| note.unread = false)?;
+        if listed.note.status == Status::New || listed.note.unread {
+            let note = Seen::of(&id, &listed.note);
+            if listed.note.status == Status::New {
+                self.store.give(&project, &id)?;
+                listed = self.store.one(&project, &id)?;
+            } else {
+                self.store.change(&project, &id, |note| note.unread = false)?;
+            }
+            self.did(|| Done::Read { project, note });
         }
-        Ok(pages::note(&listed))
+        Ok(pages::note(&listed, self.cloud.as_ref().map(|cloud| cloud.files_in_words(&listed))))
+    }
+
+    fn plan(&self, project: &str, text: String) -> error::Result<String> {
+        let (project, at) = (testing::known(&self.store, project)?, Local::now());
+        let words = testing::send(&self.store, &project, &text, at)?;
+        self.did(|| Done::Plan { project, text, at });
+        Ok(words)
+    }
+
+    fn results(&self, project: &str, name: &str) -> error::Result<String> {
+        let (words, told) = testing::results(&self.store, &testing::known(&self.store, project)?, name)?;
+        self.did(|| told);
+        Ok(if self.cloud.is_some() { in_the_cloud(&words) } else { words })
     }
 
     fn pictures(&self, asked: &SeePictures) -> error::Result<Vec<ContentBlock>> {
         let (project, id) = self.find(&asked.note)?;
         let listed = self.store.one(&project, &id)?;
+        if let Some(cloud) = &self.cloud {
+            return cloud.pictures(&listed, pictures::asked_for(&listed.note, &asked.pictures)?);
+        }
         let mut shown = Vec::new();
         for (name, jpeg) in pictures::see(&listed, &asked.pictures)? {
             shown.push(ContentBlock::text(format!("{name}:")));

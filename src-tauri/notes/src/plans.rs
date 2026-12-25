@@ -243,6 +243,14 @@ impl Store {
         write_whole(&kept, &serde_json::to_vec_pretty(&answers)?)
     }
 
+    /// Your answers, with the ones you gave by answering a note: whoever reads them may not have that note.
+    pub fn answers_as_given(&self, plan: &ListedPlan) -> Option<String> {
+        let mut answers = Answers::read(&plan.file.with_extension("json")).unwrap_or_default();
+        answers.follow(&plan.plan, |id| self.note_of(&plan.project, id));
+        answers.steps.extend(plan.answers.clone());
+        (answers != Answers::default()).then(|| serde_json::to_string(&answers).ok()).flatten()
+    }
+
     /// Goes to a step. Empty for the first that's left, or the end.
     pub fn go_to_step(&self, project: &str, name: &str, key: &str) -> Result<()> {
         let plan = self.plan(project, name)?;

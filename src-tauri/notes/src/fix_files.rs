@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 /// How the names of your pictures and videos of a fix that didn't do it start.
 pub const STILL_WRONG: &str = "still-wrong-";
@@ -46,6 +46,14 @@ pub fn set_aside(folder: &Path, picture: &str, number: usize) -> String {
 /// It names a file that's in the note's folder, and nothing outside it.
 pub fn is_here(folder: &Path, name: &str) -> bool {
     Path::new(name).file_name() == Some(Path::new(name).as_os_str()) && folder.join(name).is_file()
+}
+
+/// The file with this name, if it's in the note's folder or in a folder in there. The names are read from the note's file,
+/// which anything can write.
+pub fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
+    let plain = Path::new(name).components().all(|part| matches!(part, Component::Normal(_)));
+    let path = fs::canonicalize(folder.join(name)).ok().filter(|path| plain && path.is_file())?;
+    path.starts_with(fs::canonicalize(folder).ok()?).then_some(path)
 }
 
 #[cfg(test)]
