@@ -63,7 +63,8 @@ code. A newer server is never replaced by an older one, by GitHub or by Dogear.
 It needs two secrets, once. Update Dogear first, as one from before this puts its own server back when it starts.
 
 1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) at Cloudflare and choose the server
-   called `dogear-` and ten letters and digits. Copy the address of that page from the browser.
+   called `dogear-` and ten letters and digits. Copy the address of that page from the browser. It starts with
+   `dash.cloudflare.com` and ends in `/production`. It isn't the one that Dogear gives your AI.
 2. On GitHub, open **Settings**, **Environments**, **release**. Under **Environment secrets**, add `CLOUDFLARE_SERVER` and
    paste the address.
 3. Open [Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens) at Cloudflare, choose **Create token** and
