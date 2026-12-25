@@ -4,7 +4,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config({ ignores: ["**/dist", "src-tauri/target", "**/gen"] }, {
-  files: ["src/**/*.{ts,tsx}", "src-tauri/setup/**/*.{ts,tsx}", "e2e/*.ts", "*.config.ts"],
+  files: ["src/**/*.{ts,tsx}", "src-tauri/setup/**/*.{ts,tsx}", "cloud/**/*.ts", "e2e/*.ts", "*.config.ts"],
   extends: [js.configs.recommended, ...tseslint.configs.recommended],
   languageOptions: { globals: globals.browser },
   plugins: { "react-hooks": reactHooks },
