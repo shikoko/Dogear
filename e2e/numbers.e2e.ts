@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { NOTE_BOX, PLAN, step } from "./made-up";
+import { NOTE_BOX, NOTES, OVERVIEW, PLAN, step } from "./made-up";
 import { cutOff, openPage, sent } from "./stand-in";
 
 const part = (what: "do" | "see" | "message", text: string, commands: string[] = []) => ({ what, text, menu: [], commands, new: false });
@@ -76,4 +76,49 @@ test("it says why the app couldn't run a command", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText(why);
   await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".command.is-running")).toHaveCount(0);
+});
+
+async function openNotebook(page: Page, on: keyof typeof STEPS, more: Partial<Parameters<typeof openPage>[1]> = {}) {
+  const plan = { ...PLAN, sections: [{ name: "", about: "", steps: [STEPS[on]] }], before: {}, on: STEPS[on].key };
+  await openPage(page, { label: "notebook", overview: { ...OVERVIEW, running: [lantern] }, notes: NOTES, plans: [plan], ...more });
+  await page.getByRole("navigation").getByRole("button", { name: /^Rainy evenings/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(STEPS[on].text);
+}
+
+for (const kind of Object.keys(STEPS) as (keyof typeof STEPS)[]) {
+  test(`the notebook shows all of a command that the app runs, in a step ${kind}`, async ({ page }) => {
+    for (const [width, height] of [[760, 480], [1100, 740]] as const) {
+      await page.setViewportSize({ width, height });
+      await openNotebook(page, kind);
+      const all = page.locator(".body .command.runs");
+      expect(await all.count()).toBeGreaterThan(0);
+      for (const one of await all.all()) {
+        const [around, words] = [await one.boundingBox(), await one.locator("code").boundingBox()];
+        expect(words!.y).toBeGreaterThanOrEqual(around!.y);
+        expect(words!.y + words!.height).toBeLessThanOrEqual(around!.y + around!.height);
+        expect(words!.x + words!.width).toBeLessThanOrEqual(around!.x + around!.width);
+      }
+      expect(await cutOff(page)).toEqual([]);
+      expect(await page.locator(".plan .open .body").evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+    }
+  });
+}
+
+test("a click in the notebook runs a command in the app, and copies one that the app doesn't run", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openNotebook(page, "with a line for each");
+  await page.getByRole("button", { name: "Run day 14:30 in the app" }).click();
+  await page.getByRole("button", { name: "Run shop open in the app" }).click();
+  await expect(page.locator(".body .command.is-worked")).toHaveCount(2);
+  await page.getByRole("button", { name: "Copy lamps count" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("lamps count");
+  expect(await asked(page)).toEqual(["day 14:30", "shop open"]);
+});
+
+test("the notebook says under a command why the app couldn't run it", async ({ page }) => {
+  const why = "Lantern couldn't run \"day 14:30\": You're in the main menu.";
+  await openNotebook(page, "with a line for each", { fails: { run_in_app: why } });
+  await page.getByRole("button", { name: "Run day 14:30 in the app" }).click();
+  await expect(page.locator("li", { hasText: "Make it day" }).getByRole("alert")).toHaveText(why);
+  expect(await cutOff(page)).toEqual([]);
 });

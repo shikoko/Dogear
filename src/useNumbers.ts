@@ -7,35 +7,47 @@ import { backToApp } from "./planApi";
 /** The app is running the command, it ran it, or the command is what you copied last. */
 export type Went = "running" | "worked" | "copied";
 
+/** What a command's button says then. */
+export const SAID: Record<Went, (text: string) => string> = {
+  running: (text) => `Running ${text}`,
+  worked: (text) => `${text} worked`,
+  copied: (text) => `Copied ${text}`,
+};
+
 export interface Numbers {
   runs: (key: number) => boolean;
   went: (key: number) => Went | undefined;
+  /** Why the app couldn't, until you press it again. */
+  why: (key: number) => string;
   press: (key: number) => void;
 }
 
-/** The commands of a step that have a number in the small box. The box stays open, so that you can go on with the next. */
-export function useNumbers(project: string, all: Numbered[], onProblem: (why: string) => void): Numbers {
-  const [ran, setRan] = useState<Record<number, Went | undefined>>({});
+/** The commands of a step, by their numbers in the small box. The box stays open, so that you can go on with the next. In the
+ * notebook you click the ones that the app runs. */
+export function useNumbers(project: string, all: Numbered[], onProblem?: (why: string) => void): Numbers {
+  const [ran, setRan] = useState<Record<number, { went: Went | undefined; why: string }>>({});
   const [copied, setCopied] = useState(0);
   /** They run one after another, however quickly you press. */
   const before = useRef<Promise<void>>(Promise.resolve());
 
+  const say = (key: number, went: Went | undefined, why = "") => setRan((now) => ({ ...now, [key]: { went, why } }));
+
   async function run(key: number, text: string) {
     try {
       await runInApp(project, text);
-      setRan((now) => ({ ...now, [key]: "worked" }));
+      say(key, "worked");
     } catch (reason) {
-      setRan((now) => ({ ...now, [key]: undefined }));
-      onProblem(String(reason));
+      say(key, undefined, String(reason));
+      onProblem?.(String(reason));
     }
   }
 
   function press(key: number) {
     const command = all[key - 1];
-    if (!command || ran[key] === "running") return;
-    onProblem("");
+    if (!command || ran[key]?.went === "running") return;
+    onProblem?.("");
     if (command.runs) {
-      setRan((now) => ({ ...now, [key]: "running" }));
+      say(key, "running");
       before.current = before.current.then(() => run(key, command.text));
       return;
     }
@@ -44,12 +56,13 @@ export function useNumbers(project: string, all: Numbered[], onProblem: (why: st
       setCopied(key);
       return backToApp();
     });
-    done.catch((reason: unknown) => onProblem(String(reason)));
+    done.catch((reason: unknown) => onProblem?.(String(reason)));
   }
 
   return {
     runs: (key) => all[key - 1]?.runs ?? false,
-    went: (key) => ran[key] ?? (copied === key ? "copied" : undefined),
+    went: (key) => ran[key]?.went ?? (copied === key ? "copied" : undefined),
+    why: (key) => ran[key]?.why ?? "",
     press,
   };
 }

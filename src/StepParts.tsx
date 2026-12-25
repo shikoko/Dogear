@@ -3,12 +3,13 @@ import type { Listed, Running } from "./api";
 import { Commands } from "./Command";
 import { CopyButton } from "./CopyButton";
 import { PartDots, StepDots } from "./dots";
-import { capital, linesOf } from "./lib/plans";
+import { capital, keyAt, linesOf } from "./lib/plans";
 import { MenuPath } from "./MenuPath";
 import { NoteAtStep, NoteGone } from "./NoteAtStep";
 import type { Part, Plan, Step } from "./planApi";
 import type { Runs } from "./runApi";
 import { RunCards } from "./RunCard";
+import type { Numbers } from "./useNumbers";
 import { Words } from "./Words";
 import "./styles/step-parts.css";
 
@@ -22,6 +23,8 @@ interface Props {
   runs: Runs | null;
   change: (asked: Promise<void>) => Promise<boolean>;
   onRun: (command: string) => void;
+  /** The commands that the app runs. */
+  numbers: Numbers;
   /** Space plays the videos. */
   keys: boolean;
   onNote: (note: Listed) => void;
@@ -30,11 +33,11 @@ interface Props {
 
 /** What a step takes, in the order it happens: what to do, the wait, what you should see, and your note about it. */
 export function StepParts(props: Props) {
-  const { step, checks } = props;
+  const { step, checks, numbers } = props;
   if (step.parts.length === 0 && !step.note && !step.asks) return null;
   return (
     <ol className="step-parts">
-      {step.parts.length > 0 && step.commands.length > 0 && <ToCopy commands={step.commands} />}
+      {step.parts.length > 0 && step.commands.length > 0 && <ToCopy commands={step.commands} from={1} numbers={numbers} />}
       {linesOf(step).map((line, index) => (
         <Line key={index} line={line} {...props} />
       ))}
@@ -54,6 +57,7 @@ export function StepParts(props: Props) {
 function Line({ line, ...props }: { line: Part[] } & Props) {
   const [{ what, text, menu, commands }] = line as [Part];
   const toRun = line.filter((part) => part.what === "run").flatMap((part) => part.commands);
+  const own = { commands, from: keyAt(props.step, line[0] as Part), numbers: props.numbers };
   if (what === "menu") {
     return (
       <Named kind="menu" name="In the menu">
@@ -70,14 +74,14 @@ function Line({ line, ...props }: { line: Part[] } & Props) {
   }
   if (what === "do") {
     const cards = toRun.length > 0 && <RunCards commands={toRun} {...props} />;
-    if (!text) return <ToCopy commands={commands}>{cards}</ToCopy>;
+    if (!text) return <ToCopy {...own}>{cards}</ToCopy>;
     return (
       <li className="do">
         <PartDots kind={commands.length > 0 || cards ? "run" : "do"} />
         <p>
           <Words text={capital(text)} />
         </p>
-        <Commands commands={commands} />
+        <Commands {...own} />
         {cards}
       </li>
     );
@@ -86,7 +90,7 @@ function Line({ line, ...props }: { line: Part[] } & Props) {
   if (what === "message") {
     return (
       <Named kind="message" name="What to write">
-        <Commands commands={commands} />
+        <Commands {...own} />
       </Named>
     );
   }
@@ -125,9 +129,9 @@ function CommitOn({ part, runs }: { part: Part; runs: Runs | null }) {
 }
 
 /** Commands that don't say what they're for. */
-const ToCopy = ({ commands, children }: { commands: string[]; children?: ReactNode }) => (
-  <Named kind="run" name={commands.length > 1 ? "Commands" : "Command"}>
-    <Commands commands={commands} />
+const ToCopy = ({ children, ...own }: { children?: ReactNode } & Parameters<typeof Commands>[0]) => (
+  <Named kind="run" name={own.commands.length > 1 ? "Commands" : "Command"}>
+    <Commands {...own} />
     {children}
   </Named>
 );

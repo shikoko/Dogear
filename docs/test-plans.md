@@ -116,8 +116,8 @@ It can rain in Lantern Town now. Look at the lamps and the puddles, and at the o
     anything.
 - **A command goes between backticks at the end of the step, or of the `Do:` line it's for,** after a colon, with a comma
   between two. Each one gets a button that copies it, and a number that does so in the small box. If the app says that it runs
-  the command (`telling-dogear.md`), the number runs it there, and they don't have to paste anything. Write it the same either
-  way. A step can have as many as nine, but one or two are easier.
+  the command (`telling-dogear.md`), both run it there, and they don't have to paste anything. Write it the same either way.
+  A step can have as many as nine, but one or two are easier.
 - **A command that starts with `go ` can take them there,** like `go 120 40 8`. The step then has the button **Go there**,
   and they don't have to paste anything. Write it exactly as the app gives it in `goThere`, which is in a note's `place`.
   - The button shows while the app is running and says that it can (`telling-dogear.md`). The command can always be copied.
