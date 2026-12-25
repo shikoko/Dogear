@@ -1,5 +1,6 @@
-//! Take me there: asks an app to put you back where you made a note. The app says in its live file that it can, Dogear
-//! writes the place beside that file, and the app says in its live file how it went. `docs/telling-dogear.md` describes it.
+//! Take me there: asks an app to put you back where you made a note, or where a step of a test plan is tested. The app
+//! says in its live file that it can, Dogear writes the place beside that file, and the app says in its live file how it
+//! went. `docs/telling-dogear.md` describes it.
 //!
 //! It only happens when you press the button. An AI can't ask for it, and there's no MCP tool for it.
 
@@ -37,8 +38,27 @@ pub fn take_me_there(app: AppHandle, dogear: State<'_, Dogear>, project: String,
     if note.place.is_empty() {
         return Err(Error::said("This note doesn't say where you made it."));
     }
+    go(&app, &dogear, &project, &note.place, &note.window)
+}
+
+/// To where a command of a test plan's step goes: the one that was on the screen when you pressed the button.
+#[tauri::command(async)]
+pub fn take_me_to(app: AppHandle, dogear: State<'_, Dogear>, project: String, command: String) -> Result<()> {
+    let place = place_of(&command).ok_or_else(|| Error::said("This command doesn't say where to go."))?;
+    go(&app, &dogear, &project, &place, "")
+}
+
+/// A command as the place of a note that has nothing else. It's all on one line, and starts with "go ".
+fn place_of(command: &str) -> Option<Map<String, Value>> {
+    let command = command.trim();
+    let goes = command.starts_with("go ") && !command.contains(char::is_control);
+    goes.then(|| Map::from_iter([("goThere".into(), command.into())]))
+}
+
+/// Has the project's app go to this place, and puts its window in front: the one with this title, or else its largest.
+fn go(app: &AppHandle, dogear: &Dogear, project: &str, place: &Map<String, Value>, window: &str) -> Result<()> {
     let settings = dogear.settings();
-    let name = settings.name_of(&project);
+    let name = settings.name_of(project);
     let live = told::live_folder().ok_or_else(|| Error::said("Your own folder couldn't be found."))?;
     let mut apps = running::said_in(&live, &settings, target::program);
     apps.retain(|(_, app)| app.project == project);
@@ -49,16 +69,16 @@ pub fn take_me_there(app: AppHandle, dogear: State<'_, Dogear>, project: String,
         return Err(Error::said(format!("{name} can't take you there by itself yet.")));
     };
     let asked = Local::now().timestamp_millis().to_string();
-    ask(&live, pid, &asked, &note.place, ANSWERS_IN)?.map_err(|problem| match problem {
+    ask(&live, pid, &asked, place, ANSWERS_IN)?.map_err(|problem| match problem {
         Problem::Said(why) => Error::said(format!("{name} couldn't take you there: {why}")),
         Problem::NoAnswer => {
             Error::said(format!("{name} didn't answer. Look whether it's still loading, and try again."))
         }
     })?;
-    if let Some(window) = target::window_of(pid, &note.window) {
+    if let Some(window) = target::window_of(pid, window) {
         target::bring_up(window);
     }
-    note_box::leave_step(&app);
+    note_box::leave_step(app);
     Ok(())
 }
 
@@ -139,6 +159,15 @@ mod tests {
         let answer = ask(live.path(), PID, "7", &place(), ANSWERS_IN).unwrap();
         assert_eq!(answer, Err(Problem::Said("You're in the main menu.".into())));
         app.join().unwrap();
+    }
+
+    #[test]
+    fn a_steps_command_is_a_place_without_anything_else() {
+        let place = place_of(" go -7939.4 -81767.2 6011.1 -124.9 -22.0 ").unwrap();
+        assert_eq!(Value::from(place), json!({ "goThere": "go -7939.4 -81767.2 6011.1 -124.9 -22.0" }));
+        for other in ["", "go", "gone 1 2 3", "weather rain", "go 1 2 3\nquit"] {
+            assert_eq!(place_of(other), None, "{other}");
+        }
     }
 
     #[test]

@@ -1,5 +1,9 @@
 /* Take me there stands beside the answers. The less room there is, the less it says: its picture and its key at first, then
    only its picture. */
+.there .short {
+  display: none;
+}
+
 @media (max-width: 1000px) {
   .there .either {
     display: none;
@@ -44,34 +48,83 @@
   }
 }
 
-/* In a test plan, the list of steps takes room too, and a step with an answer has Undo. */
-@container (max-width: 840px) {
-  .crowded .there .either {
-    display: none;
-  }
-}
-
-@container (max-width: 760px) {
-  .there .either {
-    display: none;
-  }
-}
-
-@container (max-width: 720px) {
-  .crowded:has(.there) .pixel kbd {
-    display: none;
-  }
-}
-
-@container (max-width: 620px) {
+/* In a test plan, the list of steps takes room too, and a step with an answer has Undo. The keys work without being on
+   the buttons, so those go first. Then it says less, and only its picture is left at the end. */
+@container (max-width: 750px) {
   .answer .actions:has(.there) .pixel kbd {
     display: none;
   }
 }
 
+@container (max-width: 870px) {
+  .answer .crowded:has(.there) .pixel kbd {
+    display: none;
+  }
+}
+
+@container (max-width: 630px) {
+  .answer .there .long {
+    display: none;
+  }
+
+  .answer .there .short {
+    display: block;
+  }
+}
+
+@container (max-width: 755px) {
+  .answer .crowded .there .long {
+    display: none;
+  }
+
+  .answer .crowded .there .short {
+    display: block;
+  }
+}
+
+/* At every step, so that nothing moves from one to the next. */
+@container (max-width: 565px) {
+  .answer .pixel {
+    gap: 7px;
+  }
+
+  .answer .arrows {
+    gap: 2px;
+  }
+
+  .answer .arrows button {
+    width: 28px;
+  }
+}
+
+@container (max-width: 524px) {
+  .there .either {
+    display: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .crowded .there .either {
+    display: none;
+  }
+}
+
+/* A stop has the two longest buttons. */
+@container (max-width: 720px) {
+  .crowded:has(.accent) .there .either {
+    display: none;
+  }
+}
+
+@container (max-width: 645px) {
+  .answer .crowded:has(.accent):has(.there) {
+    flex-wrap: wrap;
+  }
+}
+
 /* The steps are in the list too. */
-@container (max-width: 580px) {
-  .crowded:has(.there) .arrows {
+@container (max-width: 522px) {
+  .answer .crowded:has(.there) .arrows {
     display: none;
   }
 }

@@ -122,7 +122,7 @@ const named = (text, ready) =>
     .map((path) => JSON.parse(readFileSync(path, "utf8")))
     .find((it) => it.text === text && ready(it));
 
-const { start: sayWhere, ...back } = thereSteps({ app, place, front, until, note, window: { title: TITLE, pid: recorded.pid } });
+const there = thereSteps({ app, place, front, until, note, project, window: { title: TITLE, pid: recorded.pid } });
 
 /** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
 const steps = {
@@ -158,7 +158,7 @@ const steps = {
       if (recordingProblem) throw new Error(recordingProblem);
       return recording?.title === TITLE;
     });
-    sayWhere();
+    there.start();
     // Long enough for a video of the usual ten seconds: a shorter one says so in the note.
     await new Promise((resolve) => setTimeout(resolve, 11_000));
   },
@@ -226,7 +226,7 @@ const steps = {
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
     await ai.stop();
   },
-  ...back,
+  ...there.fromNote,
   "notices what Claude writes in the file too, and closes the note": async () => {
     writeFileSync(join(folder(), "note.json"), JSON.stringify({ ...note(), status: "check", fix: "Changed the lock" }));
     await app.waitFor(".notebook", { text: "Changed the lock" });
@@ -270,6 +270,7 @@ const steps = {
       throw new Error(JSON.stringify({ made, plan }, null, 2));
     }
   },
+  ...there.fromStep,
   ...commandSteps({ app, press, until, binary, notes, project, window: { title: TITLE, pid: recorded.pid } }),
   ...talkingSteps({ app, ask, press, hold, until, named, notes, title: TITLE }),
   "keeps the whole note when the app closes right after the shortcut": async () => {

@@ -81,7 +81,8 @@ A game could say:
 ## Take me there
 
 A note can have the button **Take me there**, which puts you back where you made it. It's for checking a fix without looking
-for the spot again. Only you can press it. An AI can't, and there's no MCP tool for it.
+for the spot again. A step of a test plan has it too, if it checks a note or has a command that starts with `go `. Only you
+can press it. An AI can't, and there's no MCP tool for it.
 
 The button only shows while an app is running whose live file says `takesYouThere`. Otherwise a note with `goThere` has the
 button **Copy the way there**, and you paste the command in the app's console. With `takesYouThere`, the app does it by itself:
@@ -94,7 +95,9 @@ button **Copy the way there**, and you paste the command in the app's console. W
    { "id": "1766662545123", "place": { "goThere": "go 1204.5 -310 92.1 87.5 -4", "position": { "x": 1204.5, "y": -310.0, "z": 92.1 } } }
    ```
 
-   `place` is everything the app said when the note was made, apart from `takesYouThere` and `went`.
+   `place` is everything the app said when the note was made, apart from `takesYouThere` and `went`. For the command of a
+   step it only has `goThere`, like `{ "goThere": "go 1204.5 -310 92.1 87.5 -4" }`. So the numbers have to be read from that
+   if there's no `position`, and what isn't in it stays as it is.
 2. The app looks for that file twice a second, reads it and deletes it. If the file is more than 10 seconds old, it only
    deletes it.
 3. The app takes you there. It can bring back more of what `place` says, like the weather. Leave out what would change
@@ -112,6 +115,6 @@ button **Copy the way there**, and you paste the command in the app's console. W
 Dogear waits 5 seconds for the answer. Then it deletes its file, and says that the app didn't answer. So answer as soon as
 you've moved, and don't wait until everything around has loaded.
 
-**Use the values in the file, and never run its text.** Read the numbers, check that they're numbers, and call the app's own
-code with them. Any program on the computer can write that file, so a command in it could be anything. Leave all of this out
+**Use the values in the file, and never run its text.** Read the numbers, also the ones in `goThere`, check that they're
+numbers, and call the app's own code with them. Any program on the computer can write that file, so a command in it could be anything. Leave all of this out
 of the builds that other people get.

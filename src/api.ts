@@ -236,6 +236,8 @@ export const checkAgain = (note: Which) => invoke<void>("check_again", which(not
 export const deleteNote = (note: Which) => invoke<void>("delete_note", which(note));
 /** Back to the spot in the app where you made it. It fails with the reason, if the app can't. */
 export const takeMeThere = (note: Which) => invoke<void>("take_me_there", which(note));
+/** The same, to where a command of a test plan's step goes. */
+export const takeMeTo = (project: string, command: string) => invoke<void>("take_me_to", { project, command });
 export const openNoteFolder = (note: Which) => invoke<void>("open_note_folder", which(note));
 
 export const overview = () => invoke<Overview>("overview");

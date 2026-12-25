@@ -5,6 +5,7 @@ import { EndPlan } from "./EndPlan";
 import { answerable, checkedAt, copyResults, draftAt, isGoing, left, madeOn, stateOf, stepsOf } from "./lib/plans";
 import { nextToRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
+import { wayAt } from "./lib/there";
 import { sayingYes } from "./lib/ways";
 import { type Answer, answerStep, deletePlan, endPlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
@@ -171,7 +172,7 @@ export function PlanPage({ plan, others, next, notes, running, change, onPlan, o
                 </button>
               )}
               {!step && !plan.ended && <EndPlan plan={plan} onEnd={end} />}
-              {checks && <TakeMeThere key={checks.id} listed={checks} running={running} change={change} keys={!wrong} />}
+              {step && <TakeMeThere way={wayAt(plan.project, step, checks, running)} change={change} keys={!wrong} />}
             </AnswerBar>
           )}
         </main>

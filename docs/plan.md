@@ -174,9 +174,13 @@ box, always with **T**.
   way there**, if the app gave its command. A note without a place has neither.
 - Feast of the Forgotten brings back the spot, the view and the weather. It leaves the time of day alone, as setting the clock
   would change the saved story. So Dogear never says that the time comes back.
+- A step whose own command starts with `go ` has the button too. Bogdan asked for it on 2026-12-25. A note that the step
+  checks goes first, with everything the app said about its place. The command is sent as `goThere` with nothing else, so
+  the weather stays as it is (`wayAt` in `lib/there.ts`). It has no **Copy the way there**, as the command has its own button.
 - Only you can press it, as it moves you in a game you may be playing. There's no MCP tool for it.
 - An app that doesn't answer in 5 seconds isn't waited for, and Dogear takes its file away, so that nothing moves you later.
-- In the small box the button says **Go there**, as all the keys have to fit on one line.
+- In the small box the button says **Go there**, as all the keys have to fit on one line. So it does at a step in the
+  notebook, unless the window is wide.
 
 **A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
 `fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.

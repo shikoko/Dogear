@@ -124,7 +124,7 @@ export const NOTE_BOX: NoteView = {
   running: [],
 };
 
-const step = (text: string, rest: Partial<Step> = {}): Step => ({
+export const step = (text: string, rest: Partial<Step> = {}): Step => ({
   key: text.toLowerCase(),
   kind: "step",
   text,

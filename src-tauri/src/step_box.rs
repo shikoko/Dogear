@@ -50,9 +50,7 @@ pub fn view(store: &Store, pending: &Pending, settings: &Settings) -> View {
         view.other_version = other_version(note::version_of(&pending.told.place), wanted);
         let checks = view.plan.as_ref().and_then(|plan| plan.step(&plan.on)).map(|step| step.note.clone());
         view.checks = checks.filter(|id| !id.is_empty()).and_then(|id| store.one(&step.project, &id).ok());
-        if view.checks.is_some() {
-            view.running = running::now(settings);
-        }
+        view.running = running::now(settings);
     }
     view
 }

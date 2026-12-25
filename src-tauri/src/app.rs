@@ -55,6 +55,7 @@ pub fn run() {
             notes::delete_note,
             notes::open_note_folder,
             there::take_me_there,
+            there::take_me_to,
             note_box::note_box,
             note_box::add_and_note,
             note_box::switch_note,
