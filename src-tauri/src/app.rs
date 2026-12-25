@@ -49,6 +49,8 @@ pub fn run() {
             notes::edit_note,
             notes::add_to_note,
             notes::edit_added,
+            notes::label_note,
+            notes::rename_part,
             notes::check_again,
             notes::delete_note,
             notes::open_note_folder,

@@ -49,12 +49,16 @@ Then type, and press Enter as always. Claude gets the picture with your drawing 
 ### All your notes in one place
 
 <p align="center">
-  <img src="docs/images/notebook.webp" alt="Dogear's notes, grouped into Check this, With Claude, New and Fixed. The open one shows a large picture of the game, eight small ones from the seconds before, the app, the time, the build, the level and the position, and the button Copy for Claude.">
+  <img src="docs/images/notebook.webp" alt="Dogear's notes, grouped into Check this, With Claude, New and Fixed. The open one shows a large picture of the game, eight small ones from the seconds before, the app, the time, the build, the place, the weather and the position, and the button Copy for Claude. Over the notes are the buttons Filter and By status.">
 </p>
 
 Each note has a picture of the window. With a video, you can also look through the seconds before you pressed the
-shortcut. **Hide drawing** shows the picture without what you drew on it. The level, the position and the build are there if
+shortcut. **Hide drawing** shows the picture without what you drew on it. The place, the position and the build are there if
 the app [tells Dogear about them](docs/telling-dogear.md). Copy one note for Claude, or all the new ones at once.
+
+Claude labels each note with its kind, like look, movement or speed, and the part of your app it's about. **Filter** shows
+only the ones you want, and the button beside it puts them in groups and in order. You can also use what the app says, like
+the place or the version. A label isn't right? Change it, and Claude leaves it alone.
 
 Left something out? Change what you typed, or add to it. If Claude has the note already, Dogear reminds you to copy it again.
 

@@ -117,6 +117,16 @@ function standIn(answers: Answers) {
     changed();
   }
 
+  /** What the app does when you say what notes are about. */
+  function relabel(command: string, args: Record<string, unknown>) {
+    for (const { project, id, note } of notes) {
+      if (project !== args.project) continue;
+      if (command === "rename_part" && note.part === args.from) note.part = String(args.to);
+      if (command === "label_note" && id === args.id) Object.assign(note, { kind: args.kind, part: args.part, yourLabels: true });
+    }
+    changed();
+  }
+
   async function invoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
     if (command === "plugin:event|listen") {
       (listeners[String(args.event)] ??= []).push(Number(args.handler));
@@ -140,6 +150,7 @@ function standIn(answers: Answers) {
     if (command === "running") return false;
     if (command === "given_to_claude" || command === "send_back") move(args, "claude");
     if (/^(edit_note|add_to_note|edit_added)$/.test(command)) rewrite(command, args);
+    if (command === "label_note" || command === "rename_part") relabel(command, args);
     if (command === "close_note") move(args, "fixed");
     if (command === "check_again") move(args, "check");
     return null;

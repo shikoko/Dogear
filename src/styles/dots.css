@@ -27,6 +27,10 @@
   color: var(--video);
 }
 
+.dots.kind {
+  color: var(--kind);
+}
+
 .dots.pencil {
   color: var(--accent);
 }

@@ -1,4 +1,5 @@
 import type { Status } from "./api";
+import type { Kind } from "./lib/labels";
 
 // Pictures made of little lights, as in Mathom. In a row, # is lit, + is lit in yellow, o is half lit, . is off, and a
 // space is nothing. What's lit has to be in the middle of its rows: it stands beside words.
@@ -44,9 +45,42 @@ const STATUS: Record<Status, string[]> = {
   fixed: ["......#", ".....##", "....##.", "#...#..", "##.##..", ".###...", "..#...."],
 };
 
-export const StatusDots = ({ status }: { status: Status }) => (
-  <Dots rows={STATUS[status]} size={18 / 7} className={`status-${status}`} />
+/** Without its unlit lights, a picture is right among words or on something light. */
+const litOnly = (rows: string[]) => rows.map((row) => row.replaceAll(".", " "));
+
+export const StatusDots = ({ status, small = false }: { status: Status; small?: boolean }) =>
+  small ? (
+    <Dots rows={litOnly(STATUS[status])} size={13 / 7} className={`status-${status}`} />
+  ) : (
+    <Dots rows={STATUS[status]} size={18 / 7} className={`status-${status}`} />
+  );
+
+/** What a note is about: paint, going on, a cogwheel, an hourglass, lightning, a speaker, a letter and a bulb. */
+const KIND: Record<Kind, string[]> = {
+  look: ["...#...", "..###..", "..###..", ".#####.", ".#####.", ".#####.", "..###.."],
+  movement: ["#..#...", ".#..#..", "..#..#.", "...#..#", "..#..#.", ".#..#..", "#..#..."],
+  behaviour: ["..#.#..", ".#####.", "##...##", ".#...#.", "##...##", ".#####.", "..#.#.."],
+  speed: ["#######", ".#...#.", "..###..", "...#...", "..#.#..", ".#.#.#.", "#######"],
+  crash: ["...##..", "..##...", ".#####.", "...##..", "..##...", ".##....", ".#....."],
+  sound: ["...#...", "..##.#.", "####..#", "####..#", "####..#", "..##.#.", "...#..."],
+  text: ["#######", "#..#..#", "...#...", "...#...", "...#...", "...#...", "..###.."],
+  idea: ["..###..", ".#...#.", ".#...#.", ".#...#.", "..###..", ".......", "..###.."],
+};
+
+export const KindDots = ({ kind, small = false }: { kind: Kind; small?: boolean }) => (
+  <Dots rows={small ? litOnly(KIND[kind]) : KIND[kind]} size={(small ? 13 : 18) / 7} className="kind" />
 );
+
+export const FunnelDots = () => (
+  <Dots rows={["       ", "#######", " ##### ", "  ###  ", "   #   ", "   #   ", "       "]} size={13 / 7} />
+);
+
+export const SortDots = () => (
+  <Dots rows={["#######", "       ", "#####  ", "       ", "###    ", "       ", "#      "]} size={13 / 7} />
+);
+
+/** On something chosen, to let go of it. */
+export const LetGoDots = () => <Dots rows={["#   #", " # # ", "  #  ", " # # ", "#   #"]} size={9 / 5} className="let-go" />;
 
 /** Where a step of a test plan stands: not yet, done, wrong, a point to stop at, or a question. */
 const STEP = {
@@ -80,7 +114,7 @@ const PART = {
 
 export const PartDots = ({ kind, small = false }: { kind: keyof typeof PART; small?: boolean }) =>
   small ? (
-    <Dots rows={PART[kind].map((row) => row.replaceAll(".", " "))} size={13 / 7} className={`part-${kind}`} />
+    <Dots rows={litOnly(PART[kind])} size={13 / 7} className={`part-${kind}`} />
   ) : (
     <Dots rows={PART[kind]} size={18 / 7} className={`part-${kind}`} />
   );
@@ -96,7 +130,7 @@ export const PlanDots = ({ small = false }: { small?: boolean }) => (
 );
 
 /** The tick without its unlit lights, which would be a dark square on a coloured button. */
-export const TickDots = () => <Dots rows={STATUS.fixed.map((row) => row.replaceAll(".", " "))} size={18 / 7} />;
+export const TickDots = () => <Dots rows={litOnly(STATUS.fixed)} size={18 / 7} />;
 
 export const CrossDots = () => (
   <Dots rows={["#     #", "##   ##", " ## ## ", "  ###  ", " ## ## ", "##   ##", "#     #"]} size={18 / 7} />
@@ -109,8 +143,13 @@ export const CopyDots = ({ small = false }: { small?: boolean }) => (
   />
 );
 
-export const ImageDots = () => (
-  <Dots rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]} size={13 / 7} className="image" />
+export const ImageDots = ({ label }: { label?: string }) => (
+  <Dots
+    rows={["#######", "#     #", "#   # #", "# #   #", "####  #", "#######", "#######"]}
+    size={13 / 7}
+    className="image"
+    {...(label && { label })}
+  />
 );
 
 /** A frame that isn't filled in yet. */
@@ -118,8 +157,13 @@ export const PreviewDots = () => (
   <Dots rows={["## # ##", "#     #", "       ", "#     #", "       ", "#     #", "## # ##"]} size={13 / 7} />
 );
 
-export const VideoDots = ({ size = 13 / 7 }: { size?: number }) => (
-  <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={size} className="video" />
+export const VideoDots = ({ size = 13 / 7, label }: { size?: number; label?: string }) => (
+  <Dots
+    rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]}
+    size={size}
+    className="video"
+    {...(label && { label })}
+  />
 );
 
 /** There are others to choose from. */
@@ -128,9 +172,7 @@ export const ChooseDots = () => (
 );
 
 /** Something to check, small enough for a row that has a name and a number. */
-export const EyeDots = () => (
-  <Dots rows={STATUS.check.map((row) => row.replaceAll(".", " "))} size={13 / 7} className="status-check" />
-);
+export const EyeDots = () => <StatusDots status="check" small />;
 
 export const PencilDots = () => (
   <Dots rows={["     ##", "    ###", "   ### ", "  ###  ", " ###   ", "###    ", "##     "]} size={13 / 7} className="pencil" />

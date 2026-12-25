@@ -66,7 +66,7 @@ impl Server {
     }
 }
 
-fn list(wrong: &[(String, Error)]) -> String {
+pub(super) fn list(wrong: &[(String, Error)]) -> String {
     wrong.iter().map(|(note, problem)| format!("\n- `{note}`: {problem}")).collect()
 }
 

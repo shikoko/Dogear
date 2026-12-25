@@ -58,7 +58,7 @@ describe("the projects in the sidebar", () => {
     const plans = [plan({ project: "Editor", title: "Rain" }), plan({ project: "Paint", title: "Layers", name: "layers" })];
     const user = await open(NOTES, plans);
     expect(cards()).toEqual(["Brush", "Bench", "Lamp"]);
-    expect(screen.getAllByText(/^(Paint|Editor)$/, { selector: ".card small" })).toHaveLength(3);
+    expect(screen.getAllByText(/^(Paint|Editor)$/, { selector: ".card small span" })).toHaveLength(3);
     await user.click(button("All projects"));
     expect(button(/^Paint/).textContent).toBe("Paint 1");
     await user.click(button("Editor"));

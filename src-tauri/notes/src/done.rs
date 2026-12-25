@@ -21,6 +21,14 @@ pub struct Seen {
     pub said: String,
 }
 
+/// What a note is about (labels.rs).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Labels {
+    pub id: String,
+    pub kind: String,
+    pub part: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "did", rename_all = "snake_case")]
 pub enum Done {
@@ -28,6 +36,8 @@ pub enum Done {
     Read { project: String, note: Seen },
     /// It says that a note is fixed. The picture and the video are names of files it sent to the cloud copy.
     Ready { project: String, note: Seen, answer: Answer },
+    /// It said what notes are about.
+    Labelled { project: String, notes: Vec<Labels> },
     /// It sent a test plan.
     Plan { project: String, text: String, at: DateTime<Local> },
     /// It read how a plan went: these new notes are with it, and it knows these answers.
@@ -66,6 +76,11 @@ impl Store {
         match done {
             Done::Read { project, note } => self.was_read(project, note)?,
             Done::Ready { project, note, answer } => return self.was_answered(project, note, answer, sent),
+            Done::Labelled { project, notes } => {
+                for Labels { id, kind, part } in notes.iter().filter(|it| self.folder(project, &it.id).is_ok()) {
+                    self.label_for_you(project, id, kind, part)?;
+                }
+            }
             Done::Plan { project, text, at } => self.add_plan(project, text, *at).map(drop)?,
             Done::Told { project, plan, notes, answers } => {
                 notes.iter().try_for_each(|note| self.was_read(project, note))?;
@@ -178,6 +193,21 @@ mod tests {
         // It has read that now.
         store.catch_up(&Done::Read { project: "Town".into(), note: seen(&store, &id) }, folder.path()).unwrap();
         assert_eq!(now(&store, &id), (Status::Claude, false));
+    }
+
+    #[test]
+    fn labels_come_over_but_yours_stay() {
+        let (folder, store, id) = noted("Too dark");
+        let labels = |kind: &str| {
+            let notes = [&id, "gone"].map(|id| Labels { id: id.into(), kind: kind.into(), part: "Lamps".into() });
+            Done::Labelled { project: "Town".into(), notes: notes.to_vec() }
+        };
+        let kind = || store.one("Town", &id).unwrap().note.kind;
+        store.catch_up(&labels("look"), folder.path()).unwrap();
+        assert_eq!((kind().as_str(), now(&store, &id)), ("look", (Status::New, false)));
+        store.label("Town", &id, "idea", "").unwrap();
+        store.catch_up(&labels("look"), folder.path()).unwrap();
+        assert_eq!(kind(), "idea");
     }
 
     #[test]

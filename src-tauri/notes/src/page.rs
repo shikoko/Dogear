@@ -19,6 +19,11 @@ const A_PREVIEW: &str = "The running app is best. A preview of the fix, one that
      fine too: then also set `fixIsPreview` to `true`, and Dogear labels it as a preview. Either way it has to show the \
      real fix, never something drawn or changed by hand.";
 
+const LABELS: &str = "This note has no labels yet. Set `kind` to what's wrong: `look`, `movement` (also how something is \
+     animated), `behaviour`, `speed`, `crash`, `sound`, `text`, or `idea` for something new or missing. Set `part` to the \
+     part of the app it's about, in a word or two. Look at `part` in the `note.json` of the other notes beside this folder, \
+     and take one of those if it fits: the person sorts the notes by it.";
+
 /// What Claude reads. It's written again each time the note is given to Claude.
 pub fn for_claude(note: &Note) -> String {
     what_happened(note) + &how_to_answer(note)
@@ -124,6 +129,9 @@ fn how_to_answer(note: &Note) -> String {
     if !version_of(&note.place).is_empty() {
         page += "This app has version numbers. Set `fixVersion` to the first version that has the fix, written the way the \
                  app writes it, so that the person knows when to look. Leave it out if you don't know it yet.\n\n";
+    }
+    if !note.has_labels() {
+        page += &format!("{LABELS}\n\n");
     }
     page += if note.wants_video() { SHOW_A_VIDEO } else { SHOW_A_PICTURE };
     page += &format!("\n\n{A_PREVIEW}");

@@ -92,7 +92,10 @@ fn an_agent_of_either_kind_is_told_what_dogear_is() {
     let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
     // Not every AI's program looks up what a tool takes somewhere else in its own description.
     assert!(!answers[1].to_string().contains("$ref"), "{}", answers[1]);
-    assert_eq!(names, ["list_notes", "read_note", "read_results", "ready_to_check", "see_pictures", "send_plan"]);
+    assert_eq!(
+        names,
+        ["label_notes", "list_notes", "read_note", "read_results", "ready_to_check", "see_pictures", "send_plan"]
+    );
     // Claude Code cuts what a tool says about itself at this length, too.
     let longest = tools.iter().filter_map(|tool| tool["description"].as_str()).map(str::len).max().unwrap();
     assert!(longest < 2048, "{longest}");
@@ -117,7 +120,10 @@ fn from_a_new_note_to_one_thats_ready_to_check() {
     let name = agent.note("Lantern Town", "The bench is blocking the door", 0.0);
     agent.note("Paintbox", "The list jumps", 0.0);
     let (_, all) = agent.call("list_notes", json!({}));
-    assert!(all.starts_with("2 notes") && all.contains(&format!("`{name}`: new\n  > The bench")), "{all}");
+    assert!(
+        all.starts_with("2 notes") && all.contains(&format!("`{name}`: new, no labels yet\n  > The bench")),
+        "{all}"
+    );
     let (_, one) = agent.call("list_notes", json!({ "project": "lantern town" }));
     assert!(one.starts_with("1 note.") && !one.contains("Paintbox"), "{one}");
     assert!(agent.call("list_notes", json!({ "project": "Nowhere" })).1.contains("Lantern Town, Paintbox"));
@@ -379,4 +385,43 @@ fn the_settings_can_say_who_asked_last() {
     let agent = Agent::new();
     agent.call("list_notes", json!({}));
     assert_eq!(Asked::all(agent.folder.path())[0].by, "claude-code");
+}
+
+#[test]
+fn an_agent_labels_the_notes_with_the_parts_there_are() {
+    let mut agent = Agent::new();
+    let lamp = agent.note("Town", "The lamp shines through the wall", 0.0);
+    let bag = agent.note("Town", "It stutters when I open the bag", 0.0);
+    let other = agent.note("Paintbox", "The list jumps", 0.0);
+    let (_, all) = agent.call("list_notes", json!({ "project": "Town" }));
+    assert!(all.contains("`label_notes`, all in one call. `Town` has no parts yet"), "{all}");
+    let label = |note: &str, kind: &str, part: &str| json!({ "notes": [{ "note": note, "kind": kind, "part": part }] });
+
+    let (worked, why) = agent.call("label_notes", label(&lamp, "look", "lamps"));
+    assert!(!worked && why.contains("\"Lamps\" isn't one of the project's parts, which are: none yet"), "{why}");
+    let mut both = json!({ "notes": [
+        { "note": lamp, "kind": "look", "part": "Lamps" }, { "note": bag, "kind": "speed", "part": "bag" } ] });
+    both["new_parts"] = json!(["Lamps", "Bag"]);
+    assert_eq!(agent.call("label_notes", both), (true, "2 notes are labelled.".into()));
+    let (_, all) = agent.call("list_notes", json!({ "project": "Town" }));
+    assert!(all.contains("new, labels: speed and Bag") && !all.contains("label_notes"), "{all}");
+    let (_, slow) = agent.call("list_notes", json!({ "kind": "speed", "part": "bags" }));
+    assert!(slow.starts_with("1 note.") && slow.contains(&bag), "{slow}");
+
+    // The same thing said in another way is the same part, and a new one has to be asked for.
+    assert!(agent.call("label_notes", label(&bag, "behaviour", "LAMP")).0);
+    let (_, all) = agent.call("list_notes", json!({ "part": "Lamps" }));
+    assert!(all.starts_with("2 notes") && all.contains("labels: behaviour and Lamps"), "{all}");
+    let (worked, why) = agent.call("label_notes", label(&bag, "look", "Street lights"));
+    assert!(!worked && why.contains("which are: Lamps.") && why.contains("`new_parts`"), "{why}");
+    assert!(!agent.call("label_notes", label(&bag, "ugly", "Lamps")).0);
+
+    // Another project has its own, and what the person chose stays.
+    let (_, read) = agent.call("read_note", json!({ "note": other }));
+    assert!(read.contains("## It has no labels yet") && read.contains("`Paintbox` has no parts yet"), "{read}");
+    let (project, id) = lamp.split_once('/').unwrap();
+    agent.store.label(project, id, "idea", "Lamps").unwrap();
+    let (worked, words) = agent.call("label_notes", label(&lamp, "look", "Lamps"));
+    assert!(worked && words.contains("The person chose the labels of 1"), "{words}");
+    assert_eq!(agent.store.one(project, id).unwrap().note.kind, "idea");
 }

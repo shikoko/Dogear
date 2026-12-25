@@ -125,6 +125,27 @@ pub fn edit_added(
     changed(&app)
 }
 
+/// Says what the note is about. With neither, it's up to the AI again.
+#[tauri::command(async)]
+pub fn label_note(
+    app: AppHandle,
+    dogear: State<'_, Dogear>,
+    project: String,
+    id: String,
+    kind: String,
+    part: String,
+) -> Result<()> {
+    dogear.store.label(&project, &id, &kind, &part)?;
+    changed(&app)
+}
+
+/// Calls a part of the app something else in all of the project's notes.
+#[tauri::command(async)]
+pub fn rename_part(app: AppHandle, dogear: State<'_, Dogear>, project: String, from: String, to: String) -> Result<()> {
+    dogear.store.rename_part(&project, &from, &to)?;
+    changed(&app)
+}
+
 #[tauri::command(async)]
 pub fn delete_note(app: AppHandle, dogear: State<'_, Dogear>, project: String, id: String) -> Result<()> {
     dogear.store.bin(&project, &id)?;

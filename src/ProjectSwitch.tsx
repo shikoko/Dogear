@@ -1,6 +1,7 @@
-import { type FocusEvent, type KeyboardEvent, useState } from "react";
+import { type FocusEvent, useState } from "react";
 import { ChooseDots, EyeDots, PencilDots } from "./dots";
 import type { Project } from "./lib/projects";
+import { Naming } from "./Naming";
 import "./styles/pixel-button.css";
 import "./styles/project-switch.css";
 
@@ -32,7 +33,11 @@ export function ProjectSwitch({ projects, project, onChoose, suggested, onName }
   }
 
   if (naming && project) {
-    return <Naming key={project.folder} name={suggested} onName={onName} onEnd={() => setNaming(false)} />;
+    return (
+      <div className="project-switch" key={project.folder}>
+        <Naming what="The project's name" name={suggested} longest={60} onName={onName} onEnd={() => setNaming(false)} />
+      </div>
+    );
   }
 
   return (
@@ -85,37 +90,6 @@ export function ProjectSwitch({ projects, project, onChoose, suggested, onName }
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-function Naming({ name, onName, onEnd }: { name: string; onName: Props["onName"]; onEnd: () => void }) {
-  const [text, setText] = useState(name);
-  const [saving, setSaving] = useState(false);
-
-  async function onKey(event: KeyboardEvent) {
-    if (event.key === "Escape") onEnd();
-    if (event.key !== "Enter" || event.nativeEvent.isComposing || saving) return;
-    setSaving(true);
-    const worked = await onName(text);
-    setSaving(false);
-    if (worked) onEnd();
-  }
-
-  return (
-    <div className="project-switch">
-      <input
-        autoFocus
-        aria-label="The project's name"
-        value={text}
-        maxLength={60}
-        onChange={(event) => setText(event.target.value)}
-        onFocus={(event) => event.target.select()}
-        onKeyDown={(event) => void onKey(event)}
-        // Leaving it without Enter keeps the old name.
-        onBlur={() => !saving && onEnd()}
-      />
-      <p>Enter keeps the name.</p>
     </div>
   );
 }

@@ -34,12 +34,22 @@ whether the problem was already fixed in a newer build before changing anything.
 | `version` | The version of the running build, as text in the app's own way of writing it, like `0.4.12` |
 | `commit` | The full hash of the commit the running build was made from, not where the branch is now |
 | `builtAt` | When that build was made, with the time zone, like `2026-12-24T17:40:00+02:00` |
+| `area` | The name of the place you're in, as a person would say it, like `Harbour` |
+| `level` | The level, map or page that's open |
+| `position` | Where that is, as `x`, `y` and `z` |
+| `lookingAt` | What you're looking at. Dogear shows its `name`, like `Street lamp` |
+| `weather` | In a word, like `rain` |
+| `timeOfDay` | The time in the game, like `18:40` |
+| `framesPerSecond` | How many pictures the app draws in a second |
+| `longestFrameMs` | The longest one of the last 10 seconds, in milliseconds. A stutter is over by the time you press the shortcut |
 | Anything else | Kept in the note as it is, under `place`, and shown to Claude |
 
 With `version`, Claude can say which version has a fix, and Dogear warns when the running one is older. It can only compare
 versions made of numbers and dots. For any others it shows both.
 
-The notebook shows `level`, `position`, the build and the branch in the open note.
+The open note shows most of this. The notebook can also filter the notes by it, and put them in groups. That works for
+anything else that's a short text too, or that has a short `name`. Write the same thing the same way each time, because each
+spelling is a group of its own. Leave out what isn't known.
 
 A game could say:
 
@@ -50,11 +60,15 @@ A game could say:
   "version": "0.4.12",
   "commit": "3f9c2b7e1d4a5068b9c7d2e1f0a3b4c5d6e7f809",
   "builtAt": "2026-12-24T17:40:00+02:00",
+  "area": "Harbour",
   "level": "Town",
   "position": { "x": 1204.5, "y": -310.0, "z": 92.1 },
   "camera": { "x": 1204.5, "y": -310.0, "z": 156.1, "pitch": -4.0, "yaw": 87.5, "roll": 0.0 },
   "goThere": "the console command that puts the player back here",
+  "lookingAt": { "name": "Street lamp" },
   "timeOfDay": "18:40",
-  "weather": "rain"
+  "weather": "rain",
+  "framesPerSecond": 61.7,
+  "longestFrameMs": 48
 }
 ```

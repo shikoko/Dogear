@@ -50,7 +50,7 @@ export const LAMP = "The lamp shines through the wall";
 const DAY = 24 * 60;
 
 /** What the game tells Dogear about itself. */
-const TOLD = { branch: "develop", place: { level: "Town square", position: { x: 950, y: 826 }, commit: "7c1f0d2" } };
+const TOLD = { branch: "develop", place: { area: "Town square", weather: "clear", position: { x: 950, y: 826 }, commit: "7c1f0d2" } };
 
 export const newBench = note("bench", "new", "Lantern Town", "bench", BENCH, 0, { ...VIDEO, ...TOLD });
 
@@ -58,15 +58,17 @@ export const newBench = note("bench", "new", "Lantern Town", "bench", BENCH, 0, 
 export const noting = [
   note("light", "check", "Lantern Town", "light", LAMP, 95, {
     ...VIDEO,
+    kind: "look",
+    part: "Lamps",
     ...DRAWN,
     ...SQUARE,
     after: "lightFixed",
     fix: "The lamp now casts shadows, so its light stops at the wall.",
   }),
-  note("rain", "claude", "Lantern Town", "rain", "Rain falls in front of the bag when it's open", 64, { moved: [{ to: "claude", at: at(58) }] }),
+  note("rain", "claude", "Lantern Town", "rain", "Rain falls in front of the bag when it's open", 64, { kind: "look", part: "Bag", moved: [{ to: "claude", at: at(58) }] }),
   newBench,
   note("bag", "new", "Lantern Town", "bag", "The bag cuts off long descriptions", 21),
-  note("layers", "fixed", "Paintbox", "layers", "The layer list jumps when I rename one", DAY * 3),
+  note("layers", "fixed", "Paintbox", "layers", "The layer list jumps when I rename one", DAY * 3, { kind: "behaviour", part: "Layers" }),
 ];
 
 /** Once Claude has fixed them. */

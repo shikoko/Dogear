@@ -8,6 +8,7 @@ pub mod edit;
 pub mod error;
 pub mod fix_files;
 pub mod fixed;
+pub mod labels;
 pub mod marks;
 pub mod mcp;
 mod moves;

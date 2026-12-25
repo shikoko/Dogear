@@ -7,6 +7,7 @@ mod asked;
 pub mod cloud;
 mod cloud_words;
 mod inputs;
+mod labels;
 mod pages;
 pub mod pictures;
 mod ready;
@@ -33,7 +34,7 @@ use rmcp::{RoleServer, ServerHandler, tool, tool_handler, tool_router};
 pub use asked::Asked;
 use cloud::Cloud;
 use cloud_words::{change_tools, in_the_cloud};
-use inputs::{ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
+use inputs::{LabelNotes, ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
 
 use crate::done::{Done, Seen};
 use crate::error::{self, Error};
@@ -48,7 +49,7 @@ what they typed, a picture, and often a short video with the seconds before. It 
 Dogear, asks you to look at or fix what they noted, when you've fixed something from a note, or when you want them to test what you built.
 
 1. `list_notes` shows what's waiting. Take only the notes of the project you're working on. If you can't tell which one \
-that is, ask.
+that is, ask. Give the notes without labels theirs with `label_notes`, so that the person can find and sort them.
 2. `read_note` gives everything about one, and shows the person that you have it. Its pictures, video and log are files \
 in the folder it names. Open them there, or look at pictures with `see_pictures`.
 3. When it's fixed, `ready_to_check` puts it in front of the person, with a picture or a video of the fix. It takes many \
@@ -97,7 +98,34 @@ impl Server {
     fn list_notes(&self, Parameters(asked): Parameters<ListNotes>, from: RequestContext<RoleServer>) -> String {
         self.was_asked(&from);
         let settings = settings::look(self.store.root());
-        pages::list(&self.store.list(), &settings, asked.project.as_deref(), asked.show, asked.skip)
+        pages::list(&self.store.list(), &settings, &asked)
+    }
+
+    /// Labels Dogear notes with what they're about, so that the person can filter and sort them. The start of a note in
+    /// `list_notes` is usually enough to tell. Do it for every note without labels, also if you're not going to work on
+    /// it. It doesn't show the person that you have the note.
+    ///
+    /// The kind is what's wrong: `look` for how something looks, `movement` for how it moves or is animated, `behaviour`
+    /// for doing the wrong thing or nothing, `speed` for anything slow or stuttering, `crash` when it closes or hangs,
+    /// `sound`, `text` for the words in the app, and `idea` for something new or missing.
+    ///
+    /// The part is what it's about in the app, in a word or two that the person would use, like "Lamps" or "Settings".
+    /// Take one that the project has. Add one with `new_parts` only if none fits, and make it wide enough for several
+    /// notes: 5 to 15 parts are right for most projects. Labels that the person chose stay as they are.
+    #[tool(annotations(
+        title = "Label notes",
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    fn label_notes(
+        &self,
+        Parameters(asked): Parameters<LabelNotes>,
+        from: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.was_asked(&from);
+        in_words(self.label(asked))
     }
 
     /// Gives everything about one Dogear note: what the person typed, where and when it was, which build,
@@ -293,9 +321,10 @@ impl Server {
             } else {
                 self.store.change(&project, &id, |note| note.unread = false)?;
             }
-            self.did(|| Done::Read { project, note });
+            self.did(|| Done::Read { project: project.clone(), note });
         }
-        Ok(pages::note(&listed, self.cloud.as_ref().map(|cloud| cloud.files_in_words(&listed))))
+        let parts = self.store.parts(&project);
+        Ok(pages::note(&listed, &parts, self.cloud.as_ref().map(|cloud| cloud.files_in_words(&listed))))
     }
 
     fn plan(&self, project: &str, text: String) -> error::Result<String> {

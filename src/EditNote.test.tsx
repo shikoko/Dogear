@@ -29,7 +29,7 @@ function open(listed: Listed, works = true) {
   const user = userEvent.setup();
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   const change = vi.fn((asked: Promise<void>) => asked.then(() => works));
-  const page = (it: Listed) => <OpenNote listed={it} change={change} running={[]} />;
+  const page = (it: Listed) => <OpenNote listed={it} parts={[]} change={change} running={[]} />;
   const { rerender } = render(page(listed));
   return { user, change, now: (it: Listed) => rerender(page(it)) };
 }
@@ -106,8 +106,8 @@ describe("changing a note", () => {
   it("isn't offered for a note that's waiting for your answer, or closed", () => {
     const { now } = open(note({ status: "check", fix: "Moved it", added: ADDED }));
     expect(screen.getByText("Only after loading")).toBeTruthy();
-    missing(/^Change|^Add/);
+    missing(/^Change what|^Add to/);
     now(note({ status: "fixed" }));
-    missing(/^Change|^Add/);
+    missing(/^Change what|^Add to/);
   });
 });
