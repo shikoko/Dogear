@@ -75,6 +75,8 @@ export interface Plan {
   answers: Record<string, Answer>;
   /** What you said last time about steps that have to be tested again. */
   before: Record<string, Answer>;
+  /** You ended it yourself, and there's nothing new to test in it since. */
+  ended: boolean;
   unreadable: string;
 }
 
@@ -98,6 +100,8 @@ export const wrongAtStep = (plan: Which, key: string, text: string) => invoke<vo
 export const goToStep = (plan: Which, key: string) => invoke<void>("go_to_step", { ...which(plan), key });
 export const planResults = (plan: Which) => invoke<Results>("plan_results", which(plan));
 export const toldResults = (plan: Which, notes: string[]) => invoke<void>("told_results", { ...which(plan), notes });
+/** Ends the plan, or goes on with it. */
+export const endPlan = (plan: Which, end: boolean) => invoke<void>("end_plan", { ...which(plan), end });
 export const deletePlan = (plan: Which) => invoke<void>("delete_plan", which(plan));
 /** The file that tells an agent how to write a plan for this project. */
 export const planGuide = (project: string) => invoke<string>("plan_guide", { project });

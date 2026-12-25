@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { Listed, Running } from "./api";
 import { AnswerBar } from "./AnswerBar";
-import { answerable, checkedAt, copyResults, draftAt, madeOn, stateOf, stepsOf } from "./lib/plans";
+import { EndPlan } from "./EndPlan";
+import { answerable, checkedAt, copyResults, draftAt, isGoing, left, madeOn, stateOf, stepsOf } from "./lib/plans";
 import { nextToRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
 import { sayingYes } from "./lib/ways";
-import { type Answer, answerStep, deletePlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
+import { type Answer, answerStep, deletePlan, endPlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
 import { Reply } from "./Reply";
 import { SoFar } from "./SoFar";
@@ -22,6 +23,8 @@ interface Props {
   plan: Plan;
   /** The project's other plans. */
   others: Plan[];
+  /** The part of the same round to go on with. */
+  next?: Plan | undefined;
   notes: Listed[];
   /** The versions of the apps that are running. */
   running: Running[];
@@ -31,7 +34,7 @@ interface Props {
 }
 
 /** A test plan: its steps, and the one you're on. */
-export function PlanPage({ plan, others, notes, running, change, onPlan, onNote }: Props) {
+export function PlanPage({ plan, others, next, notes, running, change, onPlan, onNote }: Props) {
   const [on, setOn] = useStep(plan, change);
   const [wrong, setWrong] = useState(false);
   /** The plan as it was when you copied the results. Any new answer makes them old. */
@@ -47,8 +50,9 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   const at = step ? steps.indexOf(step) : steps.length;
   const checks = step && checkedAt(plan, step, notes);
   const before = steps[at - 1];
-  // The end is only there once every step has an answer.
-  const after = at < steps.length - 1 ? steps[at + 1]?.key : steps.every((it) => stateOf(plan, it) !== "open") ? "" : undefined;
+  // The end is only there once every step has an answer, or you ended the plan.
+  const over = plan.ended || left(plan) === 0;
+  const after = at < steps.length - 1 ? steps[at + 1]?.key : over ? "" : undefined;
   const isCopied = copied === answersOf(plan);
 
   function go(key: string) {
@@ -63,6 +67,11 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
 
   async function copy() {
     if (await change(copyResults(plan))) setCopied(answersOf(plan));
+  }
+
+  function end() {
+    setWrong(false);
+    void change(endPlan(plan, !plan.ended));
   }
 
   // What you said the last time is a start, if the question is asked again.
@@ -82,13 +91,13 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
     keys.w = () => setWrong(true);
     if (stateOf(plan, step) !== "open") keys["ctrl+z"] = () => void answer(step, null, false);
   }
-  const next = step && nextToRun(runs, step);
-  if (step && next !== undefined) keys.r = () => runIfSeen(() => void change(start(step.key, next)));
+  const toRun = step && nextToRun(runs, step);
+  if (step && toRun !== undefined) keys.r = () => runIfSeen(() => void change(start(step.key, toRun)));
   useKeys(wrong || plan.unreadable ? null : keys);
 
   return (
     <div className="plan">
-      <PlanBar plan={plan} notes={notes} on={on} onStep={go} onDelete={() => void change(deletePlan(plan))} />
+      <PlanBar plan={plan} notes={notes} on={on} onStep={go} onEnd={end} onDelete={() => void change(deletePlan(plan))} />
       <div className="both">
         <StepList
           plan={plan}
@@ -133,7 +142,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
                 onSend={() => void answer(step, { verdict: "done", text: reply }, true)}
               />
             )}
-            {!plan.unreadable && !step && <h1>That&apos;s the whole plan</h1>}
+            {!plan.unreadable && !step && <h1>{left(plan) > 0 ? "You ended this plan" : "That's the whole plan"}</h1>}
             {!plan.unreadable && (!step || step.kind === "stop") && (
               <SoFar plan={plan} notes={notes.filter((it) => it.project === plan.project)} end={!step} copied={isCopied} onNote={onNote} />
             )}
@@ -156,6 +165,12 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
               onBack={before && (() => go(before.key))}
               onNext={step && after !== undefined ? () => go(after) : undefined}
             >
+              {!step && !isGoing(plan) && next?.part && (
+                <button type="button" className="pixel" title={next.title} onClick={() => onPlan(next)}>
+                  <span className="caps">Go to part {next.part.number}</span>
+                </button>
+              )}
+              {!step && !plan.ended && <EndPlan plan={plan} onEnd={end} />}
               {checks && <TakeMeThere key={checks.id} listed={checks} running={running} change={change} keys={!wrong} />}
             </AnswerBar>
           )}

@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use crate::error::Result;
 use crate::note::{Note, Status};
 use crate::plan::{Plan, Step};
+use crate::plan_end::Ended;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -56,6 +57,9 @@ pub(crate) struct Answers {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) went: String,
     pub(crate) steps: BTreeMap<String, Answer>,
+    /// Only if you ended the plan yourself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) ended: Option<Ended>,
     /// The keys that answers had before the agent wrote their steps in another way, each with the one it has now.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     was: BTreeMap<String, String>,

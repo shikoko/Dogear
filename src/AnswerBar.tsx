@@ -26,7 +26,7 @@ interface Props {
   onCopy: () => void;
   onBack: (() => void) | undefined;
   onNext: (() => void) | undefined;
-  /** The way back to where the step's note was made. */
+  /** The way back to where the step's note was made. At the end, what to do with the plan. */
   children?: ReactNode;
 }
 
@@ -89,8 +89,9 @@ export function AnswerBar(props: Props) {
             Undo
           </button>
         )}
+        {!step && props.children}
         <span className="tail">
-          {props.children}
+          {step && props.children}
           <Steer {...props} />
         </span>
       </div>

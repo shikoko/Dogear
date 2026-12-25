@@ -180,6 +180,8 @@ You can also look for yourself. Dogear keeps the answers beside the plan, in `<n
 - `again` is what the step said when they tested it again, and `before` has what they said the times before.
 - `was` says what a step was under before you gave it an id, or another note.
 - `on` is the step they're at. It's empty until they start.
+- `ended` is there if they ended the plan themselves, also with steps left. Go on without those. A new step, or `[again: why]`
+  on one, brings the plan back, so only add one if they have to test it.
 
 Never write in that file: it's theirs.
 

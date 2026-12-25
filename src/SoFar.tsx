@@ -1,6 +1,6 @@
 import type { Listed } from "./api";
 import { StepDots } from "./dots";
-import { isAt, stateOf, stepsOf, tally } from "./lib/plans";
+import { canEnd, isAt, stateOf, stepsOf, tally } from "./lib/plans";
 import type { Plan } from "./planApi";
 import { NoteCards } from "./NoteCards";
 
@@ -8,7 +8,7 @@ interface Props {
   plan: Plan;
   /** The project's. */
   notes: Listed[];
-  /** Every step has an answer. */
+  /** Every step has an answer, or you ended the plan. */
   end: boolean;
   copied: boolean;
   onNote: (note: Listed) => void;
@@ -16,7 +16,7 @@ interface Props {
 
 /** How it went, before you copy it. */
 export function SoFar({ plan, notes, end, copied, onNote }: Props) {
-  const { done, wrong, skipped } = tally(plan);
+  const { done, wrong, skipped, open } = tally(plan);
   const steps = stepsOf(plan);
   // The ones that go along with the results: new ones, and what's wrong now.
   const wrongAt = (it: Listed) => steps.findIndex((step) => step.note === it.id && stateOf(plan, step) === "wrong");
@@ -30,7 +30,11 @@ export function SoFar({ plan, notes, end, copied, onNote }: Props) {
     <>
       {end && (
         <p className="lead">
-          {copied ? "The results are copied. Paste them to Claude." : "Copy the results, and paste them to Claude."}
+          {copied
+            ? "The results are copied. Paste them to Claude."
+            : canEnd(plan)
+              ? "Copy the results, and paste them to Claude."
+              : "This plan is finished, and Claude has the results."}
         </p>
       )}
       <section>
@@ -47,6 +51,11 @@ export function SoFar({ plan, notes, end, copied, onNote }: Props) {
           {skipped > 0 && (
             <li className="is-skipped">
               <StepDots kind="skipped" /> <span>{skipped} skipped</span>
+            </li>
+          )}
+          {end && open > 0 && (
+            <li>
+              <StepDots kind="open" /> <span>{open} not tested</span>
             </li>
           )}
         </ul>

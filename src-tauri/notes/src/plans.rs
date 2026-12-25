@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Plan, Step};
 use crate::plan_answers::{Answer, Answers, Verdict, answer_of, is_same, stands};
+use crate::plan_end::is_over;
 use crate::plan_order::{Part, part_in, part_of};
 use crate::recycle::bin;
 use crate::store::{Listed, Store, folder_name, folders, is_plain, read as read_note, write_whole};
@@ -42,6 +43,8 @@ pub struct ListedPlan {
     pub answers: BTreeMap<String, Answer>,
     /// What you said last time about steps that have to be tested again. They have no answer now.
     pub before: BTreeMap<String, Answer>,
+    /// You ended it yourself, and there's nothing new to test in it since.
+    pub ended: bool,
     /// Why there are no steps, if the file can't be read.
     pub unreadable: String,
     #[serde(skip)]
@@ -72,7 +75,7 @@ impl ListedPlan {
 
     /// There's something left to do, or to tell the agent.
     pub fn is_live(&self) -> bool {
-        self.steps().any(|step| self.answers.get(&step.key).is_none_or(|answer| !answer.told))
+        !self.ended && self.steps().any(|step| self.answers.get(&step.key).is_none_or(|answer| !answer.told))
     }
 
     /// "Step 10 of 13"
@@ -170,13 +173,28 @@ impl Store {
         // Something to test again, since you last did anything, comes before whatever you were at.
         let news = !before.is_empty() && at >= modified(&kept);
         let went = DateTime::parse_from_rfc3339(&said.went).ok().map(SystemTime::from);
-        let (written, on) = (at, said.on);
+        let (written, on, ended) = (at, said.on, said.ended);
         let part = part_of(&plan).or_else(|| part_in(&name));
         let at = at.map(|at| DateTime::<Local>::from(at).to_rfc3339()).unwrap_or_default();
-        let mut listed =
-            ListedPlan { project, name, file, at, plan, part, on, answers, before, unreadable, written, went, moved };
+        let mut listed = ListedPlan {
+            project,
+            name,
+            file,
+            at,
+            plan,
+            part,
+            on,
+            answers,
+            before,
+            ended: false,
+            unreadable,
+            written,
+            went,
+            moved,
+        };
+        listed.ended = ended.is_some_and(|ended| is_over(&ended, &listed));
         let on = listed.step(&listed.on).filter(|step| !news && listed.counts(step)).map(|step| step.key.clone());
-        listed.on = on.unwrap_or_else(|| listed.next(""));
+        listed.on = on.unwrap_or_else(|| if listed.ended { String::new() } else { listed.next("") });
         Some(listed)
     }
 
@@ -233,6 +251,9 @@ impl Store {
         // A file that's there and can't be read is never written over.
         let mut answers = if kept.exists() { Answers::read(&kept)? } else { Answers::default() };
         answers.follow(&plan.plan, |id| self.note_of(&plan.project, id));
+        if !plan.ended {
+            answers.ended = None;
+        }
         change(&mut answers);
         write_whole(&kept, &serde_json::to_vec_pretty(&answers)?)
     }

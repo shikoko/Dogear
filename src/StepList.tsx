@@ -49,7 +49,7 @@ export function StepList({ plan, others, notes, on, copied, onCopy, onStep, onTi
           <button type="button" className="pixel" onClick={onCopy}>
             <CopyDots />
             <span className="caps" role="status">
-              {copied ? "Copied. Paste it to Claude" : left(plan) > 0 ? "Copy results so far" : "Copy the results"}
+              {copied ? "Copied. Paste it to Claude" : left(plan) > 0 && !plan.ended ? "Copy results so far" : "Copy the results"}
             </span>
           </button>
         </div>

@@ -41,6 +41,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `plan.rs`, `plan_step.rs`, `plan_parts.rs`, `plan_check.rs` | Reads a test plan written in Markdown, what each step says and the menu in it, and tells an agent what's wrong with one |
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
 | `plan_order.rs`, `src/Sidebar.tsx` | The order of the plans, with the parts of one round together, and which one you're testing |
+| `plan_end.rs`, `src/EndPlan.tsx` | Ending a plan yourself, and going on with it |
 | `plan_change.rs`, `plan_draft.rs` | Changes single steps of a plan for an agent, and leaves its other lines as they are |
 | `plan_keys.rs`, `plan_answers.rs` | Which step an answer belongs to, also after the agent wrote the step in another way |
 | `run_line.rs`, `runner.rs`, `run_now.rs`, `run_page.rs`, `src/RunCard.tsx`, `src/BoxRuns.tsx` | Runs a step's command when you press Run: what a `Run:` line may say, starting and stopping it, and its card |
@@ -91,7 +92,7 @@ chose a switch at the top (`ProjectSwitch.tsx`) over every project under each ot
 many notes each has to check, and **All projects**. Dogear opens with the one you chose last. With only one project there's
 nothing to choose. The plans are listed by their titles, the newest first, and every one with something left to do or to
 tell Claude is there. Until 2026-12-25 there were three at most, and Bogdan's agent split a round of testing into five. The
-finished ones are folded away under **Finished**.
+finished ones are folded away under **Finished**, with the ones you ended.
 
 **Dogear opens on Home** (`Home.tsx`), which shows the next thing to do. Bogdan asked for it on 2026-12-25, and chose one big
 picture over a page of equal tiles. It's the first note to check, as Claude's picture shows it fixed. With nothing to check,
@@ -241,6 +242,12 @@ steps, the commands, the points to stop at and the questions.
   branch that has one updates it. Dogear never deletes one by itself.
 - An agent can split a round of testing into several plans. If their titles say which part each is ("part 2 of 5", "Part 2",
   "2/5" or "2."), they're listed in that order, and one never takes the place of another (`plan_order.rs`).
+- **End plan** puts a plan under Finished, also with steps left, and deletes nothing (`plan_end.rs`). Bogdan asked for a
+  way to end one on 2026-12-25. **Go on with it** takes it back.
+  - An ended plan isn't on Home or behind `Alt+A`. Its results say that you ended it, so the agent goes on without the rest.
+  - A new step, or a new `[again: …]`, brings it back by itself. Another version, other words, or a fix for a note in it
+    don't. An AI can't end a plan.
+  - After the last step, or once you ended it, **Go to part 3** opens the next part that isn't over.
 - After a new build only some steps open again: the ones with a new `[again: …]`, and a wrong one whose note Claude has set
   to `check`. They show what you said the last time, and in which version.
 - `Alt+A` shows the step you're on over the app, and closes it. It's from the plan you or your agent did something with last,

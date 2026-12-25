@@ -78,6 +78,13 @@ pub fn go_to_step(app: AppHandle, dogear: State<'_, Dogear>, project: String, na
     changed(&app)
 }
 
+/// Ends the plan, or goes on with it.
+#[tauri::command(async)]
+pub fn end_plan(app: AppHandle, dogear: State<'_, Dogear>, project: String, name: String, end: bool) -> Result<()> {
+    dogear.store.end_plan(&project, &name, end)?;
+    changed(&app)
+}
+
 /// How it went so far, in words for your coding agent.
 #[tauri::command(async)]
 pub fn plan_results(dogear: State<'_, Dogear>, project: String, name: String) -> Result<Results> {
