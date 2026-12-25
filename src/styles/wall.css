@@ -27,7 +27,7 @@
   opacity: 0;
 }
 
-.wall svg {
+.sign {
   position: absolute;
   z-index: 1;
   top: var(--top);
@@ -37,7 +37,7 @@
   overflow: visible;
 }
 
-.wall rect {
+.sign rect {
   fill: var(--ink);
 }
 
@@ -46,7 +46,7 @@
 }
 
 /* More words go over this one. */
-.wall.shows-plan svg {
+.wall.shows-plan .sign {
   z-index: 0;
 }
 
@@ -58,7 +58,7 @@
   --ink: var(--fixed);
 }
 
-.wall.shows-tick svg {
+.wall.shows-tick .sign {
   filter: drop-shadow(0 0 14px color-mix(in srgb, var(--fixed) 45%, transparent));
 }
 
@@ -82,9 +82,48 @@
   }
 }
 
-@container (min-width: 1300px) {
-  .wall {
-    --light: 12px;
+/* The dog lies on the same lights, to the left of the tick. */
+.by-tick {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--top) + (3 - var(--up)) * var(--light));
+  left: calc(var(--left) - 53 * var(--light));
+  width: calc(50 * var(--light));
+  height: calc(25 * var(--light));
+}
+
+.by-tick .dog {
+  width: 100%;
+  height: 100%;
+}
+
+/* It takes a window with room for it over the words, which are 150 pixels high with their buttons. */
+@media (min-height: 690px) {
+  @container (min-width: 760px) {
+    .wall.has-dog {
+      --top: round(down, calc(50% - 75px - var(--side) / 2), var(--light));
+    }
+
+    .has-dog .by-tick {
+      display: block;
+    }
+
+    .home .big-picture:has(> .has-dog) {
+      min-height: 410px;
+    }
+  }
+}
+
+@media (min-height: 800px) {
+  @container (min-width: 1300px) {
+    .wall {
+      --light: 12px;
+    }
+
+    .home .big-picture:has(> .has-dog) {
+      min-height: 520px;
+    }
   }
 }
 
@@ -95,11 +134,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .wall.draws rect {
+  .wall.draws .sign rect {
     animation: light-on 0.5s calc(0.25s + var(--at) * 22ms) backwards;
   }
 
-  .wall.draws svg {
+  .wall.draws .sign {
     animation: glow 0.9s 0.85s ease-out backwards;
   }
 

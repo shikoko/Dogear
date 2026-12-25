@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Dog, type Mood } from "./Dog";
+import { Dog } from "./Dog";
+import type { Mood } from "./dogPictures";
 import "./styles/open-note.css";
 import "./styles/pixel-button.css";
 import "./styles/empty.css";

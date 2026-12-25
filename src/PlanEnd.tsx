@@ -53,7 +53,7 @@ export function PlanEnd({ plan, notes, next, fresh, copied, onCopy, onNext, onEn
   return (
     <main className="home plan-end">
       <BigPicture
-        behind={<Wall shows={whole ? "tick" : "dash"} draws={whole && fresh} />}
+        behind={<Wall shows={whole ? "tick" : "dash"} draws={whole && fresh} dog={whole} />}
         title={whole ? "That's the whole plan" : "You ended this plan"}
         words={says()}
       >

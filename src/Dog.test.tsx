@@ -1,6 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Dog, type Mood } from "./Dog";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Dog, DogByTick } from "./Dog";
+import type { Mood } from "./dogPictures";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -33,4 +34,43 @@ it("keeps still behind another window, or if you want nothing to move", () => {
   focus.mockReturnValue(true);
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
   expect(pictures("happy")).toBe(1);
+});
+
+describe("beside the tick", () => {
+  const dog = (draws: boolean) => {
+    const { container } = render(<DogByTick draws={draws} />);
+    return { now: () => container.innerHTML, up: () => container.querySelector<HTMLElement>(".by-tick")?.style.getPropertyValue("--up") };
+  };
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  it("watches the tick, hops, and then wags its tail like any happy dog", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const { now, up } = dog(true);
+    const first = now();
+    wait(1100);
+    expect(now()).not.toBe(first);
+    expect(up()).toBe("0");
+    wait(250);
+    expect(Number(up())).toBeGreaterThan(0);
+    wait(3000);
+    expect(up()).toBe("0");
+    const seen = new Set<string>();
+    for (let tenth = 0; tenth < 100; tenth++) {
+      seen.add(now());
+      wait(100);
+    }
+    expect(seen.size).toBe(2);
+    expect(seen).not.toContain(first);
+  });
+
+  it("is happy at once if the tick was there already, or if nothing should move", () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const happy = dog(false).now();
+    cleanup();
+    focus.mockReturnValue(false);
+    const { now } = dog(true);
+    expect(now()).toBe(happy);
+    wait(5000);
+    expect(now()).toBe(happy);
+  });
 });

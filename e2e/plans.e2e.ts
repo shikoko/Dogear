@@ -200,25 +200,27 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
   });
 }
 
-/** The words and the buttons at the end of a plan aren't over the tick. */
+/** The words and the buttons at the end of a plan aren't over the tick or the dog, and neither is over the other. */
 async function isClear(page: Page) {
   const covered = await page.locator(".big-picture").evaluate((picture) => {
-    const tick = picture.querySelector(".wall svg")!.getBoundingClientRect();
-    return [...picture.querySelectorAll("h1, p, button")]
-      .filter((it) => {
-        const range = document.createRange();
-        range.selectNodeContents(it);
-        const box = (it.matches("button") ? it : range).getBoundingClientRect();
-        return box.left < tick.right && box.right > tick.left && box.top < tick.bottom && box.bottom > tick.top;
-      })
-      .map((it) => it.textContent);
+    const boxes = [...picture.querySelectorAll(".sign, .by-tick, h1, p, button")].map((it) => {
+      const range = document.createRange();
+      range.selectNodeContents(it);
+      return { it, box: (it.matches("h1, p") ? range : it).getBoundingClientRect() };
+    });
+    const drawn = boxes.filter(({ it, box }) => it.matches(".sign, .by-tick") && box.width > 0);
+    return drawn.flatMap((one) =>
+      boxes
+        .filter(({ it, box }) => it !== one.it && box.left < one.box.right && box.right > one.box.left && box.top < one.box.bottom && box.bottom > one.box.top)
+        .map(({ it }) => it.textContent || it.className),
+    );
   });
   expect(covered).toEqual([]);
 }
 
 const ABOUT = "It can rain now, and the lamps come on by themselves. Look at the well too, which has water again.\nThe shops are closed in this build.";
 
-for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) {
+for (const [width, height, dog] of [[760, 480, false], [1100, 480, false], [1100, 740, true], [1600, 760, true], [1920, 1080, true]] as const) {
   test(`a plan starts with what it's about, ends with a tick and goes on at ${width} x ${height}`, async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width, height });
@@ -262,6 +264,8 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
     await page.getByRole("button", { name: "Skip it" }).click();
     await expect(title(page)).toHaveText("That's the whole plan");
     await expect(page.locator(".wall.shows-tick.draws")).toBeVisible();
+    // Dogear's dog lies beside the tick if there's room.
+    await expect(page.locator(".by-tick")).toBeVisible({ visible: dog });
     await fits();
     await isClear(page);
 
@@ -286,7 +290,7 @@ test("the small box ends with a tick, beside its words", async ({ page }) => {
   await expect(page.locator(".what")).toContainText("That's the whole plan");
   await expect(page.locator(".wall.shows-tick.draws")).toBeVisible();
   expect(await cutOff(page)).toEqual([]);
-  const tick = await page.locator(".wall svg").boundingBox();
+  const tick = await page.locator(".sign").boundingBox();
   const middle = await page.locator(".middle").boundingBox();
   expect(tick!.y).toBeGreaterThanOrEqual(middle!.y);
   expect(tick!.y + tick!.height).toBeLessThanOrEqual(middle!.y + middle!.height);

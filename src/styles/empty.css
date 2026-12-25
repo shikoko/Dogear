@@ -31,8 +31,3 @@
   justify-content: center;
   margin-top: 26px;
 }
-
-/* Its back is further away than its face. */
-.dog .half {
-  opacity: 0.36;
-}

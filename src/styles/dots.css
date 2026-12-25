@@ -15,6 +15,11 @@
   opacity: 0.4;
 }
 
+/* The dog's back is further away than its face. */
+.dots.dog .half {
+  opacity: 0.36;
+}
+
 .dots .off {
   fill: var(--dot-off);
 }
