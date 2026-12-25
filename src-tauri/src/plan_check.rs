@@ -4,6 +4,7 @@
 use serde::Serialize;
 
 use crate::plan::{self, Line, line};
+use crate::plan_keys::{by_words, normal};
 use crate::plan_parts::{What, part};
 use crate::plan_step;
 use crate::store::{Store, folder_name};
@@ -43,15 +44,17 @@ impl Store {
 fn mistakes(text: &str) -> Vec<Mistake> {
     let mut found = Vec::new();
     let mut add = |line: usize, words: String| found.push(Mistake { line, words });
-    if plan::read(text).steps().next().is_none() {
+    let plan = plan::read(text);
+    if plan.steps().next().is_none() {
         add(1, "There are no steps. Start each one with \"- \".".into());
     }
     let mut fence = None;
-    let mut heading: Option<(usize, &str)> = None;
+    let mut heading: Option<(usize, String)> = None;
     // There's a step in this section, for a line under it to be about.
     let mut step = false;
     // How many commands it has so far.
     let mut commands = 0;
+    let mut ids: Vec<String> = Vec::new();
     for (at, raw) in text.lines().enumerate().map(|(at, raw)| (at + 1, raw)).filter(|(_, raw)| !raw.trim().is_empty()) {
         if raw.trim_start().starts_with("```") {
             fence = if fence.is_some() { None } else { Some(at) };
@@ -60,13 +63,26 @@ fn mistakes(text: &str) -> Vec<Mistake> {
         if fence.is_some() {
             continue;
         }
+        let (rest, id) = plan_step::own_id(raw);
+        let id = normal(&id);
+        if id.is_empty() {
+            if raw.split('`').step_by(2).any(|words| words.to_lowercase().contains("[id:")) {
+                add(at, "Write a short name of your own after \"id:\", and close the bracket.".into());
+            }
+        } else if ids.contains(&id) {
+            add(at, format!("Another step has the id \"{id}\" too. Give each its own."));
+        } else if plan.steps().any(|step| step.id.is_empty() && by_words(step) == id) {
+            add(at, format!("\"{id}\" is what another step says, so it can't be the id of this one."));
+        }
+        ids.push(id);
+        let raw = rest.as_str();
         match line(raw) {
             Line::Heading(level, words) => {
                 if let Some((line, name)) = heading.take() {
-                    add(line, nothing_under(name));
+                    add(line, nothing_under(&name));
                 }
                 // The first one is the title.
-                (heading, step) = ((level > 1).then_some((at, words)), false);
+                (heading, step) = ((level > 1).then(|| (at, words.to_string())), false);
             }
             Line::Bullet(said) | Line::Words(said) if part(said).is_some() => {
                 heading = None;
@@ -99,7 +115,7 @@ fn mistakes(text: &str) -> Vec<Mistake> {
         }
     }
     if let Some((line, name)) = heading {
-        add(line, nothing_under(name));
+        add(line, nothing_under(&name));
     }
     if let Some(line) = fence {
         add(line, "This block of code has no end. Close it with ```.".into());
@@ -206,6 +222,20 @@ mod tests {
         let lines: Vec<_> = found.iter().map(|(line, _)| *line).collect();
         assert_eq!(lines, [2, 5, 6, 7, 8, 9], "{found:#?}");
         assert_eq!(found[1].1, "There's nothing after \"Wait:\".");
+    }
+
+    #[test]
+    fn two_steps_cant_share_an_id() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().to_path_buf());
+        let words = "a".repeat(290);
+        let text = format!(
+            "- The lamps come on [id: lamps]\n- {words} [id: {words}, as it was]\n- Look: `find [id: 1]`, `find [id: 1]`\n\
+             - The bench\n- The lamps go out [id: Lamps]\n- The bag [id: the bench]\n- The dog [id: ]\n  See: It's [id: here"
+        );
+        let found: Vec<_> = store.check_plan("Town", &text).into_iter().map(|it| (it.line, it.words)).collect();
+        let lines: Vec<_> = found.iter().map(|(line, _)| *line).collect();
+        assert_eq!(lines, [5, 6, 7, 8], "{found:#?}");
     }
 
     #[test]

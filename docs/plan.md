@@ -33,9 +33,10 @@ All in `src-tauri/src`, with tests:
 | `preview.rs` | The pictures shown in the note box and the settings |
 | `plan.rs`, `plan_step.rs`, `plan_parts.rs`, `plan_check.rs` | Reads a test plan written in Markdown, what each step says and the menu in it, and tells an agent what's wrong with one |
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
+| `plan_keys.rs`, `plan_answers.rs` | Which step an answer belongs to, also after the agent wrote the step in another way |
 | `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
-| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say that one is ready to check, send a test plan and read how it went |
+| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say which ones are ready to check, send a test plan and read how it went |
 | `answer.rs`, `after.rs` | An AI's answer to a note, with its After picture or video copied into the note once it's been checked |
 | `turns.rs` | Lets the app and the AIs change the notes, and the answers to a plan, one at a time (`.lock`, `.lock-plans`) |
 | `connect.rs`, `find_claude.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
@@ -134,7 +135,11 @@ plan as a file, and Dogear shows it by itself. A plan can also be pasted, in wha
 steps, the commands, the points to stop at and the questions.
 
 - The plan is the agent's file and the answers are Dogear's, `<name>.json` beside it, so neither writes over the other. A
-  step is known by its words, without its commands. Change the words and it's a new step.
+  step is known by the id the agent gives it (`[id: lamps]`). One without an id is known by its words, without its commands.
+- An answer stays when the agent gives its step an id, other words or another note. A step that gets a second note becomes
+  two: the answer stays with the note it was about, and the new note is open. An answer is only moved in the file when
+  the next one is written or the plan is sent again, and `was` in the file says what it was under. `send_plan` names the
+  answers that a new plan lost, with the id that brings each back.
 - There's one plan for each branch, because an agent would otherwise write a new one for every build. Pasting a plan for a
   branch that has one updates it. The sidebar has the project's newest plan, and the ones with steps left. Dogear never
   deletes one by itself.
@@ -174,10 +179,12 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
 - It has six tools: `list_notes`, `read_note`, `see_pictures` and `ready_to_check` for notes, and `send_plan` and
   `read_results` for test plans. None of them can mark a note as fixed.
 - `read_note` moves a new note to With Claude, as copying it does.
-- `ready_to_check` asks for the same things as `note.md`, and says at once what's missing. It opens the After picture or
+- `ready_to_check` takes as many notes as the AI has fixed, because one round had 57. Each is saved or refused by itself, and
+  the AI is told which weren't saved and why.
+- It asks for the same things as `note.md`, and says at once what's missing. It opens the After picture or
   video and refuses one that Dogear couldn't show, like a video that isn't finished or isn't H.264.
 - `send_plan` says which notes to check on the plan's branch aren't in any of its steps, and `ready_to_check` says so for
-  its note. The agent then puts each at the step where you can see it.
+  its notes. The agent then puts each at the step where you can see it.
 - `send_plan` refuses a plan with mistakes, and says all of them at once with their lines (`plan_check.rs`). Only a project
   that Dogear knows can have one, so a wrong name doesn't make a new project.
 - `read_results` counts as copying the results: the new notes in it are with Claude then. It ends with the plan's text, as

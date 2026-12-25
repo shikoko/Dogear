@@ -80,22 +80,30 @@ pub struct ReadResults {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadyToCheck {
+    /// Every note that's fixed, once each. Give all you have in one call, unless they're on another branch.
+    pub notes: Vec<FixedNote>,
+    /// The git branch the fixes are on, if there is one.
+    #[serde(default)]
+    pub branch: String,
+    /// What the person has to do before the fixes show, in order, in a few words each, like "Pull",
+    /// "Build", "Restart the game". Write the same step the same way every time, as fixes on the same
+    /// branch are checked together. Leave it out if there's nothing to do.
+    #[serde(default)]
+    pub steps: Vec<String>,
+    /// The app's first version that has the fixes, written the way the app writes it, so that the person
+    /// knows when to look. Only if the app has version numbers, and you know it.
+    #[serde(default)]
+    pub version: String,
+}
+
+/// One note, and what was done about it.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars", inline)]
+pub struct FixedNote {
     /// The note's name as `list_notes` gives it, or the path of its folder or its `note.md`.
     pub note: String,
     /// What changed, in a sentence or two of plain words, for the person who wrote the note.
     pub fix: String,
-    /// The git branch the fix is on, if there is one.
-    #[serde(default)]
-    pub branch: String,
-    /// What the person has to do before the fix shows, in order, in a few words each, like "Pull",
-    /// "Build", "Restart the game". Write the same step the same way in every note, as fixes on the same
-    /// branch are checked together. Leave it out if there's nothing to do.
-    #[serde(default)]
-    pub steps: Vec<String>,
-    /// The app's first version that has the fix, written the way the app writes it, so that the person knows
-    /// when to look. Only if the app has version numbers, and you know it.
-    #[serde(default)]
-    pub version: String,
     /// The full path of a video of the fix: H.264 in yuv420p as MP4, or VP9 as WebM. Dogear copies it.
     /// Needed if the note has a video, unless `why_no_after` says why there isn't one.
     #[serde(default)]

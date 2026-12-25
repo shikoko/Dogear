@@ -113,6 +113,7 @@ const step = (text: string, rest: Partial<Step> = {}): Step => ({
   turn: 0,
   of: 0,
   again: "",
+  was: [],
   ...rest,
 });
 

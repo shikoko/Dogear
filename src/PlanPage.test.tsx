@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Listed, Running } from "./api";
@@ -73,6 +73,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The agent gives every step an id. */
+const withIds = (it: Plan): Plan => ({
+  ...it,
+  on: `id ${it.on}`,
+  sections: it.sections.map((section) => ({
+    ...section,
+    steps: section.steps.map((one) => ({ ...one, key: `id ${one.key}`, was: [one.key] })),
+  })),
+});
+
 function open(rest: Partial<Plan> = {}, others: Plan[] = [], running: Running[] = []) {
   now = plan(rest);
   const user = userEvent.setup();
@@ -107,6 +117,26 @@ describe("a test plan", () => {
     expect(api.wrongAtStep).toHaveBeenCalledWith(expect.anything(), "Walk in the rain", "It snows");
     await reaches("The bench");
     expect(screen.queryByLabelText("What's wrong?")).toBeNull();
+  });
+
+  it("leaves what you're typing alone when the agent gives the step an id", async () => {
+    const user = open({ on: "Walk in the rain" });
+    await user.keyboard("w");
+    await user.type(screen.getByLabelText("What's wrong?"), "It sn");
+    now = withIds(now);
+    act(() => show());
+    await user.type(screen.getByLabelText("What's wrong?"), "ows{Enter}");
+    expect(api.wrongAtStep).toHaveBeenCalledWith(expect.anything(), "id Walk in the rain", "It snows");
+  });
+
+  it("keeps an answer you typed when the agent gives the step an id", async () => {
+    const user = open({ on: "Is it too dark?" });
+    await user.type(screen.getByLabelText("Your answer"), "A bit");
+    now = withIds(now);
+    act(() => show());
+    expect(document.activeElement).toBe(screen.getByLabelText("Your answer"));
+    await user.keyboard(" more{Enter}");
+    expect(api.answerStep).toHaveBeenCalledWith(expect.anything(), "id Is it too dark?", { verdict: "done", text: "A bit more" }, true);
   });
 
   it("shows the fix that a step checks, and asks if it's fixed", async () => {

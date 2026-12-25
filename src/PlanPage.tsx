@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Listed, Running } from "./api";
 import { AnswerBar } from "./AnswerBar";
-import { answerable, checkedAt, copyResults, madeOn, stateOf, stepsOf } from "./lib/plans";
+import { answerable, checkedAt, copyResults, draftAt, madeOn, stateOf, stepsOf } from "./lib/plans";
 import { type Answer, answerStep, deletePlan, goToStep, type Plan, type Step, wrongAtStep } from "./planApi";
 import { PlanBar } from "./PlanBar";
 import { Reply } from "./Reply";
@@ -9,6 +9,7 @@ import { SoFar } from "./SoFar";
 import { StepList } from "./StepList";
 import { StepWords } from "./StepWords";
 import { useKeys } from "./useKeys";
+import { useSameStep } from "./useSameStep";
 import "./styles/open-note.css";
 import "./styles/plan.css";
 
@@ -34,7 +35,8 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const steps = stepsOf(plan);
-  const step = steps.find((it) => it.key === on);
+  const step = steps.find((it) => it.key === on) ?? steps.find((it) => it.was.includes(on));
+  const same = useSameStep(step);
   const at = step ? steps.indexOf(step) : steps.length;
   const checks = step && checkedAt(plan, step, notes);
   const before = steps[at - 1];
@@ -57,7 +59,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
   }
 
   // What you said the last time is a start, if the question is asked again.
-  const reply = drafts[on] ?? plan.answers[on]?.text ?? plan.before[on]?.text ?? "";
+  const reply = draftAt(drafts, step) ?? plan.answers[on]?.text ?? plan.before[on]?.text ?? "";
   const done = () => step && void answer(step, { verdict: "done" }, true);
   const keys: Record<string, () => void> = {
     arrowleft: () => before && go(before.key),
@@ -89,7 +91,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
           onPlan={onPlan}
         />
         <main className="open">
-          <div className="body" key={`${on} words`}>
+          <div className="body" key={`${same} words`}>
             {plan.unreadable && (
               <>
                 <h1>This plan can&apos;t be read</h1>
@@ -123,7 +125,7 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
           </div>
           {!plan.unreadable && (
             <AnswerBar
-              key={`${on} answer`}
+              key={`${same} answer`}
               plan={plan}
               step={step}
               fix={!!checks && answerable(checks)}

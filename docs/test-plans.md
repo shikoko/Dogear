@@ -18,8 +18,8 @@ Make the folder if it's missing. The plan that was changed last is the one they 
 - **Keep one plan for each branch.** Look in the folder first. If there's a plan with your branch in it, change that file,
   after a new build too. Don't start another one.
 - **Start a new file only for other work.** Name it after the branch, with `-` for `/`: `feature-rainy-evenings.md`.
-- A step keeps its answer for as long as its words stay the same, so leave the words of a finished step alone. Take out
-  the steps that don't matter any more, and add new ones.
+- **Give every step an `[id: …]`,** and it keeps its answer when you change its words or add a note to it. Take out the
+  steps that don't matter any more, and add new ones.
 - Write to another name first, then move it over, so Dogear never reads half a file. Save it as UTF-8.
 
 ## What's in it
@@ -32,32 +32,32 @@ Branch: feature/rainy-evenings
 Version: 0.4.12
 
 ## Build
-- Pull and build. If it fails, stop and copy the error: `npm run game`
-- Start the game. The menu shows the town at dusk
+- Pull and build. If it fails, stop and copy the error: `npm run game` [id: build]
+- Start the game. The menu shows the town at dusk [id: menu]
 
 ## Try it on a copy
-- Fill the puddles in the square
+- Fill the puddles in the square [id: puddles]
   Menu: Tools > Lantern Town > Weather > Fill the Puddles
   Wait: a few minutes
   See: A window says how many puddles it filled
   See: The square opens, and the stones are wet
-- Stop: Tell me it's done, so I can read the copy's report
+- Stop: Tell me it's done, so I can read the copy's report [id: report]
 
 ## The old well
-- Draw water from the well
+- Draw water from the well [id: well]
   Do: Go to the well: `go well`
   Do: Make the moon full: `moon full`
   Do: Lower the bucket
   See: It comes up full, and the water shines
 
 ## Your notes
-- The bench is out of the doorway: `go 120 40 8` [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
+- The bench is out of the doorway: `go 120 40 8` [id: bench] [note: 2026-12-24 184210 the-bench-is-blocking-the-door]
 
 ## A walk in the rain
-- The lamps come on by themselves: `weather rain`, `weather clear`
+- The lamps come on by themselves: `weather rain`, `weather clear` [id: lamps]
 
 ## Questions
-- Is the rain too heavy to see through?
+- Is the rain too heavy to see through? [id: too-heavy]
 ```
 
 - **`#` is the plan's title,** and `Branch:` under it is the git branch to test. Always
@@ -74,6 +74,8 @@ Version: 0.4.12
   - `See:` is one thing they should see. Write one line for each.
 - **A command goes between backticks at the end of the step, or of the `Do:` line it's for,** after a colon, with a comma
   between two. Each one gets a button and a key that copies it. A step can have as many as nine, but one or two are easier.
+- **`[id: …]` is a short name of your own for the step,** at its end. No two steps can have the same. Keep it when you change
+  the step, and don't use it again for another one.
 - **`Stop:` starts a step where they must report back** before they go on. Say why you need it.
 - **`[note: …]` ties a step to a note of theirs that it checks.** Write the name of the note's folder. The step then shows
   their picture and yours, and their answer closes the note or sends it back. Set the note's `status` to `"check"` first,
@@ -87,6 +89,10 @@ Version: 0.4.12
 
 Change the same file, with its new `Version:`, and open only the steps that your change touches:
 
+- **A step with an `[id: …]` can be written in another way,** and keeps its answer. If it has none yet, and you change its
+  words, give it the words it had until now: `[id: the lamps come on by themselves]`.
+- **You can add a note to a step that has an answer.** The answer stays with the note it was about, and only the new note
+  has to be checked.
 - **A step to test again gets `[again: …]` at its end,** with what changed. The step opens again, and shows what they said
   the last time. Other words after `again:` open it once more, so say something new each time.
 - **A step that was wrong opens by itself** when you set `status` to `"check"` in the note they made there, as its
@@ -94,8 +100,8 @@ Change the same file, with its new `Version:`, and open only the steps that your
 - If they have to build again, the step for that needs it too.
 
 ```markdown
-- Pull and build. If it fails, stop and copy the error: `npm run game` [again: brighter lamps]
-- The lamps come on by themselves: `weather rain`, `weather clear` [again: they're brighter now]
+- Pull and build. If it fails, stop and copy the error: `npm run game` [id: build] [again: brighter lamps]
+- The lamps come on by themselves: `weather rain`, `weather clear` [id: lamps] [again: they're brighter now]
 ```
 
 ## What comes back
@@ -107,21 +113,23 @@ You can also look for yourself. Dogear keeps the answers beside the plan, in `<n
 
 ```json
 {
-  "on": "is the rain too heavy to see through?",
+  "on": "too-heavy",
   "steps": {
-    "start the game. the menu shows the town at dusk": { "verdict": "done", "told": true },
-    "the lamps come on by themselves": { "verdict": "wrong", "text": "One stays dark", "note": "2026-12-24 190355 one-stays-dark" }
+    "menu": { "verdict": "done", "told": true },
+    "lamps": { "verdict": "wrong", "text": "One stays dark", "note": "2026-12-24 190355 one-stays-dark" }
   }
 }
 ```
 
-- Each step is under its own words, in small letters and without its commands and the lines under it. If it checks several
-  notes, there's one for each, with the note's name after the words: `walk up to the bakery [2026-12-24 184210 the-bench]`.
+- Each step is under its id, in small letters. One without an id is under its own words, without its commands and the lines
+  under it. If a step checks several notes, there's one for each, with the note's name at the end:
+  `bakery [2026-12-24 184210 the-bench]`.
 - `verdict` is `done`, `wrong` or `skipped`. A step that isn't there hasn't been answered.
 - `text` is what they typed, `note` is the folder of the note they made there, and `told` means it was in results they
   copied for you.
 - `version` is what the plan said when they answered.
 - `again` is what the step said when they tested it again, and `before` has what they said the times before.
+- `was` says what a step was under before you gave it an id, or another note.
 - `on` is the step they're at. It's empty until they start.
 
 Never write in that file: it's theirs.

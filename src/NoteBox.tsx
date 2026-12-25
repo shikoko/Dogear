@@ -3,7 +3,7 @@ import * as api from "./api";
 import { Canvas, type Shape, SmallPicture, Tools } from "./DrawOn";
 import type { Mark, Size } from "./lib/marks";
 import { suggestedProject } from "./lib/names";
-import { keyOf as planKey } from "./lib/plans";
+import { draftAt, keyOf as planKey, stepsOf } from "./lib/plans";
 import { resizeHidden } from "./lib/resize";
 import { backToStep } from "./planApi";
 import { StepBox } from "./StepBox";
@@ -84,7 +84,7 @@ export function NoteBox() {
           plan={note.plan}
           checks={note.checks}
           otherVersion={note.otherVersion}
-          draft={drafts[note.plan.on]}
+          draft={draftAt(drafts, stepsOf(note.plan).find((it) => it.key === note.plan?.on))}
           onDraft={(text) => setDrafts({ ...drafts, [note.plan?.on ?? ""]: text })}
           onChanged={load}
           onClose={close}

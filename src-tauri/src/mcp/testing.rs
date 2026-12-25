@@ -8,7 +8,7 @@ use chrono::Local;
 use super::pages::{AT_ONCE, project_name, start};
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
-use crate::plan::Step;
+use crate::plan::{self, Step};
 use crate::plans::ListedPlan;
 use crate::settings;
 use crate::store::{Listed, Store};
@@ -23,6 +23,7 @@ pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
         }
         return Err(Error::said(words));
     }
+    let old = store.replaced_by(&project, &plan::read(text));
     let plan = store.add_plan(&project, text, Local::now())?;
     let count = plan.plan.steps().count();
     let left = plan.plan.steps().filter(|step| !plan.answers.contains_key(&step.key)).count();
@@ -36,8 +37,9 @@ pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
         words += " It has no `Branch:`, so Dogear can only tell by its title that a later one is about the same work.";
     }
     let notes: Vec<_> = store.list().into_iter().filter(|it| it.project == project).collect();
+    words += &old.map(|old| lost(&old, &plan)).unwrap_or_default();
     words += &about_notes(&plan, &notes);
-    // One that has an answer would lose it if its words changed.
+    // One that has an answer is fine as it is.
     let unwritten = |step: &&Step| !step.title.is_empty() && !plan.answers.contains_key(&step.key);
     if let Some(step) = plan.plan.steps().find(unwritten) {
         let _ = write!(
@@ -48,6 +50,29 @@ pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
         );
     }
     Ok(words)
+}
+
+/// The steps the person had answered that aren't in the plan any more, with how to keep an answer if only the words are
+/// different.
+fn lost(old: &ListedPlan, new: &ListedPlan) -> String {
+    let answered = |step: &&Step| old.answers.contains_key(&step.key) || old.before.contains_key(&step.key);
+    let gone = |step: &&Step| !new.plan.steps().any(|it| it.is_same(step));
+    let mut ids: Vec<_> = old.plan.steps().filter(answered).filter(gone).map(Step::id_to_keep).collect();
+    ids.dedup();
+    if ids.is_empty() {
+        return String::new();
+    }
+    let mut words = String::from(
+        "\n\nThe person had answered these steps, and the plan doesn't have them any more. If you only wrote one in another \
+         way, put what's here at its end and send the plan again, and it has its answer again:",
+    );
+    for id in ids.iter().take(AT_ONCE) {
+        let _ = write!(words, "\n- [id: {id}]");
+    }
+    if ids.len() > AT_ONCE {
+        let _ = write!(words, "\n- And {} more.", ids.len() - AT_ONCE);
+    }
+    words
 }
 
 /// What the plan leaves out about the person's notes: the ones to check that no step has, and the ones that a step has too
@@ -75,25 +100,11 @@ fn about_notes(plan: &ListedPlan, notes: &[Listed]) -> String {
     if !early.is_empty() {
         let _ = write!(
             words,
-            "\n\nThe person can't see what you changed for {} yet. Call `ready_to_check` for each note a step checks.",
+            "\n\nThe person can't see what you changed for {} yet. Call `ready_to_check` with the notes that steps check.",
             early.join(", ")
         );
     }
     words
-}
-
-/// What to do about a note that was just made ready to check, if there's a plan for its branch.
-pub fn add_to_plan(store: &Store, project: &str, id: &str) -> Option<String> {
-    let branch = store.one(project, id).ok()?.note.fix_branch;
-    let plan = store.plans().into_iter().find(|plan| plan.project == project && plan.plan.branch == branch)?;
-    let has_it = branch.is_empty() || plan.plan.steps().any(|step| step.note == id);
-    (!has_it).then(|| {
-        format!(
-            " The test plan `{}` is for the same branch, and none of its steps has this note. Put `[note: {id}]` at the end \
-             of the step where they'd see it, and send the plan again.",
-            plan.name
-        )
-    })
 }
 
 /// With the plan as it is now, because the next one is made from it.
@@ -114,6 +125,10 @@ pub fn results(store: &Store, project: &str, name: &str) -> Result<String> {
     store.told_results(&project, &plan.name, &results.notes)?;
     let mut words =
         format!("In the person's words:\n\n{}\n\nThe plan as it is now:\n\n{}\n", results.text.trim(), text.trim());
+    if plan.plan.steps().any(|step| step.id.is_empty() && plan.answers.contains_key(&step.key)) {
+        words += "\nSome steps with an answer have no `[id: …]`. To change the words of one and keep its answer, end it with \
+                  `[id: …]` and its words until now.\n";
+    }
     if plans.len() > 1 {
         let _ = write!(words, "\nThe plans for {project}, newest first: {names}.");
     }

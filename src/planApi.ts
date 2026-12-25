@@ -14,6 +14,8 @@ export interface Part {
 
 export interface Step {
   key: string;
+  /** Other keys it had before. A note says the one from when it was made. */
+  was: string[];
   kind: "step" | "stop" | "ask";
   /** Commands in the middle of a sentence are between backticks. */
   text: string;

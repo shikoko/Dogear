@@ -86,7 +86,7 @@ pub fn back_to_step(app: AppHandle, dogear: State<'_, Dogear>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plans::Verdict;
+    use crate::plan_answers::Verdict;
     use chrono::Local;
 
     #[test]

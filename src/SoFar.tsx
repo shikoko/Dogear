@@ -1,6 +1,6 @@
 import type { Listed } from "./api";
 import { StepDots } from "./dots";
-import { stateOf, stepsOf, tally } from "./lib/plans";
+import { isAt, stateOf, stepsOf, tally } from "./lib/plans";
 import type { Plan } from "./planApi";
 import { NoteCards } from "./NoteCards";
 
@@ -23,7 +23,7 @@ export function SoFar({ plan, notes, end, copied, onNote }: Props) {
   const madeHere = (it: Listed) => it.note.plan === plan.name;
   const shown = notes.filter((it) => (it.note.status === "new" && madeHere(it)) || wrongAt(it) >= 0);
   const about = (it: Listed) => {
-    const at = madeHere(it) ? steps.findIndex((step) => step.key === it.note.step) : wrongAt(it);
+    const at = madeHere(it) ? steps.findIndex((step) => isAt(step, it)) : wrongAt(it);
     return at < 0 ? "" : `Step ${at + 1}`;
   };
   return (

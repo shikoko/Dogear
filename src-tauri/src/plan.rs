@@ -1,10 +1,9 @@
 //! A test plan, as it's read from the Markdown your coding agent wrote, or from what you pasted. It's read kindly:
 //! whatever isn't understood is still shown, as words.
 
-use std::collections::HashMap;
-
 use serde::Serialize;
 
+use crate::plan_keys;
 use crate::plan_parts::{Part, What, part};
 use crate::plan_step::understood;
 
@@ -22,8 +21,16 @@ pub enum Kind {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Step {
-    /// Stays the same when the plan is written again with this step in it.
+    /// Stays the same when the plan is written again with this step in it (plan_keys.rs).
     pub key: String,
+    /// What the agent calls it, so that it can change its words. Empty if it goes by its words.
+    #[serde(skip)]
+    pub id: String,
+    /// Other keys it had before, or can have had.
+    pub was: Vec<String>,
+    /// If it's one of several, for a note each: what they went by when they were still one step.
+    #[serde(skip)]
+    pub whole: Vec<String>,
     pub kind: Kind,
     /// Commands in the middle of a sentence are still in it, between backticks.
     pub text: String,
@@ -248,20 +255,12 @@ impl Reading {
 
     /// Now that every step has all its words, finds what's in them.
     fn finish(mut self) -> Plan {
-        let mut seen: HashMap<String, usize> = HashMap::new();
         for section in &mut self.plan.sections {
             let asks = is_questions(&section.name);
             let steps = std::mem::take(&mut section.steps);
             section.steps = steps.into_iter().flat_map(|step| understood(step, asks)).collect();
-            for step in &mut section.steps {
-                let words = step.text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
-                let words = if words.is_empty() { step.in_words(" ") } else { words };
-                let words = if step.of > 1 { format!("{words} [{}]", step.note) } else { words };
-                let times = seen.entry(words.clone()).or_default();
-                *times += 1;
-                step.key = if *times == 1 { words } else { format!("{words} ({times})") };
-            }
         }
+        plan_keys::give(&mut self.plan);
         // A heading with nothing under it, as "5. The walk" is just before "Start".
         self.plan.sections.retain(|section| !section.steps.is_empty() || !section.about.is_empty());
         self.plan

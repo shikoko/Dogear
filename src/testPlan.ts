@@ -3,6 +3,7 @@ import type { Part, Plan, Step } from "./planApi";
 
 export const step = (key: string, rest: Partial<Step> = {}): Step => ({
   key,
+  was: [],
   kind: "step",
   text: key,
   title: "",
