@@ -390,9 +390,11 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
-- The cloud copy with a real Cloudflare account and the real Claude. It was tried with Cloudflare's own program for running
-  servers on a computer, with a stand-in for its API and for its storage's address, and with an AI that signs in as Claude
-  does. On GitHub's Windows machine the real app sets it up, copies a project and deletes it, with the same stand-in.
+- Pictures, videos and answers through the cloud copy, with the real Claude. Bogdan set it up on 2026-12-25 with their own
+  Cloudflare account, and Claude listed the notes through its connector. The rest was tried with Cloudflare's own program for
+  running servers on a computer, with a stand-in for its API and for its storage's address, and with an AI that signs in as
+  Claude does. On GitHub's Windows machine the real app sets it up, copies a project and deletes it, with the same stand-in.
+- Turning the cloud copy off with a real Cloudflare account, and its server being replaced after an update of Dogear.
 - Claude using Dogear over MCP in a real session on Bogdan's PC, from "check Dogear" to a note that's ready to check. In the
   cloud, Claude Code connected and listed the tools, without a session. On GitHub's Windows machine, a small program answers
   a note over MCP, and the real Claude Code is connected and disconnected with the buttons.

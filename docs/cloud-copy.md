@@ -10,7 +10,8 @@ Nobody else runs a server for it.
 2. Turn on **R2**, their storage, in the account's menu. It asks for a card, and charges nothing up to 10 GB.
 3. In Dogear's settings, go to **Cloud copy** and choose **Set it up**, then **Open Cloudflare**. The page has everything
    filled in. Press **Continue to summary**, then **Create token**, and copy what it shows.
-4. Paste it in Dogear and press **Set up**. After about a minute, choose which projects to copy.
+4. Paste it in Dogear and press **Set up**. A new server can take a few minutes before it answers. Then choose which
+   projects to copy.
 5. **Copy the address** and **Open Claude**. Press **Add**, then **Add custom connector**, and paste the address. Claude opens
    a page that asks for a code: **Copy the code** in Dogear, and paste it there.
 
