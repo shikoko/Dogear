@@ -45,7 +45,16 @@ pub fn take_me_there(app: AppHandle, dogear: State<'_, Dogear>, project: String,
 #[tauri::command(async)]
 pub fn take_me_to(app: AppHandle, dogear: State<'_, Dogear>, project: String, command: String) -> Result<()> {
     let place = place_of(&command).ok_or_else(|| Error::said("This command doesn't say where to go."))?;
-    go(&app, &dogear, &project, &place, "")
+    go(&app, &dogear, &project, &place, &usual_window(&dogear, &project))
+}
+
+/// The title of the window that you test a project in: the one that's recorded, or else the one of your newest note. An
+/// app can have a bigger one, as Unreal's editor does while a game runs in it.
+fn usual_window(dogear: &Dogear, project: &str) -> String {
+    let settings = dogear.settings();
+    let recorded = dogear.recording().window.filter(|window| settings.project(&window.exe) == Some(project));
+    let noted = || dogear.store.list().into_iter().find(|it| it.project == project && !it.note.window.is_empty());
+    recorded.map(|window| window.title).or_else(|| noted().map(|it| it.note.window)).unwrap_or_default()
 }
 
 /// A command as the place of a note that has nothing else. It's all on one line, and starts with "go ".

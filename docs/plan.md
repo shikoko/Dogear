@@ -179,6 +179,8 @@ box, always with **T**.
   the weather stays as it is (`wayAt` in `lib/there.ts`). It has no **Copy the way there**, as the command has its own button.
 - Only you can press it, as it moves you in a game you may be playing. There's no MCP tool for it.
 - An app that doesn't answer in 5 seconds isn't waited for, and Dogear takes its file away, so that nothing moves you later.
+- The app's window comes to the front afterwards. For a note it's the one where you made it. For a step it's the one that's
+  recorded, or else the one of your newest note, as Unreal's editor has a bigger window than the game that runs in it.
 - In the small box the button says **Go there**, as all the keys have to fit on one line. So it does at a step in the
   notebook, unless the window is wide.
 

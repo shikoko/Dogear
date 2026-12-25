@@ -46,7 +46,10 @@ export function thereSteps({ app, place, front, until, note, project, window }) 
     await app.click(".there");
     await until("Going there", () => asked);
     if (JSON.stringify(asked.place) !== JSON.stringify(wanted)) throw new Error(JSON.stringify({ asked, wanted }, null, 2));
-    await until("Being back in the app", () => front() === window.title);
+    const seen = new Set();
+    await until("Being back in the app", () => seen.add(front()).has(window.title)).catch((error) => {
+      throw new Error(`${error.message}. In front: ${[...seen].join(", ")}`);
+    });
     stop();
   }
 
