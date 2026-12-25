@@ -1,8 +1,8 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
 // note with the shortcut, takes the note from New to Fixed, goes through a test plan and runs its commands. An AI
-// answers the note over MCP on the way, and Dogear takes you back to where it was made. Claude Code is connected and
-// disconnected, if it's installed, and the notes are copied to a stand-in for Cloudflare on this computer. Then Dogear
-// is started again, and opens where it was.
+// answers the note over MCP on the way, and Dogear takes you back to where it was made. A note is spoken, which downloads
+// what that needs (473 MB). Claude Code is connected and disconnected, if it's installed, and the notes are copied to a
+// stand-in for Cloudflare on this computer. Then Dogear is started again, and opens where it was.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
@@ -15,7 +15,7 @@
 // Needs tauri-driver (cargo install tauri-driver --locked) and msedgedriver.exe on the PATH
 // (.github/scripts/edge-driver.sh). The way it works is Tributary's (tools/e2e).
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,7 @@ import { startAi } from "./ai.mjs";
 import { startCloudflare } from "./cloudflare.mjs";
 import { commandSteps } from "./commands.mjs";
 import { end, opensWhereItWas } from "./reopen.mjs";
+import { SAID, talkingSteps } from "./talking.mjs";
 import { thereSteps } from "./there.mjs";
 import { startSession } from "./webdriver.mjs";
 
@@ -53,6 +54,11 @@ if (!process.argv.includes("--no-build")) {
     stdio: "inherit",
     env: { ...process.env, TAURI_CONFIG: own },
   });
+  // The Checks workflow has built what listens already, and says where it is.
+  const hear = process.env.HEAR ? join(root, process.env.HEAR) : join(target, "hear");
+  const host = process.arch === "arm64" ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
+  if (!process.env.HEAR) execFileSync("node", ["tools/hear.mjs", "build", host, hear], { cwd: root, stdio: "inherit" });
+  copyFileSync(join(hear, "dogear-hear.exe"), join(dirname(binary), "dogear-hear.exe"));
 }
 
 const notes = mkdtempSync(join(tmpdir(), "dogear-test-"));
@@ -69,6 +75,7 @@ process.on("exit", () => {
 });
 const powershell = (file, ...args) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, file), ...args];
 const press = (...args) => execFileSync("powershell", powershell("keys.ps1", ...args), { stdio: "inherit" });
+const hold = (key, seconds) => execFileSync("powershell", powershell("hold.ps1", String(key), String(seconds)), { stdio: "inherit" });
 const place = (...args) => execFileSync("powershell", powershell("place.ps1", ...args), { encoding: "utf8" }).trim();
 const front = () => execFileSync("powershell", powershell("front.ps1"), { encoding: "utf8" }).trim();
 const isOpen = (title) => spawnSync("powershell", powershell("place.ps1", "-Title", title)).status === 0;
@@ -91,7 +98,9 @@ writeFileSync(join(old, "note.json"), JSON.stringify({ text: "The old lamp", sta
 
 const cloudflare = existsSync(join(root, "cloud", "dist", "server.js")) ? await startCloudflare(root) : null;
 process.on("exit", () => cloudflare?.stop());
-const env = { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude, DOGEAR_CLOUDFLARE: cloudflare?.api ?? "" };
+const said = join(claude, "said.wav");
+execFileSync("powershell", powershell("say.ps1", SAID, said), { stdio: "inherit" });
+const env = { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude, DOGEAR_CLOUDFLARE: cloudflare?.api ?? "", DOGEAR_HEAR_FILE: said };
 start("tauri-driver", ["--port", String(PORT)], { env });
 const recorded = start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
@@ -262,6 +271,7 @@ const steps = {
     }
   },
   ...commandSteps({ app, press, until, binary, notes, project, window: { title: TITLE, pid: recorded.pid } }),
+  ...talkingSteps({ app, ask, press, hold, until, named, notes, title: TITLE }),
   "keeps the whole note when the app closes right after the shortcut": async () => {
     press("{F15}", TITLE);
     await until("Recording again", async () => (await ask("overview")).recording?.title === TITLE);

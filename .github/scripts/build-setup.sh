@@ -32,7 +32,11 @@ npm run setup:build
 build_setup
 cp "$release/dogear-setup.exe" "$work/dogear-uninstall.exe"
 
-config="{\"version\":\"$VERSION\",\"bundle\":{\"resources\":{\"target/setup-parts/dogear-uninstall.exe\":\"dogear-uninstall.exe\"}}}"
+# What listens while you talk to the note box. Dogear starts it from the folder it's installed in.
+node tools/hear.mjs build "$target" "$work"
+
+resources="\"target/setup-parts/dogear-uninstall.exe\":\"dogear-uninstall.exe\",\"target/setup-parts/dogear-hear.exe\":\"dogear-hear.exe\""
+config="{\"version\":\"$VERSION\",\"bundle\":{\"resources\":{$resources}}}"
 npm run tauri -- build --target "$target" --config "$config" --no-bundle
 
 # Making an installer marks the program inside as installed by one, for the updater, which changes
