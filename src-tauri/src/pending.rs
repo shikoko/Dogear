@@ -14,6 +14,7 @@ use crate::note_box::Wanted;
 use crate::plans::ListedPlan;
 use crate::preview;
 use crate::ring::ClipFrame;
+use crate::running::Running;
 use crate::save::{Kept, LOG};
 use crate::settings::Settings;
 use crate::store::Listed;
@@ -101,6 +102,8 @@ pub struct View {
     pub plan: Option<ListedPlan>,
     /// The note that the step checks.
     pub checks: Option<Listed>,
+    /// The apps that could take you to where that note was made.
+    pub running: Vec<Running>,
 }
 
 impl Pending {
@@ -155,6 +158,7 @@ impl Pending {
             other_version: String::new(),
             plan: None,
             checks: None,
+            running: Vec::new(),
         }
     }
 

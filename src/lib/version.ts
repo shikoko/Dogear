@@ -31,7 +31,7 @@ export const running = ({ project, note }: Listed, apps: Running[]) => runningFo
 /** Whether you're running this version of a project's app, or a newer one. */
 export function runningFor(project: string, wanted: string | undefined, apps: Running[]): { versions: string; older: boolean | undefined } {
   const needed = wanted?.trim();
-  const yours = apps.filter((it) => it.project === project).map((it) => it.version);
+  const yours = apps.filter((it) => it.project === project).map((it) => it.version).filter(Boolean);
   const older = needed ? yours.map((version) => isOlder(version, needed)) : [];
   // One that has it is enough, if several are running.
   const one = older.includes(false) ? false : older.length > 0 && older.every(Boolean) ? true : undefined;

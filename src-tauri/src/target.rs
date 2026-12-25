@@ -10,8 +10,9 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconFromResourceEx, DestroyIcon, GetForegroundWindow, GetWindowPlacement, GetWindowThreadProcessId, HICON,
-    ICON_BIG, IsIconic, IsWindow, IsZoomed, LR_DEFAULTCOLOR, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOZORDER,
-    SendMessageW, SetForegroundWindow, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_SETICON, WPF_RESTORETOMAXIMIZED,
+    ICON_BIG, IsIconic, IsWindow, IsZoomed, LR_DEFAULTCOLOR, SW_RESTORE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, WINDOWPLACEMENT,
+    WM_SETICON, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::PWSTR;
 use windows_capture::window::Window;
@@ -79,19 +80,32 @@ fn cloaked(hwnd: isize) -> bool {
     asked.is_ok() && cloaked != 0
 }
 
-/// The windows that are open, by app, for choosing which app to record. One program can have
-/// several: a game started from Unreal's editor has the editor's program name.
-pub fn open_apps() -> Vec<Target> {
+/// Every window that's open, without Dogear's own.
+fn open_windows() -> Vec<Target> {
     let windows = Window::enumerate().unwrap_or_default();
-    let mut apps: Vec<Target> = windows
+    windows
         .iter()
         .filter(|window| window.is_valid())
         .map(|window| window.as_raw_hwnd() as isize)
         .filter(|hwnd| !cloaked(*hwnd))
         .filter_map(describe)
         .filter(|target| target.pid != std::process::id() && !target.title.is_empty())
-        .filter(|target| target.exe != "explorer.exe")
-        .collect();
+        .collect()
+}
+
+/// A running program's window: the one with this title, or else its largest. A game can have one for its log too.
+pub fn window_of(pid: u32, title: &str) -> Option<isize> {
+    let area =
+        |target: &Target| place(target.hwnd).map_or(0, |(left, top, right, bottom)| (right - left) * (bottom - top));
+    let windows = open_windows().into_iter().filter(|target| target.pid == pid);
+    windows.max_by_key(|target| (target.title == title, area(target))).map(|target| target.hwnd)
+}
+
+/// The windows that are open, by app, for choosing which app to record. One program can have
+/// several: a game started from Unreal's editor has the editor's program name.
+pub fn open_apps() -> Vec<Target> {
+    let mut apps = open_windows();
+    apps.retain(|target| target.exe != "explorer.exe");
     apps.sort_by(|a, b| (&a.exe, &a.title).cmp(&(&b.exe, &b.title)));
     apps.dedup_by(|a, b| (&a.exe, &a.title) == (&b.exe, &b.title));
     apps
@@ -142,6 +156,15 @@ pub fn bring_back(hwnd: isize) {
     if showing(hwnd) {
         let _ = unsafe { SetForegroundWindow(handle(hwnd)) };
     }
+}
+
+/// Puts an app's window in front, also if it was minimized. Windows only does it if Dogear is in front itself.
+pub fn bring_up(hwnd: isize) {
+    if unsafe { IsIconic(handle(hwnd)).as_bool() } {
+        // This one doesn't wait for the app, which may be busy.
+        let _ = unsafe { ShowWindowAsync(handle(hwnd), SW_RESTORE) };
+    }
+    let _ = unsafe { SetForegroundWindow(handle(hwnd)) };
 }
 
 /// Shows one of Dogear's own windows, and leaves the keyboard to the app in front.

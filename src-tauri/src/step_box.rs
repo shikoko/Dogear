@@ -11,7 +11,7 @@ use crate::settings::Settings;
 use crate::state::Dogear;
 use crate::store::Store;
 use crate::turns::lock;
-use crate::{target, windows};
+use crate::{running, target, windows};
 
 /// The step to show, or the one an ordinary note is probably about. `project` is the one of the app in front.
 pub fn step_for(store: &Store, project: Option<&str>, wanted: Wanted) -> Option<OnStep> {
@@ -50,6 +50,9 @@ pub fn view(store: &Store, pending: &Pending, settings: &Settings) -> View {
         view.other_version = other_version(note::version_of(&pending.told.place), wanted);
         let checks = view.plan.as_ref().and_then(|plan| plan.step(&plan.on)).map(|step| step.note.clone());
         view.checks = checks.filter(|id| !id.is_empty()).and_then(|id| store.one(&step.project, &id).ok());
+        if view.checks.is_some() {
+            view.running = running::now(settings);
+        }
     }
     view
 }

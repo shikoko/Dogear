@@ -1,7 +1,8 @@
 # Telling Dogear where you are
 
 Dogear works with any app as it is. An app can also tell it more, and then each note keeps what the app said at the moment
-the shortcut was pressed: the level, the position, the camera, the git branch and the end of the log.
+the shortcut was pressed: the level, the position, the camera, the git branch and the end of the log. It can also take you
+back to where you made a note.
 
 ## What the app does
 
@@ -37,6 +38,9 @@ whether the problem was already fixed in a newer build before changing anything.
 | `area` | The name of the place you're in, as a person would say it, like `Harbour` |
 | `level` | The level, map or page that's open |
 | `position` | Where that is, as `x`, `y` and `z` |
+| `goThere` | The command that brings you back here, as you'd type it in the app's own console. One line |
+| `takesYouThere` | `true` if the app can take you back by itself, as described below |
+| `went` | How that went the last time |
 | `lookingAt` | What you're looking at. Dogear shows its `name`, like `Street lamp` |
 | `weather` | In a word, like `rain` |
 | `timeOfDay` | The time in the game, like `18:40` |
@@ -49,7 +53,7 @@ versions made of numbers and dots. For any others it shows both.
 
 The open note shows most of this. The notebook can also filter the notes by it, and put them in groups. That works for
 anything else that's a short text too, or that has a short `name`. Write the same thing the same way each time, because each
-spelling is a group of its own. Leave out what isn't known.
+spelling is a group of its own. Leave out what isn't known. In a menu, for example, there's no `goThere`.
 
 A game could say:
 
@@ -64,7 +68,8 @@ A game could say:
   "level": "Town",
   "position": { "x": 1204.5, "y": -310.0, "z": 92.1 },
   "camera": { "x": 1204.5, "y": -310.0, "z": 156.1, "pitch": -4.0, "yaw": 87.5, "roll": 0.0 },
-  "goThere": "the console command that puts the player back here",
+  "goThere": "go 1204.5 -310 92.1 87.5 -4",
+  "takesYouThere": true,
   "lookingAt": { "name": "Street lamp" },
   "timeOfDay": "18:40",
   "weather": "rain",
@@ -72,3 +77,40 @@ A game could say:
   "longestFrameMs": 48
 }
 ```
+
+## Take me there
+
+A note can have the button **Take me there**, which puts you back where you made it. It's for checking a fix without looking
+for the spot again. Only you can press it. An AI can't, and there's no MCP tool for it.
+
+An app that only gives `goThere` gets the button **Copy the way there** instead, and you paste the command in its console.
+With `takesYouThere`, the app does it by itself:
+
+1. You press the button, and Dogear writes a file beside the live file:
+
+       %USERPROFILE%\Dogear\.live\<the app's process id>.go.json
+
+   ```json
+   { "id": "1766662545123", "place": { "goThere": "go 1204.5 -310 92.1 87.5 -4", "position": { "x": 1204.5, "y": -310.0, "z": 92.1 } } }
+   ```
+
+   `place` is everything the app said when the note was made, apart from `takesYouThere` and `went`.
+2. The app looks for that file twice a second, reads it and deletes it. If the file is more than 10 seconds old, it only
+   deletes it.
+3. The app takes you there. It can set the time of day and the weather too.
+4. The app adds how it went to its live file, and leaves it there until the next time:
+
+   ```json
+   "went": { "id": "1766662545123", "problem": "" }
+   ```
+
+   `id` is the one it was given. If it couldn't, `problem` says why in a short sentence, like `You're in the main menu.`
+   Dogear shows it as it is.
+5. Dogear puts the app in front.
+
+Dogear waits 5 seconds for the answer. Then it deletes its file, and says that the app didn't answer. So answer as soon as
+you've moved, and don't wait until everything around has loaded.
+
+**Use the values in the file, and never run its text.** Read the numbers, check that they're numbers, and call the app's own
+code with them. Any program on the computer can write that file, so a command in it could be anything. Leave all of this out
+of the builds that other people get.

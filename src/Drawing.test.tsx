@@ -37,6 +37,7 @@ const NOTE: NoteView = {
   otherVersion: "",
   plan: null,
   checks: null,
+  running: [],
 };
 
 beforeEach(() => {

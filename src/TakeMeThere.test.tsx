@@ -1,0 +1,71 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Listed, Running } from "./api";
+import { TakeMeThere } from "./TakeMeThere";
+
+const api = vi.hoisted(() => ({ takeMeThere: vi.fn() }));
+vi.mock("./api", () => api);
+
+const listed = { project: "Lantern", id: "bench", note: { place: { goThere: "go 1 2 3" } } } as unknown as Listed;
+const writeText = vi.fn<(text: string) => Promise<void>>();
+
+beforeEach(() => {
+  api.takeMeThere.mockReset().mockResolvedValue(undefined);
+  writeText.mockReset().mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+/** As the notebook does it, with the reason it didn't work. */
+function Page({ running, of = listed }: { running: Running[]; of?: Listed }) {
+  const [problem, setProblem] = useState("");
+  const change = (asked: Promise<void>) => asked.then(() => true, (reason: unknown) => (setProblem(String(reason)), false));
+  return (
+    <>
+      <TakeMeThere listed={of} running={running} change={change} keys />
+      <p role="alert">{problem}</p>
+    </>
+  );
+}
+
+function open(takesYouThere: boolean) {
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  render(<Page running={[{ project: "Lantern", version: "1.4", takesYouThere }]} />);
+  return user;
+}
+
+it("asks the app once, with the button or with T", async () => {
+  let there = () => {};
+  api.takeMeThere.mockReturnValue(new Promise<void>((done) => (there = done)));
+  const user = open(true);
+  await user.click(screen.getByRole("button", { name: "Take me there" }));
+  await user.keyboard("t");
+  expect(api.takeMeThere.mock.calls).toEqual([[listed]]);
+  expect(screen.getByRole("button").getAttribute("aria-busy")).toBe("true");
+  there();
+  await waitFor(() => expect(screen.getByRole("button").getAttribute("aria-busy")).toBe("false"));
+  await user.keyboard("t");
+  expect(api.takeMeThere).toHaveBeenCalledTimes(2);
+  expect(writeText).not.toHaveBeenCalled();
+});
+
+it("says why the app couldn't", async () => {
+  api.takeMeThere.mockRejectedValue("Lantern couldn't take you there: You're in the main menu.");
+  await open(true).keyboard("t");
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("main menu"));
+  expect(screen.getByRole("button", { name: "Take me there" }).getAttribute("aria-busy")).toBe("false");
+});
+
+it("copies the command for an app that can't do it by itself", async () => {
+  await open(false).click(screen.getByRole("button", { name: "Copy the way there" }));
+  expect(writeText).toHaveBeenCalledWith("go 1 2 3");
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+  expect(api.takeMeThere).not.toHaveBeenCalled();
+});
+
+it("isn't there for a note without a place", () => {
+  render(<Page running={[]} of={{ ...listed, note: {} } as Listed} />);
+  expect(screen.queryByRole("button")).toBeNull();
+});

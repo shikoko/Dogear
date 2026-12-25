@@ -261,6 +261,10 @@
   color: inherit;
 }
 
+.note footer.full {
+  column-gap: 10px;
+}
+
 .now ~ .end,
 .note footer .end:has(.switch + .switch) {
   gap: 6px;

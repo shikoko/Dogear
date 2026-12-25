@@ -5,7 +5,7 @@ use tauri::Manager;
 use crate::state::Dogear;
 use crate::{
     cloud, cloud_page, commands, connect, follow, icon, note_box, notes, place, plan_page, run_page, settings,
-    shortcut, step_box, told, tray, updates, windows,
+    shortcut, step_box, there, told, tray, updates, windows,
 };
 
 pub fn run() {
@@ -54,6 +54,7 @@ pub fn run() {
             notes::check_again,
             notes::delete_note,
             notes::open_note_folder,
+            there::take_me_there,
             note_box::note_box,
             note_box::add_and_note,
             note_box::switch_note,

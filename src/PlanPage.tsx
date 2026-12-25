@@ -10,6 +10,7 @@ import { Reply } from "./Reply";
 import { SoFar } from "./SoFar";
 import { StepList } from "./StepList";
 import { StepWords } from "./StepWords";
+import { TakeMeThere } from "./TakeMeThere";
 import { useKeys } from "./useKeys";
 import { useRuns } from "./useRuns";
 import { useSameStep } from "./useSameStep";
@@ -150,7 +151,9 @@ export function PlanPage({ plan, others, notes, running, change, onPlan, onNote 
               onCopy={() => void copy()}
               onBack={before && (() => go(before.key))}
               onNext={step && after !== undefined ? () => go(after) : undefined}
-            />
+            >
+              {checks && <TakeMeThere key={checks.id} listed={checks} running={running} change={change} keys={!wrong} />}
+            </AnswerBar>
           )}
         </main>
       </div>

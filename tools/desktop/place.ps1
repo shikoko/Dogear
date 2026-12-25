@@ -1,10 +1,11 @@
 # Says where one of Dogear's windows is, in the screen's own pixels: left, top, right, bottom, and whether it's
-# maximized. With -To or -Maximize it's moved first, and put in front.
+# maximized. With -To or -Maximize it's moved first, and put in front. -Front only puts it in front.
 #
 #   place.ps1
 #   place.ps1 -To "60,40,860,560"
 #   place.ps1 -Maximize
-param([string]$Title = "Dogear", [string]$To, [switch]$Maximize)
+#   place.ps1 -Title "Dogear test window" -Minimize
+param([string]$Title = "Dogear", [string]$To, [switch]$Maximize, [switch]$Minimize, [switch]$Front)
 $ErrorActionPreference = "Stop"
 Add-Type -TypeDefinition @"
 using System;
@@ -50,7 +51,8 @@ $window = [Place]::Find($Title)
 if ($window -eq [IntPtr]::Zero) { Write-Output "There's no window called $Title."; exit 1 }
 if ($To) { [Place]::Move($window, [int[]]($To -split ",")) }
 if ($Maximize) { [void][Place]::ShowWindow($window, 3) }
-if ($To -or $Maximize) {
+if ($Minimize) { [void][Place]::ShowWindow($window, 6) }
+if ($To -or $Maximize -or $Front) {
   # Windows lets a program put a window in front right after a key is pressed.
   (New-Object -ComObject WScript.Shell).SendKeys("{F15}")
   [void][Place]::SetForegroundWindow($window)

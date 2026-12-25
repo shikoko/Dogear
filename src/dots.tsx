@@ -183,6 +183,11 @@ export const CircleDots = () => (
   <Dots rows={["  ###  ", " #   # ", "#     #", "#     #", "#     #", " #   # ", "  ###  "]} size={13 / 7} />
 );
 
+/** A place on a map. */
+export const ThereDots = () => (
+  <Dots rows={["  ###  ", " ##### ", " ## ## ", " ##### ", "  ###  ", "   #   ", "   #   "]} size={18 / 7} />
+);
+
 /** Starts a command. */
 export const PlayDots = () => <Dots rows={["#     ", "###   ", "##### ", "######", "##### ", "###   ", "#     "]} size={13 / 7} />;
 

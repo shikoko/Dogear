@@ -33,6 +33,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `edit.rs`, `src/Additions.tsx`, `src/WordsBox.tsx` | Changing what you said in a note after it's made, and adding to it |
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
+| `running.rs`, `there.rs`, `src/TakeMeThere.tsx`, `src/lib/there.ts` | The apps that are running and say something about themselves, and **Take me there**, which asks one to put you back where you made a note |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
@@ -154,6 +155,18 @@ while you type what's still wrong. There, Enter sends it, as in the note box, an
 it helps, a button to where there is something (`Empty.tsx`, `NoNotes.tsx`). It sleeps when there's nothing to check, wags its
 tail when it's your turn, and smiles when you just copied your notes. Bogdan chose the dog on 2026-12-25, over a big sign and
 over the way a note goes. It only moves while Dogear is the window you're using, so it takes nothing from a game (`Dog.tsx`).
+
+**Take me there puts you back where you made a note.** Bogdan said yes to it on 2026-12-25, to check fixes in the game without
+looking for the spot again, and chose to have the time of day and the weather set too. The button is in **Check this**, in an
+open note, at a step that checks a note, and in the small box, always with **T**.
+
+- Dogear can't move anything in an app. It writes the note's place in a file beside the app's live file, and the app says in
+  its live file how it went (`there.rs`). `docs/telling-dogear.md` says what an app has to do, and has no names of one game.
+- An app that can't do it yet, but gave its command, gets **Copy the way there**. A note without a place has no button. While
+  the app is closed, pressing it says to open it first.
+- Only you can press it, as it moves you in a game you may be playing. There's no MCP tool for it.
+- An app that doesn't answer in 5 seconds isn't waited for, and Dogear takes its file away, so that nothing moves you later.
+- In the small box the button says **Go there**, as all the keys have to fit on one line.
 
 **A preview counts as an After, if it says so.** The running app is best. Claude can also show the fix in a preview, with
 `fixIsPreview`, and the notebook labels it. Bogdan chose this on 2026-12-24.
@@ -417,7 +430,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.
 - The seconds after the shortcut, in the real app.
-- A game that tells Dogear where you are. It was only tried with made-up live files.
+- Take me there with Feast of the Forgotten, once the game answers it: also from the small box, and with the game in full
+  screen. On GitHub's Windows machine the test itself plays the app, with a small window that's minimized.
 - How long a clip takes to save when the window changed its size in it, now that it resizes faster. It was about 20 seconds
   instead of 5, on Bogdan's PC.
 - "Waiting for … to open" with Feast of the Forgotten, and closing it soon after a note with a video. GitHub's Windows
@@ -462,8 +476,6 @@ The app itself doesn't start there: it needs WebView2. `dogear.exe mcp` does, wi
 ## Later
 
 - Speaking a note instead of typing it, turned into text on this computer.
-- **Take me there**, from a note to the place in the game. The game tells Dogear the position.
-  The game already has the commands `go`, `weather`, `night` and `townday`.
 - A line that stays on the screen with the step you're on, while you play.
 - The game running a step's commands by itself.
 - Add-ons for Tributary and MATHOM: the version, which screen is open, recent errors.

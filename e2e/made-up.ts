@@ -26,7 +26,7 @@ export const OVERVIEW: Overview = {
   secondsRange: [3, 30],
   update: { version: "0.2.0-beta.12", supported: true, betas: true, stage: "idle", found: "", checked: null, problem: "" },
   running: [
-    { project: "The Garden of Forgotten Things", version: "2026.12.24.1735" },
+    { project: "The Garden of Forgotten Things", version: "2026.12.24.1735", takesYouThere: true },
     { project: "Lantern", version: "0.4.11" },
   ],
 };
@@ -83,13 +83,13 @@ export function note(id: string, status: Status, text: string, project = "Lanter
 }
 
 export const NOTES: Listed[] = [
-  note("1", "new", "The bench blocks the door"),
+  note("1", "new", "The bench blocks the door", "Lantern", { place: { goThere: "go -134234.5 -185501.25 11661 94 -12" } }),
   note("2", "new", "The lamp flickers when you walk past it with the lantern held up, and then it stays off until you leave the room"),
   note("3", "check", "Too dark by the well", "The Garden of Forgotten Things", {
     fix: "Added a lamp by the well.",
     fixBranch: "fix/a-lamp-by-the-well-in-the-garden",
     branch: "feature/a-new-garden-behind-the-old-bakery",
-    place: { level: "Lvl_TheGardenOfForgottenThings", position: { x: -134234, y: -185501, z: 11661 }, commit: "3f9c2b7e1d4a", version: "0.4.11-nightly.20261224" },
+    place: { level: "Lvl_TheGardenOfForgottenThings", position: { x: -134234, y: -185501, z: 11661 }, commit: "3f9c2b7e1d4a", goThere: "go -134234.5 -185501.25 11661 94 -12", version: "0.4.11-nightly.20261224" },
     fixVersion: "0.4.12-nightly.20261225",
   }),
   note("6", "check", "The gate opens the wrong way", "The Garden of Forgotten Things", {
@@ -119,6 +119,7 @@ export const NOTE_BOX: NoteView = {
   otherVersion: "",
   plan: null,
   checks: null,
+  running: [],
 };
 
 const step = (text: string, rest: Partial<Step> = {}): Step => ({

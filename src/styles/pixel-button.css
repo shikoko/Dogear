@@ -66,3 +66,18 @@
   padding-block: calc((18px - 1cap) / 2);
   text-box: trim-both cap alphabetic;
 }
+
+/* Both things a button can say, one over the other, so that it's as wide as the longer one and nothing beside it moves. */
+.pixel .either {
+  display: grid;
+  justify-items: center;
+  color: inherit;
+}
+
+.either > * {
+  grid-area: 1 / 1;
+}
+
+.either > [aria-hidden="true"] {
+  visibility: hidden;
+}

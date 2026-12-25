@@ -42,13 +42,16 @@ export interface Overview {
   shortcutProblem: string;
   secondsRange: [number, number];
   update: Update;
-  /** The versions of the apps that are running, for the ones that say it. */
   running: Running[];
 }
 
+/** An app that's running and tells Dogear about itself (running.rs). */
 export interface Running {
   project: string;
+  /** Empty if it doesn't say. */
   version: string;
+  /** It can take you to where you made a note. */
+  takesYouThere?: boolean;
 }
 
 /** The version of Dogear that's running, and a newer one if there is one (updates.rs). */
@@ -93,6 +96,7 @@ export interface NoteView {
   plan: Plan | null;
   /** The note that the step checks. */
   checks: Listed | null;
+  running: Running[];
 }
 
 export type Status = "new" | "claude" | "check" | "fixed";
@@ -226,6 +230,8 @@ export const renamePart = (project: string, from: string, to: string) => invoke<
 /** Takes back `closeNote` or `sendBack`. */
 export const checkAgain = (note: Which) => invoke<void>("check_again", which(note));
 export const deleteNote = (note: Which) => invoke<void>("delete_note", which(note));
+/** Back to the spot in the app where you made it. It fails with the reason, if the app can't. */
+export const takeMeThere = (note: Which) => invoke<void>("take_me_there", which(note));
 export const openNoteFolder = (note: Which) => invoke<void>("open_note_folder", which(note));
 
 export const overview = () => invoke<Overview>("overview");

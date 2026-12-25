@@ -1,7 +1,8 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
 // note with the shortcut, takes the note from New to Fixed, goes through a test plan and runs its commands. An AI
-// answers the note over MCP on the way, Claude Code is connected and disconnected, if it's installed, and the notes are
-// copied to a stand-in for Cloudflare on this computer. Then Dogear is started again, and opens where it was.
+// answers the note over MCP on the way, and Dogear takes you back to where it was made. Claude Code is connected and
+// disconnected, if it's installed, and the notes are copied to a stand-in for Cloudflare on this computer. Then Dogear
+// is started again, and opens where it was.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
@@ -22,6 +23,7 @@ import { startAi } from "./ai.mjs";
 import { startCloudflare } from "./cloudflare.mjs";
 import { commandSteps } from "./commands.mjs";
 import { end, opensWhereItWas } from "./reopen.mjs";
+import { thereSteps } from "./there.mjs";
 import { startSession } from "./webdriver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,6 +70,7 @@ process.on("exit", () => {
 const powershell = (file, ...args) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, file), ...args];
 const press = (...args) => execFileSync("powershell", powershell("keys.ps1", ...args), { stdio: "inherit" });
 const place = (...args) => execFileSync("powershell", powershell("place.ps1", ...args), { encoding: "utf8" }).trim();
+const front = () => execFileSync("powershell", powershell("front.ps1"), { encoding: "utf8" }).trim();
 const isOpen = (title) => spawnSync("powershell", powershell("place.ps1", "-Title", title)).status === 0;
 
 async function until(what, check, seconds = 20) {
@@ -110,6 +113,8 @@ const named = (text, ready) =>
     .map((path) => JSON.parse(readFileSync(path, "utf8")))
     .find((it) => it.text === text && ready(it));
 
+const { start: sayWhere, ...back } = thereSteps({ app, place, front, until, note, window: { title: TITLE, pid: recorded.pid } });
+
 /** Runs the steps in order. Each needs the one before, so the first that fails is the last. */
 const steps = {
   "opens its notebook": async () => {
@@ -144,6 +149,7 @@ const steps = {
       if (recordingProblem) throw new Error(recordingProblem);
       return recording?.title === TITLE;
     });
+    sayWhere();
     // Long enough for a video of the usual ten seconds: a shorter one says so in the note.
     await new Promise((resolve) => setTimeout(resolve, 11_000));
   },
@@ -211,6 +217,7 @@ const steps = {
     await app.waitFor(".notebook", { text: "Oiled the hinges" });
     await ai.stop();
   },
+  ...back,
   "notices what Claude writes in the file too, and closes the note": async () => {
     writeFileSync(join(folder(), "note.json"), JSON.stringify({ ...note(), status: "check", fix: "Changed the lock" }));
     await app.waitFor(".notebook", { text: "Changed the lock" });

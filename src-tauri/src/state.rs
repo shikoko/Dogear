@@ -59,7 +59,7 @@ pub struct Dogear {
     pub command: Now,
     /// How the last one ended, while the line that says it is over your app.
     pub strip: Strip,
-    /// The versions of the apps that are running, for the ones that say it.
+    /// The apps that are running and tell Dogear about themselves.
     pub running: Mutex<Vec<Running>>,
     /// The copy of the notes in your Cloudflare account, if you have one.
     pub cloud: Cloud,

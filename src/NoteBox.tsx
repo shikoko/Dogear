@@ -84,6 +84,7 @@ export function NoteBox() {
           plan={note.plan}
           checks={note.checks}
           otherVersion={note.otherVersion}
+          running={note.running}
           draft={draftAt(drafts, stepsOf(note.plan).find((it) => it.key === note.plan?.on))}
           onDraft={(text) => setDrafts({ ...drafts, [note.plan?.on ?? ""]: text })}
           onChanged={load}
