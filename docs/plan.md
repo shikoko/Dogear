@@ -159,13 +159,15 @@ tail when it's your turn, and smiles when you just copied your notes. Bogdan cho
 over the way a note goes. It only moves while Dogear is the window you're using, so it takes nothing from a game (`Dog.tsx`).
 
 **Take me there puts you back where you made a note.** Bogdan said yes to it on 2026-12-25, to check fixes in the game without
-looking for the spot again, and chose to have the time of day and the weather set too. The button is in **Check this**, in an
-open note, at a step that checks a note, and in the small box, always with **T**.
+looking for the spot again. The button is in **Check this**, in an open note, at a step that checks a note, and in the small
+box, always with **T**.
 
 - Dogear can't move anything in an app. It writes the note's place in a file beside the app's live file, and the app says in
   its live file how it went (`there.rs`). `docs/telling-dogear.md` says what an app has to do, and has no names of one game.
-- An app that can't do it yet, but gave its command, gets **Copy the way there**. A note without a place has no button. While
-  the app is closed, pressing it says to open it first.
+- The button only shows while a build is running whose live file says it can (`takesYouThere`). Otherwise there's **Copy the
+  way there**, if the app gave its command. A note without a place has neither.
+- Feast of the Forgotten brings back the spot, the view and the weather. It leaves the time of day alone, as setting the clock
+  would change the saved story. So Dogear never says that the time comes back.
 - Only you can press it, as it moves you in a game you may be playing. There's no MCP tool for it.
 - An app that doesn't answer in 5 seconds isn't waited for, and Dogear takes its file away, so that nothing moves you later.
 - In the small box the button says **Go there**, as all the keys have to fit on one line.
@@ -443,8 +445,9 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 - Drawing on the picture in the real app: the note box growing and shrinking without a flicker, over a full-screen game too,
   and how long a 4K picture takes to save twice.
 - The seconds after the shortcut, in the real app.
-- Take me there with Feast of the Forgotten, once the game answers it: also from the small box, and with the game in full
-  screen. On GitHub's Windows machine the test itself plays the app, with a small window that's minimized.
+- Take me there with Feast of the Forgotten, also from the small box, and with the game in full screen. The game's side is
+  built, and hasn't been tried in the running game either. On GitHub's Windows machine the test itself plays the app, with a
+  small window that's minimized.
 - How long a clip takes to save when the window changed its size in it, now that it resizes faster. It was about 20 seconds
   instead of 5, on Bogdan's PC.
 - "Waiting for … to open" with Feast of the Forgotten, and closing it soon after a note with a video. GitHub's Windows

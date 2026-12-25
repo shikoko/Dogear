@@ -83,8 +83,8 @@ A game could say:
 A note can have the button **Take me there**, which puts you back where you made it. It's for checking a fix without looking
 for the spot again. Only you can press it. An AI can't, and there's no MCP tool for it.
 
-An app that only gives `goThere` gets the button **Copy the way there** instead, and you paste the command in its console.
-With `takesYouThere`, the app does it by itself:
+The button only shows while an app is running whose live file says `takesYouThere`. Otherwise a note with `goThere` has the
+button **Copy the way there**, and you paste the command in the app's console. With `takesYouThere`, the app does it by itself:
 
 1. You press the button, and Dogear writes a file beside the live file:
 
@@ -97,15 +97,16 @@ With `takesYouThere`, the app does it by itself:
    `place` is everything the app said when the note was made, apart from `takesYouThere` and `went`.
 2. The app looks for that file twice a second, reads it and deletes it. If the file is more than 10 seconds old, it only
    deletes it.
-3. The app takes you there. It can set the time of day and the weather too.
+3. The app takes you there. It can bring back more of what `place` says, like the weather. Leave out what would change
+   something you've saved.
 4. The app adds how it went to its live file, and leaves it there until the next time:
 
    ```json
    "went": { "id": "1766662545123", "problem": "" }
    ```
 
-   `id` is the one it was given. If it couldn't, `problem` says why in a short sentence, like `You're in the main menu.`
-   Dogear shows it as it is.
+   `id` is the one it was given. If it couldn't, `problem` says why in a short sentence, like `You're in the main menu.` or
+   `The game is still loading.` Dogear shows any text that's there as it is, up to 200 characters.
 5. Dogear puts the app in front.
 
 Dogear waits 5 seconds for the answer. Then it deletes its file, and says that the app didn't answer. So answer as soon as

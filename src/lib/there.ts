@@ -15,11 +15,9 @@ function commandOf({ place }: Listed["note"]): string {
   return /[\p{Cc}\p{Cf}]/u.test(command) ? "" : command;
 }
 
-/** Null if the app didn't say where you were. */
+/** Null if the app didn't say where you were. It only takes you there while a build is running that says it can. */
 export function wayThere({ project, note }: Listed, apps: Running[]): Way | null {
-  const yours = apps.filter((it) => it.project === project);
+  const goes = apps.some((it) => it.project === project && it.takesYouThere);
   const command = commandOf(note);
-  if (yours.some((it) => it.takesYouThere)) return command || positionOf(note) ? { goes: true, command } : null;
-  // While it's closed, nobody knows whether it can. Pressing the button then says to open it.
-  return command ? { goes: yours.length === 0, command } : null;
+  return command || (goes && positionOf(note)) ? { goes, command } : null;
 }
