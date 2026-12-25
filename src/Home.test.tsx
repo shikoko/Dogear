@@ -97,6 +97,12 @@ describe("Home", () => {
     expect(document.querySelector(".plan")).toBeTruthy();
   });
 
+  it("doesn't go on with a plan you ended", async () => {
+    await open([note("Lamp", "fixed")], [], [plan({ project: "Lantern", ended: true })]);
+    expect(tile("Test plan").getByText("Everything is tested.")).toBeTruthy();
+    expect(tile("Test plan").queryByRole("button", { name: "Go on" })).toBeNull();
+  });
+
   it("says how to start when there are no notes", async () => {
     await open([]);
     expect(title()).toBe("No notes yet");

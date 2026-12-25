@@ -57,6 +57,7 @@ function standIn(answers: Answers) {
     if (command === "write_on_step" && box) [box.plan, box.back, box.step] = [null, true, "Step 1 of 5"];
     if (command === "back_to_step" && box) box.plan = found ?? null;
     if (command === "go_to_step" && found) found.on = key;
+    if (command === "end_plan" && found) [found.ended, found.on] = [args.end === true, args.end ? "" : (found.sections[0]?.steps[0]?.key ?? "")];
     if ((command === "answer_step" || command === "wrong_at_step") && found) {
       const answer = command === "wrong_at_step" ? { verdict: "wrong", text: args.text } : args.answer;
       delete found.before[key];
@@ -93,7 +94,7 @@ function standIn(answers: Answers) {
     return null;
   }
   const RUNS = /^(runs|printed|open_printed|run_in_words|run_command|stop_command|use_folder|choose_folder)$/;
-  const PLANS = /^(plans|(add|delete)_plan|plan_(guide|results)|told_results|(answer|wrong_at|go_to|write_on|back_to)_step)$/;
+  const PLANS = /^(plans|(add|delete)_plan|plan_(guide|results)|told_results|end_plan|(answer|wrong_at|go_to|write_on|back_to)_step)$/;
 
   function tell(event: string, payload: unknown = null) {
     for (const id of listeners[event] ?? []) callbacks.get(id)?.({ event, id, payload });

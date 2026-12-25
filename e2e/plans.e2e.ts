@@ -171,3 +171,30 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
     await expect(page.locator(".card").first()).toBeVisible();
   });
 }
+
+for (const [width, height] of [[760, 480], [1100, 740]] as const) {
+  test(`a part ends with steps left, and leads on to the next at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const parts = [1, 2].map((number) => ({ ...structuredClone(PLAN), name: `part-${number}`, title: `Part ${number}: Rain`, part: { number, of: 2 } }));
+    await openPage(page, { ...notebook, plans: parts });
+    const sidebar = page.getByRole("navigation");
+    await sidebar.getByRole("button", { name: /^Part 1/ }).click();
+    await page.getByRole("button", { name: "End plan" }).click();
+    expect(await last(page, "end_plan")).toEqual({ project: "Lantern", name: "part-1", end: true });
+    await expect(title(page)).toHaveText("You ended this plan");
+    await expect(page.getByRole("button", { name: "Go on with it" })).toBeVisible();
+    expect(await cutOff(page)).toEqual([]);
+    const actions = page.locator(".answer .actions");
+    expect(await actions.evaluate((it) => it.scrollWidth - it.clientWidth)).toBe(0);
+
+    await page.getByRole("button", { name: "Go to part 2" }).click();
+    await expect(sidebar.getByRole("button", { name: /^Part 2/ })).toHaveAttribute("aria-pressed", "true");
+    // It's under Finished once you've left it, and can go on from there.
+    await expect(sidebar.getByRole("button", { name: /^Part 1/ })).toBeHidden();
+    await sidebar.getByRole("button", { name: /^Finished/ }).click();
+    await sidebar.getByRole("button", { name: /^Part 1/ }).click();
+    await page.getByRole("button", { name: "Go on with it" }).click();
+    await expect(page.getByRole("button", { name: "End plan" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: /^Finished/ })).toBeHidden();
+  });
+}

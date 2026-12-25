@@ -44,7 +44,8 @@ it("puts a plan under Finished once Claude has its results", async () => {
   render(sidebar([part(1, answered(true)), part(2, answered(false)), part(3), unread]));
   expect(listed()).toEqual(["Rain, part 2 of 5 0", "Rain, part 3 of 5 5", "broken 0", "Finished 1"]);
   await userEvent.click(screen.getByRole("button", { name: /^Finished/ }));
-  expect(listed().slice(-2)).toEqual(["Finished 1", "Rain, part 1 of 5 0"]);
+  expect(listed().slice(-2)).toEqual(["Finished 1", "Rain, part 1 of 5"]);
+  expect(screen.getByTitle("Finished")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: /^Finished/ }));
   expect(listed().at(-1)).toBe("Finished 1");
 });
@@ -52,7 +53,14 @@ it("puts a plan under Finished once Claude has its results", async () => {
 it("keeps the plan that's open where it is", () => {
   const plans = [part(1, answered(true)), part(2)];
   const { rerender } = render(sidebar(plans, "Lantern/part-1"));
-  expect(listed()).toEqual(["Rain, part 1 of 5 0", "Rain, part 2 of 5 5"]);
+  expect(listed()).toEqual(["Rain, part 1 of 5", "Rain, part 2 of 5 5"]);
   rerender(sidebar(plans));
   expect(listed()).toEqual(["Rain, part 2 of 5 5", "Finished 1"]);
+});
+
+it("puts a plan that you ended under Finished, with steps left", async () => {
+  render(sidebar([part(1, { ended: true }), part(2)]));
+  expect(listed()).toEqual(["Rain, part 2 of 5 5", "Finished 1"]);
+  await userEvent.click(screen.getByRole("button", { name: /^Finished/ }));
+  expect(screen.getByTitle("You ended it")).toBeTruthy();
 });

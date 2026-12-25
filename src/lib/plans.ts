@@ -24,8 +24,21 @@ export const stateOf = (plan: Plan, step: Step): State => plan.answers[step.key]
 /** How many steps have no answer yet. */
 export const left = (plan: Plan) => stepsOf(plan).filter((step) => stateOf(plan, step) === "open").length;
 
-/** There's something left to do, or to tell Claude. One that can't be read needs you too. */
-export const isGoing = (plan: Plan) => !!plan.unreadable || stepsOf(plan).some((step) => !plan.answers[step.key]?.told);
+/** There's something left to do, or to tell Claude. */
+export const canEnd = (plan: Plan) => stepsOf(plan).some((step) => !plan.answers[step.key]?.told);
+
+/** The same, and you didn't end it. One that can't be read needs you too. */
+export const isGoing = (plan: Plan) => !!plan.unreadable || (!plan.ended && canEnd(plan));
+
+/** The part of the same round to go on with: the next one, or else one before it. `plans` has a round's parts in order. */
+export function nextPart(plan: Plan, plans: Plan[]): Plan | undefined {
+  const at = plans.indexOf(plan);
+  const follows = (it: Plan | undefined, before: Plan | undefined) => !!it?.part && !!before?.part && it.part.number > before.part.number;
+  let [first, last] = [at, at];
+  while (follows(plans[first], plans[first - 1])) first -= 1;
+  while (follows(plans[last + 1], plans[last])) last += 1;
+  return [...plans.slice(at + 1, last + 1), ...plans.slice(first, at)].find(isGoing);
+}
 
 /** How many steps have each answer. */
 export function tally(plan: Plan): Record<State, number> {

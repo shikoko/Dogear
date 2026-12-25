@@ -43,6 +43,7 @@ pub fn send(store: &Store, project: &str, text: &str, now: DateTime<Local>) -> R
     if plan.plan.branch.is_empty() {
         words += " It has no `Branch:`, so Dogear can only tell by its title that a later one is about the same work.";
     }
+    words += still_over(&plan);
     let notes: Vec<_> = store.list().into_iter().filter(|it| it.project == project).collect();
     words += &old.map(|old| lost(&old, &plan)).unwrap_or_default();
     words += &about_notes(&plan, &notes);
@@ -66,6 +67,16 @@ pub fn send(store: &Store, project: &str, text: &str, now: DateTime<Local>) -> R
         );
     }
     Ok(words)
+}
+
+/// The person ended the plan, and this changed nothing about that.
+fn still_over(plan: &ListedPlan) -> &'static str {
+    if plan.ended {
+        "\n\nThe person ended this plan, and it stays that way: nothing in it is new to test. A new step, or \
+         `[again: why]` on one, brings it back."
+    } else {
+        ""
+    }
 }
 
 /// The steps the person had answered that aren't in the plan any more, with how to keep an answer if only the words are
@@ -152,6 +163,7 @@ pub fn change(store: &Store, project: &str, name: &str, changes: &[Change]) -> R
             (Action::Replace, _) => write!(words, "\n- Changed `{goes_by}`. It's left to do."),
         };
     }
+    words += still_over(&plan);
     let notes: Vec<_> = store.list().into_iter().filter(|it| it.project == project).collect();
     let has = |plan: &Plan, note: &Listed| plan.steps().any(|step| step.note == note.id);
     let gone = notes.iter().filter(|it| it.note.status == Status::Check && has(&old.plan, it) && !has(&plan.plan, it));

@@ -213,6 +213,22 @@ fn a_project_can_be_asked_for_by_the_name_the_person_gave_it() {
 }
 
 #[test]
+fn an_agent_hears_that_the_person_ended_the_plan() {
+    let mut agent = Agent::new();
+    agent.note("Town", "The bench", 0.0);
+    let send = |plan: &str| agent.call("send_plan", json!({ "project": "Town", "plan": plan })).1;
+    let plan = "# Rain\nBranch: rain\n\n- Pull [id: pull]\n- Build [id: build]\n";
+    assert!(!send(plan).contains("ended"));
+    agent.store.end_plan("Town", "rain", true).unwrap();
+    let send = |plan: &str| agent.call("send_plan", json!({ "project": "Town", "plan": plan })).1;
+    assert!(send(plan).contains("The person ended this plan, and it stays that way"));
+    assert!(!send(&format!("{plan}- Walk\n")).contains("ended"));
+    agent.store.end_plan("Town", "rain", true).unwrap();
+    let said = agent.call("read_results", json!({ "project": "Town" })).1;
+    assert!(said.contains("I ended this plan before its last step"), "{said}");
+}
+
+#[test]
 fn many_notes_are_ready_in_one_call_and_a_mistake_in_one_is_only_its_own() {
     let mut agent = Agent::new();
     let names: Vec<_> = (0..57).map(|at| agent.note("Town", &format!("Number {at}"), 0.0)).collect();

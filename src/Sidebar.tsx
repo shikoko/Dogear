@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { Listed, Status } from "./api";
-import { BarsDots, DownDots, HomeDots, PlanDots, StatusDots, UpDots } from "./dots";
+import { BarsDots, DownDots, HomeDots, PlanDots, StatusDots, StepDots, UpDots } from "./dots";
 import { AllIcon, PlusIcon } from "./icons";
 import { GROUPS } from "./lib/notes";
 import { inList, isGoing, keyOf, left, nameOf } from "./lib/plans";
@@ -35,7 +35,13 @@ export function Sidebar({ overall, onOverall, notes, status, onStatus, plans, pl
   const item = (plan: Plan) => (
     <Item key={keyOf(plan)} on={planOn === keyOf(plan)} onClick={() => onPlan(plan)}>
       <PlanDots /> <b title={[plan.title, nameOf(plan)].filter(Boolean).join("\n")}>{inList(plan)}</b>{" "}
-      <span title="Steps left">{left(plan)}</span>
+      {isGoing(plan) ? (
+        <span title="Steps left">{left(plan)}</span>
+      ) : (
+        <span title={left(plan) > 0 ? "You ended it" : "Finished"}>
+          <StepDots kind={left(plan) > 0 ? "skipped" : "done"} small />
+        </span>
+      )}
     </Item>
   );
   return (

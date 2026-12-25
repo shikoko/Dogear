@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Listed } from "../api";
 import { part, plan, step } from "../testPlan";
 import {
-  besides, commandsOf, copyResults, inParts, isAt, keyAt, kindOf, left, linesOf, nameOf, onlyWait, placeOf, SAID, saidIn, stepsOf, tally, titleOf, wordsOf,
+  besides, commandsOf, copyResults, inParts, isAt, keyAt, kindOf, left, linesOf, nameOf, nextPart, onlyWait, placeOf, SAID, saidIn, stepsOf, tally, titleOf, wordsOf,
 } from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
@@ -25,6 +25,13 @@ describe("a plan", () => {
     const it = plan();
     expect(placeOf(it, step("Walk in the rain"))).toBe("Step 3 of 5");
     expect(placeOf(it, step("Is it too dark?", { kind: "ask" }))).toBe("Question 1 of 1");
+  });
+
+  it("goes on with the next part of the same round that isn't over, and then with one before it", () => {
+    const part = (number: number, rest = {}) => plan({ name: `${number}`, part: { number, of: 3 }, ...rest });
+    const [one, two, three, before] = [part(1), part(2, { ended: true }), part(3), part(1)];
+    const all = [plan(), one, two, three, before];
+    expect(all.map((it) => nextPart(it, all))).toEqual([undefined, three, three, one, undefined]);
   });
 
   it("is called after its branch, its title or its file", () => {

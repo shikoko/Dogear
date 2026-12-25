@@ -66,9 +66,12 @@ fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>)
         "Here's how the test plan \"{}\"{} went{}, from Dogear.\nThe plan: {}\n",
         title.map_or("", String::as_str),
         if plan.plan.version.is_empty() { String::new() } else { format!(" for {}", plan.plan.version) },
-        if finished { "" } else { " so far" },
+        if finished || plan.ended { "" } else { " so far" },
         plan.file.display()
     );
+    if plan.ended && !finished {
+        text += "I ended this plan before its last step. Go on without what says \"not yet\".\n";
+    }
     for section in &plan.plan.sections {
         if !plan.steps_in(section).is_empty() {
             text += &format!("\n{}\n", in_words(plan, section, notes, &made, runs));
@@ -90,7 +93,7 @@ fn results(plan: &ListedPlan, notes: &[Listed], runs: &BTreeMap<String, String>)
             text += &format!("- \"{}\"\n  {}\n", it.note.text, page_of(&it.folder));
         }
     }
-    let waiting = plan.steps().find(|step| !plan.answers.contains_key(&step.key));
+    let waiting = plan.steps().find(|step| !plan.ended && !plan.answers.contains_key(&step.key));
     if let Some(step) = waiting.filter(|step| step.kind == Kind::Stop) {
         text += &format!("\nI've stopped at \"{}\" Tell me when I can go on.\n", sentence(&step.text));
     }

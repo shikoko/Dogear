@@ -10,7 +10,7 @@ import { fitting, type Group, grouped, groupsBy, stillThere } from "./lib/arrang
 import { fieldsOf } from "./lib/facts";
 import { partsOf } from "./lib/labels";
 import { type Filter, forClaude, keyOf, shown } from "./lib/notes";
-import { keyOf as planKey } from "./lib/plans";
+import { keyOf as planKey, nextPart } from "./lib/plans";
 import { projectsOf, suggestedName } from "./lib/projects";
 import { NoneFit, NoNotes } from "./NoNotes";
 import { NoteList } from "./NoteList";
@@ -190,6 +190,7 @@ export function Notebook() {
             key={planKey(plan)}
             plan={plan}
             others={ofProject.filter((it) => it !== plan)}
+            next={nextPart(plan, ofProject)}
             notes={notes}
             running={now.running}
             change={change}
