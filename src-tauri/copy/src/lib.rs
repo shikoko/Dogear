@@ -8,6 +8,8 @@ mod problem;
 pub mod round;
 pub mod server;
 mod turn_off;
+pub mod update;
+pub mod version;
 pub mod what;
 
 pub use kept::Kept;

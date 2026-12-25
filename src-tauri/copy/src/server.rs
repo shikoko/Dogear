@@ -35,9 +35,21 @@ pub struct Did {
 }
 
 impl Did {
-    /// None if it's something only a newer Dogear knows.
+    /// None if something about it is only known to a newer Dogear.
     pub fn done(&self) -> Option<Done> {
-        serde_json::from_value(self.did.clone()).ok()
+        let done: Done = serde_json::from_value(self.did.clone()).ok()?;
+        has_all(&serde_json::to_value(&done).ok()?, &self.did).then_some(done)
+    }
+}
+
+/// Whether everything with a name in the one is in the other too.
+fn has_all(known: &Value, said: &Value) -> bool {
+    match (known, said) {
+        (Value::Object(known), Value::Object(said)) => {
+            said.iter().all(|(name, it)| known.get(name).is_some_and(|known| has_all(known, it)))
+        }
+        (Value::Array(known), Value::Array(said)) => known.iter().zip(said).all(|(known, it)| has_all(known, it)),
+        _ => true,
     }
 }
 
@@ -55,7 +67,7 @@ pub struct News {
     pub used: u64,
     pub most: u64,
     pub asked: Option<LastAsked>,
-    /// Which server it is (cloudflare.rs).
+    /// Which server it is (version.rs).
     pub version: String,
 }
 

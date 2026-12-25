@@ -1,0 +1,80 @@
+name: Cloud server
+
+# Puts the cloud copy's new server in the maintainer's own Cloudflare account after a merge that changes it, so that an AI in
+# the cloud has it without waiting for a beta or for a PC that's on. Everyone else gets it from their own Dogear.
+# It only replaces the server's code. The notes stay, whoever is signed in stays signed in, and what Dogear gave the server is
+# handed on by Cloudflare without being shown here (src-tauri/copy/src/update.rs). docs/releasing.md says which two secrets it
+# needs. Without them it only builds.
+on:
+  push:
+    branches: [develop]
+    # What the server is made of, and what puts it there.
+    paths:
+      - cloud/**
+      - src-tauri/cloud/**
+      - src-tauri/copy/**
+      - src-tauri/notes/**
+      - src-tauri/Cargo.lock
+      - package-lock.json
+      - .github/workflows/cloud-server.yml
+  workflow_dispatch:
+
+# One after another. A newer server is never replaced by an older one, also if an old run is run again.
+concurrency:
+  group: cloud-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run cloud:build
+      - name: Test it
+        run: npx vitest run cloud
+      # The program that puts it there, with the server in it.
+      - run: cargo build --manifest-path src-tauri/Cargo.toml --locked --release --package dogear-copy --bin update-server
+      - uses: actions/upload-artifact@v7
+        with:
+          retention-days: 1
+          name: update-server
+          path: src-tauri/target/release/update-server
+          if-no-files-found: error
+
+  # The key is only in this job, which runs nothing else. It comes from the "release" environment, which only develop and main
+  # can use.
+  update:
+    name: Put it there
+    if: github.ref == 'refs/heads/develop'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: update-server
+      - name: Put it there
+        env:
+          CLOUDFLARE_KEY: ${{ secrets.CLOUDFLARE_KEY }}
+          CLOUDFLARE_SERVER: ${{ secrets.CLOUDFLARE_SERVER }}
+        run: |
+          chmod +x update-server
+          ./update-server

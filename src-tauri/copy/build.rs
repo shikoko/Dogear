@@ -7,7 +7,7 @@ fn main() {
     let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cloud/dist");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap_or_default());
     println!("cargo::rerun-if-changed={}", built.display());
-    for name in ["server.js", "dogear.wasm"] {
+    for name in ["server.js", "dogear.wasm", "made.txt"] {
         let from = built.join(name);
         println!("cargo::rerun-if-changed={}", from.display());
         if let Err(problem) = fs::write(out.join(name), fs::read(from).unwrap_or_default()) {

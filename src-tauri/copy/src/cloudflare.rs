@@ -10,15 +10,12 @@ use serde_json::{Value, json};
 
 use crate::key;
 use crate::server::{Server, client};
+use crate::version::{SERVER, TOOLS, can_set_up, version};
 use crate::{Problem, Result};
-
-/// The server, as `npm run cloud:build` made it. Empty in a Dogear that was built without it.
-const SERVER: &str = include_str!(concat!(env!("OUT_DIR"), "/server.js"));
-const TOOLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dogear.wasm"));
 
 const API: &str = "https://api.cloudflare.com/client/v4";
 /// What Cloudflare says when something isn't there, and when R2 isn't turned on.
-const NOT_THERE: [i64; 3] = [10006, 10007, 10013];
+pub(crate) const NOT_THERE: [i64; 3] = [10006, 10007, 10013];
 const NO_STORAGE: i64 = 10042;
 const CLASS: &str = "Box";
 
@@ -66,15 +63,6 @@ pub struct Secrets {
     pub code: String,
 }
 
-/// Which server this Dogear has. An older one is replaced.
-pub fn version() -> String {
-    key::hash(&[SERVER.as_bytes(), TOOLS].concat())[..12].into()
-}
-
-pub fn can_set_up() -> bool {
-    !SERVER.is_empty() && !TOOLS.is_empty()
-}
-
 pub struct Cloudflare {
     client: Client,
     api: String,
@@ -91,12 +79,12 @@ struct Answer {
 }
 
 #[derive(Debug, Deserialize)]
-struct Mistake {
-    code: i64,
+pub(crate) struct Mistake {
+    pub code: i64,
     message: String,
 }
 
-enum Refused {
+pub(crate) enum Refused {
     /// By Cloudflare's own number for it.
     Mistake(Mistake),
     Problem(Problem),
@@ -173,7 +161,7 @@ impl Cloudflare {
             .map_err(|_| Problem::said("Cloudflare gave an answer that Dogear doesn't understand.").into())
     }
 
-    fn get<T: DeserializeOwned>(&self, path: &str) -> std::result::Result<T, Refused> {
+    pub(crate) fn get<T: DeserializeOwned>(&self, path: &str) -> std::result::Result<T, Refused> {
         self.ask(Method::GET, path, |request| request)
     }
 
@@ -257,9 +245,6 @@ impl Cloudflare {
     fn upload(&self, made: &Made, secrets: &Secrets, is_new: bool) -> Result<()> {
         let text = |name: &str, text: &str| json!({ "type": "plain_text", "name": name, "text": text });
         let mut about = json!({
-            "main_module": "server.js",
-            "compatibility_date": "2026-12-01",
-            "compatibility_flags": ["global_fetch_strictly_public"],
             "bindings": [
                 { "type": "durable_object_namespace", "name": "BOX", "class_name": CLASS },
                 { "type": "r2_bucket", "name": "FILES", "bucket_name": made.name },
@@ -277,6 +262,14 @@ impl Cloudflare {
         if is_new {
             about["migrations"] = json!({ "new_tag": "v1", "steps": [{ "new_sqlite_classes": [CLASS] }] });
         }
+        Ok(self.put(&format!("/accounts/{}/workers/scripts/{}", made.account, made.name), about)?)
+    }
+
+    /// Puts the server at a path. `about` says what it's given there.
+    pub(crate) fn put(&self, path: &str, mut about: Value) -> std::result::Result<(), Refused> {
+        about["main_module"] = "server.js".into();
+        about["compatibility_date"] = "2026-12-01".into();
+        about["compatibility_flags"] = json!(["global_fetch_strictly_public"]);
         let part = |bytes: Vec<u8>, name: &'static str, kind: &str| Part::bytes(bytes).file_name(name).mime_str(kind);
         let form = Form::new()
             // Otherwise a name with a slash is written in a way that few servers know.
@@ -284,10 +277,8 @@ impl Cloudflare {
             .part("metadata", Part::text(about.to_string()).mime_str("application/json")?)
             .part("server.js", part(SERVER.into(), "server.js", "application/javascript+module")?)
             .part("./dogear.wasm", part(TOOLS.to_vec(), "./dogear.wasm", "application/wasm")?);
-        let path = format!("/accounts/{}/workers/scripts/{}", made.account, made.name);
         let time = std::time::Duration::from_secs(180);
-        self.ask::<Value>(Method::PUT, &path, |request| request.timeout(time).multipart(form))?;
-        Ok(())
+        self.ask::<Value>(Method::PUT, path, |request| request.timeout(time).multipart(form)).map(drop)
     }
 
     /// False if the server was deleted at Cloudflare.

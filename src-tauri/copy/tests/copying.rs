@@ -9,10 +9,12 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
 use chrono::Local;
-use dogear_copy::cloudflare::{Cloudflare, can_set_up};
+use dogear_copy::cloudflare::Cloudflare;
 use dogear_copy::round::{Copying, Standing};
 use dogear_copy::server::Server;
 use dogear_copy::turn_off;
+use dogear_copy::update::{Place, Updated};
+use dogear_copy::version::{can_set_up, version};
 use dogear_copy::what::{Amount, amounts};
 use dogear_notes::note::{Note, Status};
 use dogear_notes::runs::{Run, State};
@@ -298,7 +300,7 @@ fn it_sets_itself_up_and_takes_everything_away_again() {
     assert!(made.address.starts_with(&format!("{api}/{}.notes-", made.name)), "{}", made.address);
     let server = || secrets.server(&made).unwrap();
     let news = server().news().unwrap();
-    assert_eq!((news.used, news.version), (0, dogear_copy::cloudflare::version()));
+    assert_eq!((news.used, news.version), (0, version()));
     // Files go to the storage with links that the server signs with the same key.
     let here = Here::new();
     here.note("Town", "The door is stuck");
@@ -316,4 +318,41 @@ fn it_sets_itself_up_and_takes_everything_away_again() {
     assert!(turn_off(&server, &without, &made).unwrap().contains("Delete it in your Cloudflare account"));
     let state = there.say(&json!({}));
     assert_eq!((&state["buckets"], &state["signIns"], &state["servers"]), (&json!([]), &json!([]), &json!([])));
+}
+
+#[test]
+fn github_puts_a_newer_server_there_and_the_rest_stays() {
+    let Some(mut there) = There::start() else { return };
+    let api = there.place("api").to_string();
+    let cloudflare = Cloudflare::at(&api, there.place("key")).unwrap();
+    let (made, secrets) = cloudflare.set_up(&mut |_| ()).unwrap();
+    let here = Here::new();
+    here.note("Town", "The door is stuck");
+    let server = || secrets.server(&made).unwrap();
+    here.round(&mut Copying::new(server()), &["Town"]);
+    let (news, have, given) = (server().news().unwrap(), server().have().unwrap(), there.say(&json!({})));
+    assert_eq!(have.len(), 4, "{have:?}");
+
+    let place = Place::find(&format!("https://dash.example/{}/view/{}/production", there.place("account"), made.name));
+    let place = place.unwrap();
+    // One from before versions had a time.
+    there.say(&json!({ "version": "abcdef012345" }));
+    assert_eq!(cloudflare.update_at(&place).unwrap(), Updated::Yes);
+    let now = server().news().unwrap();
+    assert_eq!((now.version, now.used, now.revision), (version(), news.used, news.revision));
+    assert_eq!(server().have().unwrap(), have);
+    // It has all that Dogear gives it, and the same.
+    assert_eq!(there.say(&json!({}))["metadata"]["bindings"], given["metadata"]["bindings"]);
+
+    // A newer one stays, and so does one that lacks something.
+    there.say(&json!({ "version": "99999999999-abcdef012345" }));
+    assert_eq!(cloudflare.update_at(&place).unwrap(), Updated::No);
+    there.say(&json!({ "version": "abcdef012345", "without": "FILES_ID" }));
+    let problem = cloudflare.update_at(&place).unwrap_err().to_string();
+    assert!(problem.contains("only Dogear can give it"), "{problem}");
+    let problem = Cloudflare::at(&api, "another").unwrap().update_at(&place).unwrap_err().to_string();
+    assert!(problem.contains("doesn't take this key"), "{problem}");
+    turn_off(&server(), &cloudflare, &made).unwrap();
+    let problem = cloudflare.update_at(&place).unwrap_err().to_string();
+    assert!(problem.contains("no such server"), "{problem}");
 }

@@ -1,11 +1,14 @@
 // A stand-in for what Dogear asks of Cloudflare to set its server up, with an account that's empty. A server that's put
 // there really runs, on this computer.
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Started, start } from "./server.ts";
 
 export const KEY = "a-key-from-cloudflare";
-const ACCOUNT = "0123456789abcdef";
+export const ACCOUNT = "0123456789abcdef0123456789abcdef";
 /** Its real address is `https://<name>.<the account's name>.workers.dev`. */
 const SERVER = /^\/(dogear-[a-z0-9]+)\.[^/]+(\/.*)$/;
 const PARTS = /^(r2\/buckets|storage\/kv\/namespaces|workers\/subdomain|workers\/scripts)(?:\/([^/]+))?(?:\/(.+))?$/;
@@ -29,7 +32,12 @@ class No extends Error {
   }
 }
 
+/** What a server is given. One it inherits stays what it was. */
+type Binding = Metadata["bindings"][number];
+
 export async function cloudflare() {
+  /** What the servers keep, which is still there when one is replaced. */
+  const kept = mkdtempSync(join(tmpdir(), "dogear-cloud-"));
   /** What's in the account. `fail` is a part of an address that doesn't work. */
   const account = { buckets: [] as string[], signIns: [] as string[], servers: [] as string[], subdomain: "", fail: "" };
   let running: Started | undefined;
@@ -71,6 +79,10 @@ export async function cloudflare() {
         const about = JSON.parse(form.get("metadata") as string) as Metadata;
         const again = account.servers.includes(name);
         if (again === Boolean(about.migrations)) throw new No(400, 10079, "Cannot apply migrations");
+        const handedOn = (it: Binding) => metadata?.bindings.find(({ name }) => name === it.name);
+        const missing = about.bindings.find((it) => it.type === "inherit" && !(again && handedOn(it)));
+        if (missing && path.endsWith("?bindings_inherit=strict")) throw new No(400, 10057, `Cannot inherit ${missing.name}`);
+        about.bindings = about.bindings.flatMap((it) => (it.type === "inherit" ? (handedOn(it) ?? []) : it));
         metadata = about;
         const env = about.bindings.flatMap((it) => (it.text === undefined ? [] : [[it.name, it.text]]));
         await running?.stop();
@@ -79,10 +91,14 @@ export async function cloudflare() {
           tools: await part("./dogear.wasm"),
           // Its real address has no path in it, and signing in needs that.
           env: { ...(Object.fromEntries(env) as Record<string, string>), ADDRESS: `https://${name}.${account.subdomain}.workers.dev` },
+          kept: join(kept, name),
         });
         if (!again) account.servers.push(name);
         return { id: name };
       }
+      case "GET workers/scripts/settings":
+        if (!account.servers.includes(name)) throw new No(404, 10007, "This Worker does not exist on your account.");
+        return { bindings: metadata?.bindings.map((it) => (it.type === "secret_text" ? { ...it, text: undefined } : it)) };
       case "GET workers/scripts/subdomain":
         if (!account.servers.includes(name)) throw new No(404, 10007, "This Worker does not exist on your account.");
         return { enabled: true };
@@ -126,10 +142,17 @@ export async function cloudflare() {
   return {
     api: `http://127.0.0.1:${(api.address() as AddressInfo).port}`,
     account,
+    /** As if the server there had been given something else, or not at all. */
+    given(name: string, text?: string) {
+      if (!metadata) return;
+      const others = metadata.bindings.filter((it) => it.name !== name);
+      metadata.bindings = text === undefined ? others : [...others, { type: "plain_text", name, text }];
+    },
     state: () => ({ ...account, address: running?.address ?? "", metadata }),
     stop: async () => {
       await running?.stop();
       api.close();
+      rmSync(kept, { recursive: true, force: true });
     },
   };
 }

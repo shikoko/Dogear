@@ -1,8 +1,9 @@
 //! What the settings show about the cloud copy, and ask of it.
 
 use chrono::{DateTime, Local};
-use dogear_copy::cloudflare::{can_set_up, page_for_a_key};
+use dogear_copy::cloudflare::page_for_a_key;
 use dogear_copy::server::LastAsked;
+use dogear_copy::version::can_set_up;
 use dogear_copy::what::amounts;
 use serde::Serialize;
 use tauri::{AppHandle, State};
