@@ -5,6 +5,7 @@ use std::fmt::Write;
 use super::Server;
 use super::inputs::ReadyToCheck;
 use crate::answer::Answer;
+use crate::done::{Done, Seen};
 use crate::error::{Error, Result};
 use crate::plans::ListedPlan;
 
@@ -21,13 +22,15 @@ impl Server {
         let count = asked.notes.len();
         let (mut ready, mut wrong): (Vec<Ready>, Vec<_>) = (Vec::new(), Vec::new());
         for fixed in asked.notes {
+            let named =
+                |named: String| if self.cloud.is_some() { named.trim().trim_matches(['`', '"']).into() } else { named };
             let answer = Answer {
                 fix: fixed.fix,
                 branch: asked.branch.clone(),
                 steps: asked.steps.clone(),
                 version: asked.version.clone(),
-                picture: fixed.after_picture,
-                video: fixed.after_video,
+                picture: named(fixed.after_picture),
+                video: named(fixed.after_video),
                 is_preview: fixed.is_preview,
                 why_no_after: fixed.why_no_after,
             };
@@ -37,8 +40,11 @@ impl Server {
                         "This note is in the call twice. The first answer is saved, and not this one.",
                     ));
                 }
-                let branch = self.store.ready_to_check(&project, &id, answer)?.fix_branch;
-                Ok(Ready { project, id, branch })
+                let (picture, video) = (self.after(&answer.picture)?, self.after(&answer.video)?);
+                let here = Answer { picture, video, ..answer.clone() };
+                let note = self.store.ready_to_check(&project, &id, here)?;
+                self.did(|| Done::Ready { project: project.clone(), note: Seen::of(&id, &note), answer });
+                Ok(Ready { project, id, branch: note.fix_branch })
             });
             match saved {
                 Ok(note) => ready.push(note),

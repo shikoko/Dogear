@@ -12,7 +12,7 @@ publish = false
 # The setup window for Windows is a program of its own (setup/). The notes are apart from the app (notes/), as the
 # cloud copy uses them too.
 [workspace]
-members = ["notes", "setup"]
+members = ["cloud", "copy", "notes", "setup"]
 
 [lib]
 name = "dogear_lib"
@@ -23,6 +23,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 dogear-notes = { path = "notes", features = ["app"] }
+dogear-copy = { path = "copy" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
@@ -44,6 +45,8 @@ base64 = "0.22"
 process-wrap = { version = "=11.0.0", default-features = false, features = ["std", "creation-flags", "job-object"] }
 # Windows' own window for choosing a folder (code_folder.rs).
 tauri-plugin-dialog = "2"
+# Keeps the key for the cloud copy with your Windows passwords (cloud_key.rs).
+keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
 # Records one window, and makes the MP4 with Windows own encoder (capture.rs, clip.rs).
 windows-capture = "2"
 # The version Tauri and windows-capture use, so window handles and pictures fit (target.rs, gpu.rs).

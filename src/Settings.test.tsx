@@ -26,6 +26,7 @@ const api = vi.hoisted(() => ({
   onChanged: vi.fn(),
 }));
 vi.mock("./api", () => api);
+vi.mock("./cloudApi", () => ({ cloudCopy: () => new Promise(() => {}), onCloudCopy: async () => () => {} }));
 vi.mock("./planApi", () => ({ plans: async () => [], backToStep: vi.fn() }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 

@@ -86,14 +86,57 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
 
+  # The server for the cloud copy, in the program Cloudflare runs it with, and Dogear's part that
+  # copies the notes to it. Nothing is asked of Cloudflare itself.
+  cloud:
+    name: The cloud copy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build the server
+        run: npm run cloud:build
+      - name: Lint
+        working-directory: src-tauri
+        run: cargo clippy --locked --package dogear-cloud --target wasm32-wasip1 -- -D warnings
+      - name: Test the server
+        run: npx vitest run cloud
+      - name: Test the copying
+        working-directory: src-tauri
+        run: cargo test --locked --package dogear-copy
+      - uses: actions/upload-artifact@v7
+        with:
+          retention-days: 1
+          name: cloud-server
+          path: cloud/dist
+          if-no-files-found: error
+
   # Dogear itself: it records a window, makes a note with a picture and a video, and closes it
   # (tools/desktop/run.mjs).
   desktop:
     name: The real app
+    needs: cloud
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # Dogear carries it, and puts it in a stand-in for Cloudflare here.
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloud-server
+          path: cloud/dist
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -156,7 +199,7 @@ jobs:
   # The one check a rule on develop and main has to ask for.
   passed:
     name: All checks
-    needs: [pages, rust, desktop, crates]
+    needs: [pages, rust, cloud, desktop, crates]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

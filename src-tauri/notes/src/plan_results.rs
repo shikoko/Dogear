@@ -23,7 +23,7 @@ pub struct Results {
     pub notes: Vec<String>,
 }
 
-const START_WITH: &str =
+pub(crate) const START_WITH: &str =
     "Start each note with its file: note.md says where the pictures are and what to do when it's fixed.";
 
 impl Store {

@@ -1,0 +1,18 @@
+.settings .state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 11px 9px;
+  min-height: 22px;
+  font-size: 15px;
+}
+
+/* The words are in the middle by their capitals, beside the tick. */
+.state b,
+.state span {
+  text-box: trim-both cap alphabetic;
+}
+
+.state span {
+  color: var(--text-muted);
+}

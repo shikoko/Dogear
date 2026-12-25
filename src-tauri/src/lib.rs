@@ -9,6 +9,9 @@ pub use dogear_notes::{
 pub mod app;
 pub mod capture;
 pub mod clip;
+mod cloud;
+mod cloud_key;
+mod cloud_page;
 mod code_folder;
 mod commands;
 mod connect;

@@ -1,6 +1,7 @@
 // Tests Dogear itself on Windows, not only its pages: it adds an app, records its window, makes a
 // note with the shortcut, takes the note from New to Fixed, goes through a test plan and runs its commands. An AI
-// answers the note over MCP on the way, and Claude Code is connected and disconnected, if it's installed.
+// answers the note over MCP on the way, Claude Code is connected and disconnected, if it's installed, and the notes are
+// copied to a stand-in for Cloudflare on this computer.
 //
 //   npm run test:desktop               build the app, then test it
 //   npm run test:desktop -- --no-build test the app that's built already
@@ -18,6 +19,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startAi } from "./ai.mjs";
+import { startCloudflare } from "./cloudflare.mjs";
 import { commandSteps } from "./commands.mjs";
 import { startSession } from "./webdriver.mjs";
 
@@ -81,7 +83,10 @@ mkdirSync(old, { recursive: true });
 const [oldAt, oldFixedAt] = [41, 40].map((days) => new Date(Date.now() - days * 86_400_000).toISOString());
 writeFileSync(join(old, "note.json"), JSON.stringify({ text: "The old lamp", status: "fixed", at: oldAt, fixedAt: oldFixedAt }));
 
-start("tauri-driver", ["--port", String(PORT)], { env: { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude } });
+const cloudflare = existsSync(join(root, "cloud", "dist", "server.js")) ? await startCloudflare(root) : null;
+process.on("exit", () => cloudflare?.stop());
+const env = { ...process.env, DOGEAR_HOME: notes, CLAUDE_CONFIG_DIR: claude, DOGEAR_CLOUDFLARE: cloudflare?.api ?? "" };
+start("tauri-driver", ["--port", String(PORT)], { env });
 const recorded = start("powershell", powershell("window.ps1"));
 const server = `http://127.0.0.1:${PORT}`;
 await until("tauri-driver starting", () => fetch(`${server}/status`).then((answer) => answer.ok, () => false));
@@ -278,6 +283,30 @@ const steps = {
     if (!sameFile(command, binary) || args.join() !== "mcp" || env.DOGEAR_HOME !== notes) throw new Error(JSON.stringify({ command, args, env }));
     await app.click(".connect button", "Disconnect");
     await until("Disconnecting", async () => (await now()) === "off", 60);
+  },
+  "copies the notes to the cloud, and deletes the copy": async () => {
+    if (!cloudflare) {
+      if (process.env.CI) throw new Error("The server isn't built: npm run cloud:build");
+      return "The server isn't built (npm run cloud:build), so this wasn't tried";
+    }
+    await app.click(".cloud button", "Set it up");
+    await app.type(".cloud input[type=password]", cloudflare.key);
+    await app.click(".cloud form button", "Set up");
+    await app.waitFor(".cloud .state", { text: "Nothing is copied yet", timeout: 60_000 });
+    // Nothing is there until a project is turned on, and what's secret is in no file.
+    if ((await ask("cloud_copy")).used !== 0) throw new Error("Something was copied already");
+    if (readFileSync(join(notes, "cloud.json"), "utf8").includes(cloudflare.key)) throw new Error("The key is in a file");
+    await app.click(".cloud .projects label", "Lantern");
+    await app.waitFor(".cloud .state", { text: "Copied just now", timeout: 60_000 });
+    const { used, waiting, problem } = await ask("cloud_copy");
+    if (used < 1000 || waiting || problem) throw new Error(JSON.stringify({ used, waiting, problem }));
+    await app.click(".about-cloud button", "Turn off and delete the copy");
+    await app.click(".about-cloud button", "Delete the copy");
+    await app.waitFor(".cloud .state", { text: "Not set up", timeout: 60_000 });
+    const { buckets, servers, signIns } = await cloudflare.state();
+    if (buckets.length || servers.length || signIns.length || existsSync(join(notes, "cloud.json"))) {
+      throw new Error(JSON.stringify({ buckets, servers, signIns }));
+    }
   },
 };
 

@@ -1,13 +1,13 @@
 //! A note's pictures for Claude, only from its own folder, and no larger than Claude looks at them.
 
-use std::fs;
-use std::path::{Component, Path};
+use std::path::Path;
 
 use image::ImageReader;
 use image::imageops::FilterType;
 use jpeg_encoder::{ColorType, Encoder};
 
 use crate::error::{Error, Result};
+use crate::fix_files::inside;
 use crate::note::Note;
 use crate::store::Listed;
 
@@ -28,8 +28,9 @@ pub fn names(note: &Note) -> Vec<&str> {
         .collect()
 }
 
-pub fn see(listed: &Listed, asked: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
-    let names = names(&listed.note);
+/// The names of the ones that are asked for: only the note's own.
+pub fn asked_for(note: &Note, asked: &[String]) -> Result<Vec<String>> {
+    let names = names(note);
     let Some(main) = names.first() else { return Err(Error::said("This note has no pictures.")) };
     if asked.len() > AT_ONCE {
         return Err(Error::said(format!("Ask for up to {AT_ONCE} pictures at once.")));
@@ -45,20 +46,20 @@ pub fn see(listed: &Listed, asked: &[String]) -> Result<Vec<(String, Vec<u8>)>> 
                     names.join(", ")
                 )));
             }
-            let jpeg = small(&listed.folder, &name)?;
-            Ok((name, jpeg))
+            Ok(name)
         })
         .collect()
 }
 
-/// The names are read from the note's file, which anything can write, so they're checked again.
-fn small(folder: &Path, name: &str) -> Result<Vec<u8>> {
-    let gone = || Error::said(format!("The picture \"{name}\" isn't in the note's folder."));
-    let path = fs::canonicalize(folder.join(name)).map_err(|_| gone())?;
-    let plain = Path::new(name).components().all(|part| matches!(part, Component::Normal(_)));
-    if !plain || !path.starts_with(fs::canonicalize(folder)?) || !path.is_file() {
-        return Err(gone());
-    }
+pub fn see(listed: &Listed, asked: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
+    let names = asked_for(&listed.note, asked)?;
+    names.into_iter().map(|name| small(&listed.folder, &name).map(|jpeg| (name, jpeg))).collect()
+}
+
+/// A picture as Claude looks at it.
+pub fn small(folder: &Path, name: &str) -> Result<Vec<u8>> {
+    let path = inside(folder, name)
+        .ok_or_else(|| Error::said(format!("The picture \"{name}\" isn't in the note's folder.")))?;
     let reader = ImageReader::open(&path)?.with_guessed_format()?;
     if !reader.format().is_some_and(|format| format.reading_enabled()) {
         return Err(Error::said(format!(
@@ -78,6 +79,8 @@ fn small(folder: &Path, name: &str) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn note_with(names: &[&str]) -> (tempfile::TempDir, Listed) {

@@ -11,6 +11,7 @@ use crate::error::{Error, Result};
 use crate::plan::Step;
 use crate::plan_parts::What;
 use crate::printed::Line;
+use crate::run_words::away;
 use crate::store::{Store, folders, write_whole};
 
 const RUNS: &str = "runs.json";
@@ -51,6 +52,9 @@ pub struct Run {
     pub errors: Vec<usize>,
     /// The lines to show first.
     pub excerpt: Vec<Line>,
+    /// Only in the cloud copy, where what it printed isn't: how it went, as your agent is told it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub words: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -95,6 +99,16 @@ impl Store {
     /// Every command you ran from this plan, as it went the last time.
     pub fn runs(&self, project: &str, name: &str) -> Vec<Run> {
         self.printed_folder(project, name).map(|folder| read(&folder).runs).unwrap_or_default()
+    }
+
+    /// The same file for the cloud copy, with the words. None if you ran nothing.
+    pub fn runs_for_the_cloud(&self, project: &str, name: &str) -> Option<String> {
+        let mut runs = self.runs(project, name);
+        for run in &mut runs {
+            run.words = away(run, &self.printed_file(project, name, run.number).ok()?);
+            (run.errors, run.excerpt) = (Vec::new(), Vec::new());
+        }
+        if runs.is_empty() { None } else { serde_json::to_string(&Kept { count: 0, runs }).ok() }
     }
 
     /// Keeps a run that starts now, in the place of the last one of the same command, and makes the file for what it

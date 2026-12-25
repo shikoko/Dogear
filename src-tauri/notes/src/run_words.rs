@@ -28,8 +28,20 @@ fn code_in_words(code: i32) -> String {
     if (0..0x1_0000).contains(&code) { code.to_string() } else { format!("0x{code:08X}") }
 }
 
+/// For an agent that can't open the file.
+pub fn away(run: &Run, file: &Path) -> String {
+    in_words(run, file).replace(&all_of_it(file), "\nAll of it is on the person's PC.")
+}
+
+fn all_of_it(file: &Path) -> String {
+    format!("\nAll of it: {}", file.display())
+}
+
 /// `file` has what it printed.
 pub fn in_words(run: &Run, file: &Path) -> String {
+    if !run.words.is_empty() {
+        return run.words.clone();
+    }
     let (command, took) = (&run.command, took(run.seconds));
     let on = if run.branch.is_empty() { String::new() } else { format!(" on {}", run.branch) };
     let place = format!("in {}{on}", run.folder);
@@ -66,7 +78,7 @@ pub fn in_words(run: &Run, file: &Path) -> String {
         words += &if more > 0 { format!("\n  and {more} more\n") } else { "\n".into() };
         words += "It ended with:";
     }
-    words + &indented(&lines[lines.len() - end..]) + &format!("\nAll of it: {}", file.display())
+    words + &indented(&lines[lines.len() - end..]) + &all_of_it(file)
 }
 
 /// Each on a line of its own, set in, so that it can't be taken for the words around it.

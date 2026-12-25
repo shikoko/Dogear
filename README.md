@@ -95,8 +95,9 @@ keeps a few dates and numbers of those, and none of your words or pictures.
 - **Only the apps you add.** Dogear never records the whole screen. If you press the shortcut in another app, it asks
   first.
 - **Only the last seconds.** They're kept in memory while the app is in front, and thrown away unless you make a note.
-- **Only on your PC.** Notes are files in your own folder, and Dogear doesn't send them anywhere. It only goes online to ask
-  GitHub for new versions, and you can turn that off.
+- **Only on your PC.** Notes are files in your own folder, and Dogear doesn't send them anywhere, unless you turn on
+  [the cloud copy](#read-them-from-anywhere) for a project. Otherwise it only goes online to ask GitHub for new versions, and
+  you can turn that off.
 
 You can pause it at any time, in its window or from its icon by the clock.
 
@@ -143,6 +144,13 @@ how it went.
 - **Dogear itself sends nothing.** Your AI starts it on your PC, even while its window is closed. What your AI reads becomes
   part of your conversation with it.
 - **Only you can mark a note as fixed.**
+
+### Read them from anywhere
+
+Claude can also read and answer your notes in the cloud and on your phone, while your PC is off. For that, Dogear keeps a
+private copy of the projects you choose in your own Cloudflare account, which is free up to 10 GB. It's off until you set it
+up in the settings, under **Cloud copy**. [Reading your notes from anywhere](docs/cloud-copy.md) says how, and what leaves
+your PC.
 
 ### Tell Claude more
 

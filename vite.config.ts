@@ -9,6 +9,6 @@ export default defineConfig({
   server: { port: 1430, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   test: {
     environment: "happy-dom",
-    include: ["src/**/*.test.{ts,tsx}", "src-tauri/setup/ui/*.test.tsx", ".github/scripts/*.test.mjs"],
+    include: ["src/**/*.test.{ts,tsx}", "src-tauri/setup/ui/*.test.tsx", "cloud/tests/*.test.ts", ".github/scripts/*.test.mjs"],
   },
 });

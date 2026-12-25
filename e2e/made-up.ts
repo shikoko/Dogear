@@ -1,5 +1,6 @@
 // A made-up notebook, with the kind of words that take the most room.
 import type { Connection, Fixed, Listed, NoteView, Overview, Status } from "../src/api";
+import type { CloudCopy } from "../src/cloudApi";
 import type { Plan, Step } from "../src/planApi";
 
 export const OVERVIEW: Overview = {
@@ -38,6 +39,24 @@ export const CONNECTION: Connection = {
   another: { name: "Some AI with a long name", at: "2026-12-24T10:00:00+00:00" },
   settings: '{ "mcpServers": { "dogear": { "command": "dogear.exe", "args": ["mcp"] } } }',
   message: "Please connect yourself to Dogear.",
+};
+
+export const CLOUD: CloudCopy = {
+  stage: "on",
+  supported: true,
+  step: "",
+  projects: [
+    { project: "Lantern", on: true, notes: 4, size: 86_000_000 },
+    { project: "The Garden of Forgotten Things", on: false, notes: 1, size: 900_000 },
+  ],
+  used: 86_000_000,
+  most: 9_000_000_000,
+  waiting: 0,
+  left: 0,
+  copied: "2026-12-24T10:00:00+00:00",
+  asked: null,
+  offline: false,
+  problem: "",
 };
 
 export function note(id: string, status: Status, text: string, project = "Lantern", rest: Partial<Listed["note"]> = {}): Listed {

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { Mark } from "../src/lib/marks";
-import { CONNECTION, FIXED, NOTES, NOTE_BOX, OVERVIEW, PLAN } from "./made-up";
+import { CLOUD, CONNECTION, FIXED, NOTES, NOTE_BOX, OVERVIEW, PLAN } from "./made-up";
 import { cutOff, openPage, sent } from "./stand-in";
 
 const notebook = { label: "notebook" as const, overview: OVERVIEW, notes: NOTES };
@@ -142,13 +142,14 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
     const update = { ...OVERVIEW.update, stage: "ready" as const, found: "0.2.0-beta.13" };
     // The longest words at the top: an app that's opening, and a new version.
     const overview = { ...OVERVIEW, update, recording: null, waitingFor: OVERVIEW.recording };
-    await openPage(page, { ...notebook, overview, others: { connection: CONNECTION } });
+    await openPage(page, { ...notebook, overview, others: { connection: CONNECTION, cloud_copy: CLOUD } });
     await expect(page.getByRole("status")).toHaveText("Waiting for The Garden of Forgotten Things to open");
     await page.getByRole("button", { name: /^All \d/ }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
     await page.getByRole("button", { name: "Settings" }).click();
     await expect(page.getByRole("heading", { name: "Your AI" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cloud copy" })).toBeVisible();
     expect(await cutOff(page)).toEqual([]);
   });
 }

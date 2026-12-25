@@ -17,6 +17,8 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
   one in a plan, but can never start it, and there's no MCP tool for that. Only the user chooses the folder it runs in.
 - **An AI can use the notes by itself, over MCP** (`dogear.exe mcp`). It runs on the user's PC and has no AI and no key of its
   own. Whatever an AI has to know is in the server's own words, so that it works with any AI and not only Claude.
+- **The cloud copy is the user's own.** It's in their Cloudflare account, never on a server of the project's, and only has the
+  projects they turned on. It has to stay within what's free there. The notes on the PC are the real ones.
 - **Built like Tributary** (`shikoko/tributary`): Tauri 2, Rust, React and TypeScript.
 
 ## Rules

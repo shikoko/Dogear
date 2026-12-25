@@ -3,9 +3,10 @@
 use std::fmt::Write;
 use std::fs;
 
-use chrono::Local;
+use chrono::{DateTime, Local};
 
 use super::pages::{AT_ONCE, project_name, start};
+use crate::done::{Done, Seen};
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan::{self, Step};
@@ -13,9 +14,8 @@ use crate::plans::ListedPlan;
 use crate::settings;
 use crate::store::{Listed, Store};
 
-pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
-    let project = known(store, project)?;
-    let mistakes = store.check_plan(&project, text);
+pub fn send(store: &Store, project: &str, text: &str, now: DateTime<Local>) -> Result<String> {
+    let mistakes = store.check_plan(project, text);
     if !mistakes.is_empty() {
         let mut words = "The plan isn't saved. Put these right, and send all of it again:".to_string();
         for mistake in mistakes {
@@ -23,8 +23,8 @@ pub fn send(store: &Store, project: &str, text: &str) -> Result<String> {
         }
         return Err(Error::said(words));
     }
-    let old = store.replaced_by(&project, &plan::read(text));
-    let plan = store.add_plan(&project, text, Local::now())?;
+    let old = store.replaced_by(project, &plan::read(text));
+    let plan = store.add_plan(project, text, now)?;
     let count = plan.plan.steps().count();
     let left = plan.plan.steps().filter(|step| !plan.answers.contains_key(&step.key)).count();
     let kept = if left < count { " The others keep their answers." } else { "" };
@@ -107,9 +107,8 @@ fn about_notes(plan: &ListedPlan, notes: &[Listed]) -> String {
     words
 }
 
-/// With the plan as it is now, because the next one is made from it.
-pub fn results(store: &Store, project: &str, name: &str) -> Result<String> {
-    let project = known(store, project)?;
+/// With the plan as it is now, because the next one is made from it. Also says what the AI knows now.
+pub fn results(store: &Store, project: &str, name: &str) -> Result<(String, Done)> {
     let name = name.trim().trim_matches(['`', '"']);
     let plans: Vec<_> = store.plans().into_iter().filter(|plan| plan.project == project).collect();
     let names = plans.iter().map(|plan| format!("`{}`", plan.name)).collect::<Vec<_>>().join(", ");
@@ -120,9 +119,9 @@ pub fn results(store: &Store, project: &str, name: &str) -> Result<String> {
             format!("There's no test plan called \"{name}\" for {project}. There are {names}.")
         }));
     };
-    let results = store.results(&project, Some(&plan.name))?;
+    let results = store.results(project, Some(&plan.name))?;
     let text = fs::read_to_string(&plan.file)?;
-    store.told_results(&project, &plan.name, &results.notes)?;
+    store.told_results(project, &plan.name, &results.notes)?;
     let mut words =
         format!("In the person's words:\n\n{}\n\nThe plan as it is now:\n\n{}\n", results.text.trim(), text.trim());
     if plan.plan.steps().any(|step| step.id.is_empty() && plan.answers.contains_key(&step.key)) {
@@ -132,12 +131,20 @@ pub fn results(store: &Store, project: &str, name: &str) -> Result<String> {
     if plans.len() > 1 {
         let _ = write!(words, "\nThe plans for {project}, newest first: {names}.");
     }
-    Ok(words)
+    let seen = |id: &String| Some(Seen::of(id, &store.one(project, id).ok()?.note));
+    let answers = plan.answers.iter().map(|(key, answer)| (key.clone(), (answer.verdict, answer.text.clone())));
+    let told = Done::Told {
+        project: project.into(),
+        plan: plan.name.clone(),
+        notes: results.notes.iter().filter_map(seen).collect(),
+        answers: answers.collect(),
+    };
+    Ok((words, told))
 }
 
 /// A project with notes or with an app on the list, by its folder's name. The person may have given it another. A new
 /// one is only for them to make.
-fn known(store: &Store, named: &str) -> Result<String> {
+pub fn known(store: &Store, named: &str) -> Result<String> {
     let named = named.trim();
     let settings = settings::look(store.root());
     let mut all = settings.projects(store.root());

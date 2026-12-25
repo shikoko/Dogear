@@ -7,6 +7,7 @@ use std::sync::atomic::AtomicBool;
 use tauri::{AppHandle, Emitter};
 
 use crate::capture::Recorder;
+use crate::cloud::Cloud;
 use crate::error::Result;
 use crate::note_box::Wanted;
 use crate::pending::Pending;
@@ -57,6 +58,8 @@ pub struct Dogear {
     pub strip: Strip,
     /// The versions of the apps that are running, for the ones that say it.
     pub running: Mutex<Vec<Running>>,
+    /// The copy of the notes in your Cloudflare account, if you have one.
+    pub cloud: Cloud,
     recording: Mutex<Recording>,
     settings: Mutex<Settings>,
 }
@@ -65,6 +68,7 @@ impl Dogear {
     pub fn open(root: PathBuf) -> Self {
         let (settings, problem) = settings::load(&root);
         Self {
+            cloud: Cloud::open(&root),
             store: Store::new(root),
             recorder: Recorder::default(),
             pending: Mutex::new(None),
