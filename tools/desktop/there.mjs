@@ -52,6 +52,9 @@ export function thereSteps({ app, place, front, until, note, window }) {
       place("-Title", window.title, "-Minimize");
       place("-Front");
       await until("Dogear being in front", () => front() === "Dogear");
+      // Nothing is written while those scripts run. After 10 seconds without a word Dogear takes the app for closed, and
+      // the button copies the way until it hears from it again.
+      await app.waitFor(".there", { text: "Take me there" });
       await app.click(".there");
       await until("Going there", () => asked);
       if (JSON.stringify(asked.place) !== JSON.stringify(made)) throw new Error(JSON.stringify({ asked, made }, null, 2));
