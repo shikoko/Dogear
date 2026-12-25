@@ -248,7 +248,9 @@ pub fn uninstall(folder: &str, everyone: bool) -> Result<(), String> {
 
 /// The notes and the settings, where the app keeps them (settings.rs).
 pub fn notes_folder() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join("Dogear"))
+    std::env::var_os("DOGEAR_HOME")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join("Dogear")))
 }
 
 pub fn show_folder(folder: &Path) -> Result<(), String> {

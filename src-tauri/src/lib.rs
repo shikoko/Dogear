@@ -23,6 +23,7 @@ mod note_box;
 mod notes;
 mod pace;
 mod pending;
+mod place;
 mod plan_page;
 mod preview;
 pub mod ring;

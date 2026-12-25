@@ -6,7 +6,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::state::Dogear;
-use crate::{updates, windows};
+use crate::{place, updates, windows};
 
 const ID: &str = "dogear";
 
@@ -69,6 +69,7 @@ fn save_and_quit(app: &AppHandle) {
         let dogear = app.state::<Dogear>();
         dogear.command.stop_and_wait();
         let _saved = dogear.saving.all_saved();
+        place::keep(&app);
         updates::install_on_quit(&app);
         app.exit(0);
     });

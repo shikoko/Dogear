@@ -21,6 +21,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::error::{Error, Result};
+use crate::place;
 use crate::state::{CHANGED, Dogear};
 use crate::turns::lock;
 
@@ -277,6 +278,8 @@ pub fn restart_to_update(app: AppHandle) -> Result<()> {
         return Err(Error::said("The new version isn't downloaded yet."));
     };
     let _ = app.emit(CHANGED, ());
+    // The setup's window and the new version open on the same screen.
+    place::keep(&app);
     if let Err(problem) = update.install(setup) {
         lock(&dogear.updates.0).failed(String::new());
         return Err(Error::said(format!("The new version couldn't be installed: {problem}")));

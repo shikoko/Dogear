@@ -83,7 +83,7 @@ pub fn tell(app: &AppHandle, told: Told) {
     }
 }
 
-fn show(app: &AppHandle, about: Option<windows::Edges>) -> Result<()> {
+fn show(app: &AppHandle, about: Option<target::Edges>) -> Result<()> {
     if app.get_webview_window(LABEL).is_some() {
         close_window(app);
     }

@@ -9,11 +9,15 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, DestroyIcon, GetForegroundWindow, GetWindowThreadProcessId, HICON, ICON_BIG, IsIconic,
-    IsWindow, LR_DEFAULTCOLOR, SW_SHOWNOACTIVATE, SendMessageW, SetForegroundWindow, ShowWindow, WM_SETICON,
+    CreateIconFromResourceEx, DestroyIcon, GetForegroundWindow, GetWindowPlacement, GetWindowThreadProcessId, HICON,
+    ICON_BIG, IsIconic, IsWindow, IsZoomed, LR_DEFAULTCOLOR, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOZORDER,
+    SendMessageW, SetForegroundWindow, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_SETICON, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::PWSTR;
 use windows_capture::window::Window;
+
+/// Left, top, right, bottom, in the screen's own pixels.
+pub type Edges = (i32, i32, i32, i32);
 
 /// A window of some app. `exe` is the program's file name, in lower case: "tributary.exe".
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -93,13 +97,35 @@ pub fn open_apps() -> Vec<Target> {
     apps
 }
 
-/// Where the window is on the screen, without its shadow: left, top, right, bottom.
-pub fn place(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
+/// Where the window is on the screen, without its shadow.
+pub fn place(hwnd: isize) -> Option<Edges> {
     let mut rect = RECT::default();
     let size = size_of::<RECT>() as u32;
     let asked =
         unsafe { DwmGetWindowAttribute(handle(hwnd), DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut rect).cast(), size) };
     asked.ok().map(|()| (rect.left, rect.top, rect.right, rect.bottom))
+}
+
+/// Where a maximized or minimized window goes back to, and whether it's maximized, or will be once it's no longer
+/// minimized. Windows counts these pixels from where the taskbar leaves room, not from the screen's corner.
+pub fn goes_back_to(hwnd: isize) -> Option<(Edges, bool)> {
+    let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    let hwnd = handle(hwnd);
+    unsafe { GetWindowPlacement(hwnd, &mut placement) }.ok()?;
+    let minimized = unsafe { IsIconic(hwnd).as_bool() };
+    let maximized =
+        unsafe { IsZoomed(hwnd).as_bool() } || minimized && placement.flags.contains(WPF_RESTORETOMAXIMIZED);
+    let rect = placement.rcNormalPosition;
+    Some(((rect.left, rect.top, rect.right, rect.bottom), maximized))
+}
+
+/// Moves one of Dogear's own windows. A window changes size when it arrives on a screen with another scale, so
+/// it's put there twice.
+pub fn put(hwnd: isize, (left, top, right, bottom): Edges) {
+    for _ in 0..2 {
+        let how = SWP_NOZORDER | SWP_NOACTIVATE;
+        let _ = unsafe { SetWindowPos(handle(hwnd), None, left, top, right - left, bottom - top, how) };
+    }
 }
 
 /// Whether the window is still there, showing or not. Windows can give its number to another app's window later.
