@@ -40,6 +40,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `preview.rs` | The pictures shown in the note box and the settings |
 | `plan.rs`, `plan_step.rs`, `plan_parts.rs`, `plan_check.rs` | Reads a test plan written in Markdown, what each step says and the menu in it, and tells an agent what's wrong with one |
 | `plans.rs`, `plan_results.rs` | The plans on disk, your answers beside them, and the message with how it went |
+| `plan_change.rs`, `plan_draft.rs` | Changes single steps of a plan for an agent, and leaves its other lines as they are |
 | `plan_keys.rs`, `plan_answers.rs` | Which step an answer belongs to, also after the agent wrote the step in another way |
 | `run_line.rs`, `runner.rs`, `run_now.rs`, `run_page.rs`, `src/RunCard.tsx`, `src/BoxRuns.tsx` | Runs a step's command when you press Run: what a `Run:` line may say, starting and stopping it, and its card |
 | `printed.rs`, `says_error.rs`, `runs.rs`, `run_words.rs`, `src/Printed.tsx` | What a command printed, the lines that say error, how each one went, and that in words for an agent |
@@ -47,7 +48,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `strip.rs`, `src/Strip.tsx` | The line over the app you're in when a command ends |
 | `plan_page.rs`, `src/PlanPage.tsx`, `src/AddPlan.tsx` | A plan in the notebook: its steps, the one you're on, pasting one |
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
-| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say which ones are ready to check, send a test plan and read how it went |
+| `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say which ones are ready to check, send a test plan, change its steps and read how it went |
 | `answer.rs`, `after.rs` | An AI's answer to a note, with its After picture or video copied into the note once it's been checked |
 | `copy/`, `cloud.rs`, `cloud_page.rs`, `src/CloudCopy.tsx` | The cloud copy: setting it up, keeping it up to date in the background, and **Cloud copy** in the settings |
 | `cloud_key.rs` | Keeps the cloud copy's key and code with the Windows passwords |
@@ -137,7 +138,8 @@ its 30 days start then. The list says so above the fixed notes, and an open one 
 
 A step of a test plan that checked a note stays as it was when the note is deleted. You can answer a note anywhere, so before
 it goes, its answer is written down in each plan that has it. The step then shows the start of what you said, which is in the
-name of the note's folder, and that the note is deleted. An agent can send the plan again with that note in it.
+name of the note's folder, and that the note is deleted. An agent can still send the plan again, or change that step, with
+that note in it.
 
 **A fixed note still counts once it's deleted.** Bogdan asked for statistics about them on 2026-12-25. `.fixed.json`, beside
 the projects' folders, has a few dates and numbers for each note you marked fixed: its project, its kind, when you made it,
@@ -285,8 +287,8 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
 - It works with any AI tool that takes MCP servers. What an AI has to know is in the server's own words: its instructions,
   and what it says about each tool. The instructions are under 2,048 characters, as some versions of Claude Code cut them
   there.
-- It has seven tools: `list_notes`, `label_notes`, `read_note`, `see_pictures` and `ready_to_check` for notes, and `send_plan`
-  and `read_results` for test plans. None of them can mark a note as fixed.
+- It has eight tools: `list_notes`, `label_notes`, `read_note`, `see_pictures` and `ready_to_check` for notes, and
+  `send_plan`, `change_plan` and `read_results` for test plans. None of them can mark a note as fixed.
 - `read_note` moves a new note to With Claude, as copying it does.
 - `ready_to_check` takes as many notes as the AI has fixed, because one round had 57. Each is saved or refused by itself, and
   the AI is told which weren't saved and why.
@@ -296,8 +298,14 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
   its notes. The agent then puts each at the step where you can see it.
 - `send_plan` refuses a plan with mistakes, and says all of them at once with their lines (`plan_check.rs`). Only a project
   that Dogear knows can have one, so a wrong name doesn't make a new project.
+- `change_plan` changes single steps, so a plan with 86 of them isn't sent again to change two (`plan_change.rs`). It
+  replaces, adds or removes a step by its id, or changes the version. All the changes go in, or none do.
+  - Every other line stays as it is. A change that would make something else of another step is refused (`plan_draft.rs`).
+  - A replaced step is still the same one, so it keeps its id, its answer and its `[again: …]`, also when the agent leaves
+    those out. Without an id, its old words become the id.
+  - In the cloud copy, the PC gets the changes and not the whole plan, and makes them in the plan it has.
 - `read_results` counts as copying the results: the new notes in it are with Claude then. It ends with the plan's text, as
-  the next plan is made from it.
+  the next plan is made from it. With `without_text` it only gives the ids of the steps, which is enough for `change_plan`.
 - Claude Code's own command connects it (`claude mcp add`). Dogear reads Claude Code's settings to see whether it worked, and
   never writes them.
 - Claude Code can also be only in the Claude app, for its Code tab, with no `claude` command on the PC. The app downloads

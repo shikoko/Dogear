@@ -1,6 +1,8 @@
 //! A test plan, as it's read from the Markdown your coding agent wrote, or from what you pasted. It's read kindly:
 //! whatever isn't understood is still shown, as words.
 
+use std::ops::Range;
+
 use serde::Serialize;
 
 use crate::plan_keys;
@@ -48,6 +50,9 @@ pub struct Step {
     pub of: usize,
     /// Why it has to be tested again, as the agent wrote it. New words open the step again.
     pub again: String,
+    /// The lines it's written on, from 0. Steps that come from the same item have the same.
+    #[serde(skip)]
+    pub lines: Range<usize>,
 }
 
 impl Step {
@@ -66,6 +71,9 @@ pub struct Section {
     /// Sentences that aren't steps.
     pub about: String,
     pub steps: Vec<Step>,
+    /// From its heading to its last sentence that isn't a step.
+    #[serde(skip)]
+    pub lines: Range<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -75,6 +83,15 @@ pub struct Plan {
     /// The version of the app to test, as the app says it.
     pub version: String,
     pub sections: Vec<Section>,
+    /// The line with the version. Without one it's empty, and is where that line would go.
+    #[serde(skip)]
+    pub version_line: Range<usize>,
+}
+
+impl Section {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.steps.is_empty() && self.about.is_empty()
+    }
 }
 
 impl Plan {
@@ -114,17 +131,27 @@ pub(crate) fn line(text: &str) -> Line<'_> {
 
 /// Reads a plan. One without any steps in it has none.
 pub fn read(text: &str) -> Plan {
+    let mut plan = read_all(text);
+    // A heading with nothing under it, as "5. The walk" is just before "Start".
+    plan.sections.retain(|section| !section.is_empty());
+    plan
+}
+
+/// The same, with the headings that have nothing under them.
+pub(crate) fn read_all(text: &str) -> Plan {
     let mut reading = Reading::default();
     // PowerShell starts files with an invisible mark.
     let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
-    let mut fence: Option<Vec<&str>> = None;
+    // Where a block of code starts, and what's in it.
+    let mut fence: Option<(usize, Vec<&str>)> = None;
     for (at, raw) in lines.iter().enumerate() {
+        reading.at = at;
         if raw.trim_start().starts_with("```") {
             match fence.take() {
-                Some(code) => reading.command(&code.join("\n")),
-                None => fence = Some(Vec::new()),
+                Some((from, code)) => reading.command(&code.join("\n"), from),
+                None => fence = Some((at, Vec::new())),
             }
-        } else if let Some(code) = &mut fence {
+        } else if let Some((_, code)) = &mut fence {
             code.push(raw.trim());
         } else if raw.trim().is_empty() {
             reading.joined = false;
@@ -134,8 +161,8 @@ pub fn read(text: &str) -> Plan {
         }
     }
     // A plan that ends in the middle of one.
-    if let Some(code) = fence {
-        reading.command(&code.join("\n"));
+    if let Some((from, code)) = fence {
+        reading.command(&code.join("\n"), from);
     }
     reading.finish()
 }
@@ -143,6 +170,8 @@ pub fn read(text: &str) -> Plan {
 #[derive(Default)]
 struct Reading {
     plan: Plan,
+    /// The line it's at.
+    at: usize,
     /// The line before belongs to a step, so words right after it do too.
     joined: bool,
     /// The line before is in the step's last part, and not in its own words.
@@ -151,12 +180,14 @@ struct Reading {
 
 impl Reading {
     fn line(&mut self, line: Line, indented: bool, after: &[&str]) {
+        let at = self.at;
         if let Line::Bullet(words) | Line::Words(words) = line
             && let Some((what, said)) = part(words)
             && (indented || (self.joined && matches!(line, Line::Words(_))))
             && let Some(step) = self.last_step()
         {
             step.parts.push(Part::new(what, said));
+            step.lines.end = at + 1;
             (self.joined, self.in_part) = (true, true);
             return;
         }
@@ -164,6 +195,7 @@ impl Reading {
             // The title, unless something came before it.
             Line::Heading(1, words) if self.plan.title.is_empty() && self.plan.sections.is_empty() => {
                 self.plan.title = plain(words);
+                self.no_version_yet();
             }
             Line::Heading(_, words) => self.section(words),
             Line::Numbered(words) if starts_a_section(after) => self.section(words),
@@ -183,12 +215,21 @@ impl Reading {
         }
         if let Some(branch) = named(words, &["branch", "git branch"]) {
             self.plan.branch = branch;
+            self.no_version_yet();
         } else if let Some(version) = named(words, &["version", "build version"]) {
             self.plan.version = version;
+            self.plan.version_line = self.at..self.at + 1;
         } else {
             return false;
         }
         true
+    }
+
+    /// It would go under this line.
+    fn no_version_yet(&mut self) {
+        if self.plan.version_line.is_empty() {
+            self.plan.version_line = self.at + 1..self.at + 1;
+        }
     }
 
     fn words(&mut self, words: &str, indented: bool, after: &[&str]) {
@@ -200,15 +241,18 @@ impl Reading {
         } else if !words.ends_with(['.', '!']) && has_items(after) {
             self.section(words);
         } else {
+            let at = self.at;
             let section = self.last_section();
+            section.lines.end = at + 1;
             section.about = format!("{}\n{}", section.about, plain(words)).trim().to_string();
         }
     }
 
     /// The step's last line goes on. Not into a command to run: that's only what's on its own line.
     fn go_on(&mut self, words: &str) {
-        let in_part = self.in_part;
+        let (in_part, at) = (self.in_part, self.at);
         let Some(step) = self.last_step() else { return };
+        step.lines.end = at + 1;
         if in_part && step.parts.last().is_some_and(|part| part.what == What::Run) {
             step.parts.push(Part::default());
         }
@@ -219,24 +263,27 @@ impl Reading {
 
     fn section(&mut self, words: &str) {
         let name = plain(words).trim_end_matches(':').trim().to_string();
-        self.plan.sections.push(Section { name, ..Section::default() });
+        self.plan.sections.push(Section { name, lines: self.at..self.at + 1, ..Section::default() });
         self.joined = false;
     }
 
     fn step(&mut self, words: &str) {
-        self.last_section().steps.push(Step { text: words.to_string(), ..Step::default() });
+        let lines = self.at..self.at + 1;
+        self.last_section().steps.push(Step { text: words.to_string(), lines, ..Step::default() });
         (self.joined, self.in_part) = (true, false);
     }
 
-    /// A block of code belongs to the step before it, or to the last thing to do in it.
-    fn command(&mut self, code: &str) {
+    /// A block of code belongs to the step before it, or to the last thing to do in it. `from` is where it starts.
+    fn command(&mut self, code: &str, from: usize) {
         let code = code.trim().to_string();
         if !code.is_empty() {
             if self.last_step().is_none() {
                 self.step("");
+                self.last_step().into_iter().for_each(|step| step.lines.start = from);
             }
-            let in_part = self.in_part;
+            let (in_part, at) = (self.in_part, self.at);
             if let Some(step) = self.last_step() {
+                step.lines.end = at + 1;
                 let act = step.parts.last_mut().filter(|part| in_part && part.what == What::Do);
                 act.map_or(&mut step.commands, |part| &mut part.commands).push(code);
             }
@@ -246,7 +293,7 @@ impl Reading {
 
     fn last_section(&mut self) -> &mut Section {
         if self.plan.sections.is_empty() {
-            self.plan.sections.push(Section::default());
+            self.plan.sections.push(Section { lines: self.at..self.at, ..Section::default() });
         }
         let last = self.plan.sections.len() - 1;
         &mut self.plan.sections[last]
@@ -264,8 +311,6 @@ impl Reading {
             section.steps = steps.into_iter().flat_map(|step| understood(step, asks)).collect();
         }
         plan_keys::give(&mut self.plan);
-        // A heading with nothing under it, as "5. The walk" is just before "Start".
-        self.plan.sections.retain(|section| !section.steps.is_empty() || !section.about.is_empty());
         self.plan
     }
 }

@@ -93,7 +93,7 @@ fn in_words(ready: &[Ready], plans: &[ListedPlan]) -> String {
             let _ = write!(
                 words,
                 "\n\nThe test plan `{}` is for the same branch, and no step has what's below. Put each at the end of the step \
-                 where the person would see that fix, and send the plan again.",
+                 where the person would see that fix, with `change_plan`.",
                 plan.name
             );
             loose.iter().for_each(|note| words += &format!("\n- `[note: {}]`", note.id));

@@ -9,7 +9,8 @@ use super::pages::{AT_ONCE, project_name, start};
 use crate::done::{Done, Seen};
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
-use crate::plan::{self, Step};
+use crate::plan::{self, Plan, Step};
+use crate::plan_change::{Action, Change, ids};
 use crate::plans::ListedPlan;
 use crate::settings;
 use crate::store::{Listed, Store};
@@ -84,11 +85,10 @@ fn about_notes(plan: &ListedPlan, notes: &[Listed]) -> String {
         .iter()
         .filter(|it| it.note.status == Status::Check && of_this(&it.note) && !linked.contains(&it.id.as_str()))
         .collect();
-    let early = notes.iter().filter(|it| linked.contains(&it.id.as_str()) && it.note.fix.is_empty());
     let mut words = String::new();
     if !loose.is_empty() {
         words += "\n\nThese notes wait for the person to check them, and no step has them. If this build fixes one, put \
-                  `[note: …]` with its name at the end of the step where they'd see it, and send the plan again:";
+                  `[note: …]` with its name at the end of the step where they'd see it, with `change_plan`:";
         for it in loose.iter().take(AT_ONCE) {
             let _ = write!(words, "\n- `{}`: {}", it.id, start(&it.note.text));
         }
@@ -96,40 +96,98 @@ fn about_notes(plan: &ListedPlan, notes: &[Listed]) -> String {
             let _ = write!(words, "\n- And {} more: `list_notes` with `to_check` has them all.", loose.len() - AT_ONCE);
         }
     }
-    let early: Vec<_> = early.map(|it| format!("`{}`", it.id)).collect();
-    if !early.is_empty() {
-        let _ = write!(
-            words,
-            "\n\nThe person can't see what you changed for {} yet. Call `ready_to_check` with the notes that steps check.",
-            early.join(", ")
-        );
-    }
-    words
+    words + &too_early(&linked, notes)
 }
 
-/// With the plan as it is now, because the next one is made from it. Also says what the AI knows now.
-pub fn results(store: &Store, project: &str, name: &str) -> Result<(String, Done)> {
+/// The notes that a step has before the person can see what was changed for them.
+fn too_early(linked: &[&str], notes: &[Listed]) -> String {
+    let early = notes.iter().filter(|it| linked.contains(&it.id.as_str()) && it.note.fix.is_empty());
+    let early: Vec<_> = early.map(|it| format!("`{}`", it.id)).collect();
+    if early.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n\nThe person can't see what you changed for {} yet. Call `ready_to_check` with the notes that steps check.",
+        early.join(", ")
+    )
+}
+
+/// Changes single steps, and says only how those are now.
+pub fn change(store: &Store, project: &str, name: &str, changes: &[Change]) -> Result<(String, Done)> {
+    let old = named(store, project, name)?.0;
+    let name = old.name;
+    let (plan, keys) = store.change_plan(project, &name, changes, true)?;
+    let count = plan.plan.steps().count();
+    let is_left = |key: &&String| !plan.answers.contains_key(*key);
+    let left = plan.plan.steps().filter(|step| is_left(&&step.key)).count();
+    let mut words = format!("`{name}` is changed. It has {count} steps now, and {left} of them are left to do.\n");
+    let mut linked = Vec::new();
+    for (change, keys) in changes.iter().zip(&keys) {
+        let steps: Vec<_> = plan.plan.steps().filter(|step| keys.contains(&step.key)).collect();
+        linked.extend(steps.iter().map(|step| step.note.as_str()).filter(|id| !id.is_empty()));
+        let goes_by = steps.first().map_or(change.id.trim(), |step| step.id_to_keep());
+        let _ = match (change.action, keys.iter().filter(is_left).count()) {
+            (Action::Add, _) => write!(words, "\n- Added `{goes_by}`."),
+            (Action::Remove, _) => write!(words, "\n- Removed `{goes_by}`."),
+            (Action::Version, _) => write!(words, "\n- The version is {} now.", plan.plan.version),
+            (Action::Replace, 0) => write!(words, "\n- Changed `{goes_by}`. It keeps its answer."),
+            (Action::Replace, open) if open < keys.len() => {
+                write!(words, "\n- Changed `{goes_by}`. Left to do: {open} of its {} steps.", keys.len())
+            }
+            (Action::Replace, _) => write!(words, "\n- Changed `{goes_by}`. It's left to do."),
+        };
+    }
+    let notes: Vec<_> = store.list().into_iter().filter(|it| it.project == project).collect();
+    let has = |plan: &Plan, note: &Listed| plan.steps().any(|step| step.note == note.id);
+    let gone = notes.iter().filter(|it| it.note.status == Status::Check && has(&old.plan, it) && !has(&plan.plan, it));
+    let gone: Vec<_> = gone.map(|it| format!("`{}`", it.id)).collect();
+    if !gone.is_empty() {
+        let _ = write!(
+            words,
+            "\n\nNo step checks {} any more. If one still should, put `[note: …]` back at its end.",
+            gone.join(", ")
+        );
+    }
+    words += &too_early(&linked, &notes);
+    Ok((words, Done::Changed { project: project.into(), plan: name, changes: changes.to_vec() }))
+}
+
+/// The project's plan with this name, and the names of all it has. The newest if there's no name.
+fn named(store: &Store, project: &str, name: &str) -> Result<(ListedPlan, Vec<String>)> {
     let name = name.trim().trim_matches(['`', '"']);
-    let plans: Vec<_> = store.plans().into_iter().filter(|plan| plan.project == project).collect();
-    let names = plans.iter().map(|plan| format!("`{}`", plan.name)).collect::<Vec<_>>().join(", ");
-    let Some(plan) = plans.iter().find(|plan| name.is_empty() || plan.name.eq_ignore_ascii_case(name)) else {
-        return Err(Error::said(if plans.is_empty() {
-            format!("There's no test plan for {project} yet. `send_plan` makes one.")
-        } else {
-            format!("There's no test plan called \"{name}\" for {project}. There are {names}.")
-        }));
-    };
+    let mut plans: Vec<_> = store.plans().into_iter().filter(|plan| plan.project == project).collect();
+    let names: Vec<_> = plans.iter().map(|plan| format!("`{}`", plan.name)).collect();
+    match plans.iter().position(|plan| name.is_empty() || plan.name.eq_ignore_ascii_case(name)) {
+        Some(at) => Ok((plans.swap_remove(at), names)),
+        None if names.is_empty() => {
+            Err(Error::said(format!("There's no test plan for {project} yet. `send_plan` makes one.")))
+        }
+        None => Err(Error::said(format!(
+            "There's no test plan called \"{name}\" for {project}. There are {}.",
+            names.join(", ")
+        ))),
+    }
+}
+
+/// With the plan as it is now, because the next one is made from it, or only with the ids of its steps. Also says what the
+/// AI knows now.
+pub fn results(store: &Store, project: &str, name: &str, without_text: bool) -> Result<(String, Done)> {
+    let (plan, names) = named(store, project, name)?;
     let results = store.results(project, Some(&plan.name))?;
     let text = fs::read_to_string(&plan.file)?;
     store.told_results(project, &plan.name, &results.notes)?;
-    let mut words =
-        format!("In the person's words:\n\n{}\n\nThe plan as it is now:\n\n{}\n", results.text.trim(), text.trim());
-    if plan.plan.steps().any(|step| step.id.is_empty() && plan.answers.contains_key(&step.key)) {
+    let plan_now = if without_text {
+        format!("The ids of its steps, for `change_plan`:\n\n{}", ids(&plan.plan))
+    } else {
+        format!("The plan as it is now:\n\n{}", text.trim())
+    };
+    let mut words = format!("In the person's words:\n\n{}\n\n{plan_now}\n", results.text.trim());
+    if !without_text && plan.plan.steps().any(|step| step.id.is_empty() && plan.answers.contains_key(&step.key)) {
         words += "\nSome steps with an answer have no `[id: …]`. To change the words of one and keep its answer, end it with \
                   `[id: …]` and its words until now.\n";
     }
-    if plans.len() > 1 {
-        let _ = write!(words, "\nThe plans for {project}, newest first: {names}.");
+    if names.len() > 1 {
+        let _ = write!(words, "\nThe plans for {project}, newest first: {}.", names.join(", "));
     }
     let seen = |id: &String| Some(Seen::of(id, &store.one(project, id).ok()?.note));
     let answers = plan.answers.iter().map(|(key, answer)| (key.clone(), (answer.verdict, answer.text.clone())));

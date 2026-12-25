@@ -12,6 +12,7 @@ use crate::answer::Answer;
 use crate::error::{Error, Result};
 use crate::note::{Note, Status};
 use crate::plan_answers::Verdict;
+use crate::plan_change::Change;
 use crate::store::{Store, change_in, read, to_claude, write_page};
 
 /// A note, and what it said when the AI had it.
@@ -40,6 +41,8 @@ pub enum Done {
     Labelled { project: String, notes: Vec<Labels> },
     /// It sent a test plan.
     Plan { project: String, text: String, at: DateTime<Local> },
+    /// It changed single steps of one. They're made in the plan that's here, whatever else has changed in it.
+    Changed { project: String, plan: String, changes: Vec<Change> },
     /// It read how a plan went: these new notes are with it, and it knows these answers.
     Told { project: String, plan: String, notes: Vec<Seen>, answers: BTreeMap<String, (Verdict, String)> },
 }
@@ -82,6 +85,11 @@ impl Store {
                 }
             }
             Done::Plan { project, text, at } => self.add_plan(project, text, *at).map(drop)?,
+            Done::Changed { project, plan, changes } => match self.change_plan(project, plan, changes, false) {
+                // They were right there, so what's wrong is that the plan here isn't the same any more.
+                Ok(_) | Err(Error::Said(_)) => {}
+                Err(problem) => return Err(problem),
+            },
             Done::Told { project, plan, notes, answers } => {
                 notes.iter().try_for_each(|note| self.was_read(project, note))?;
                 let Ok(plan) = self.plan(project, plan) else { return Ok(false) };

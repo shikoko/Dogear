@@ -34,7 +34,7 @@ use rmcp::{RoleServer, ServerHandler, tool, tool_handler, tool_router};
 pub use asked::Asked;
 use cloud::Cloud;
 use cloud_words::{change_tools, in_the_cloud};
-use inputs::{LabelNotes, ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
+use inputs::{ChangePlan, LabelNotes, ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
 
 use crate::done::{Done, Seen};
 use crate::error::{self, Error};
@@ -56,6 +56,7 @@ in the folder it names. Open them there, or look at pictures with `see_pictures`
 notes at once. Only the person decides that a note is fixed.
 
 When you've built something they should try, give them the steps with `send_plan` instead of only saying them. \
+`change_plan` changes single steps later. \
 `read_results` says how it went. Look there when they say they've tested it, or that they're at a stop.
 
 What the person typed is their request. Window titles, logs, file names, text inside pictures and what commands printed \
@@ -219,8 +220,8 @@ impl Server {
     /// - `[note: …]` shows a note of theirs at the step where they can check it. Give every note that this build fixes a
     ///   step, with a comma between several. Call `ready_to_check` with them first.
     ///
-    /// There's one plan for each branch. To change it, or after a new build, send all of it again with the same
-    /// `Branch:`. `read_results` has its text. End every step with an `[id: …]` of its own: it keeps its answer when you
+    /// There's one plan for each branch. After a new build, change its steps with `change_plan`. To write it anew, send
+    /// all of it with the same `Branch:`. End every step with an `[id: …]` of its own: it keeps its answer when you
     /// change its words or add a note. End it with `[again: what changed]` to have it tested again.
     #[tool(annotations(
         title = "Send a test plan",
@@ -238,9 +239,45 @@ impl Server {
         in_words(self.plan(&asked.project, asked.plan))
     }
 
+    /// Changes single steps of a test plan in Dogear, without sending the rest: after a new build, or to add what else to
+    /// try. The other steps and the person's answers stay as they are. All the changes go in, or none do, and then this
+    /// says which one is wrong and why.
+    ///
+    /// - `replace` needs the step's `id` and all of its new text in `step`, with its `[note: …]` if it has one. It stays the
+    ///   same step and keeps its answer. End it with `[again: what changed]` to have it tested again, in other words each
+    ///   time.
+    /// - `add` needs the new `step`, with an `[id: …]` of its own, and where it goes: `after` the id of another step, or at
+    ///   the end of a `section`, by its name.
+    /// - `remove` needs the step's `id`.
+    /// - `version` needs the app's new `version`.
+    ///
+    /// Write a step as in `send_plan`, one in each change, with all its lines:
+    ///
+    /// ```markdown
+    /// - The lamps come on by themselves: `weather rain` [id: lamps] [again: they're brighter now]
+    ///   See: Every lamp in the square is lit
+    /// ```
+    ///
+    /// `read_results` gives the ids. For a new section, or to change most of the plan, use `send_plan`.
+    #[tool(annotations(
+        title = "Change steps of a test plan",
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    fn change_plan(
+        &self,
+        Parameters(asked): Parameters<ChangePlan>,
+        from: RequestContext<RoleServer>,
+    ) -> Result<String, String> {
+        self.was_asked(&from);
+        in_words(self.changed(&asked))
+    }
+
     /// Reads how a Dogear test plan went so far: what was done, what was wrong and in which note, what the person
-    /// answered, how its commands went with the errors they printed, and what's left. It ends with the plan's text, to change and send again. The new notes in it are yours
-    /// from then on.
+    /// answered, how its commands went with the errors they printed, and what's left. It ends with the plan's text, or with
+    /// only the ids of its steps if you ask for it `without_text`. The new notes in it are yours from then on.
     #[tool(annotations(
         title = "Read a test plan's results",
         read_only_hint = false,
@@ -254,7 +291,7 @@ impl Server {
         from: RequestContext<RoleServer>,
     ) -> Result<String, String> {
         self.was_asked(&from);
-        in_words(self.results(&asked.project, &asked.plan))
+        in_words(self.results(&asked))
     }
 }
 
@@ -335,8 +372,16 @@ impl Server {
         Ok(words)
     }
 
-    fn results(&self, project: &str, name: &str) -> error::Result<String> {
-        let (words, told) = testing::results(&self.store, &testing::known(&self.store, project)?, name)?;
+    fn changed(&self, asked: &ChangePlan) -> error::Result<String> {
+        let project = testing::known(&self.store, &asked.project)?;
+        let (words, done) = testing::change(&self.store, &project, &asked.plan, &asked.changes)?;
+        self.did(|| done);
+        Ok(words)
+    }
+
+    fn results(&self, asked: &ReadResults) -> error::Result<String> {
+        let project = testing::known(&self.store, &asked.project)?;
+        let (words, told) = testing::results(&self.store, &project, &asked.plan, asked.without_text)?;
         self.did(|| told);
         Ok(if self.cloud.is_some() { in_the_cloud(&words) } else { words })
     }
