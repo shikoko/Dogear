@@ -6,7 +6,7 @@ import { NoteBox } from "./NoteBox";
 import type { Plan } from "./planApi";
 import { menu, part, plan, step } from "./testPlan";
 
-const notes = vi.hoisted(() => ({ noteBox: vi.fn(), discardNote: vi.fn(), saveNote: vi.fn(), onNoteBox: vi.fn() }));
+const notes = vi.hoisted(() => ({ noteBox: vi.fn(), discardNote: vi.fn(), saveNote: vi.fn(), onNoteBox: vi.fn(), takeMeThere: vi.fn() }));
 vi.mock("./api", () => notes);
 const api = vi.hoisted(() => ({
   answerStep: vi.fn(),
@@ -51,6 +51,7 @@ async function open(rest: Partial<Plan> = {}, box: Partial<NoteView> = {}) {
     otherVersion: "",
     plan: plan(rest),
     checks: null,
+    running: [],
     ...box,
   };
   const user = userEvent.setup();
@@ -143,6 +144,30 @@ describe("the step you're on, over the app", () => {
     expect(lines).toEqual(["1 start", "Go to the well2 go well", "Look", "Again3 moon4 sun"]);
     await user.keyboard("3");
     expect(writeText).toHaveBeenCalledWith("moon");
+  });
+
+  it("takes you to where the step's note was made, and closes", async () => {
+    const note = { text: "The bench blocks the door", status: "check", fix: "Moved the bench", place: { goThere: "go 1 2 3" } };
+    const checks = { project: "Lantern", id: "bench", folder: "C:\\bench", unreadable: "", note } as unknown as NoteView["checks"];
+    notes.takeMeThere.mockRejectedValueOnce("Lantern didn't answer.");
+    const user = await open({ on: "The bench" }, { checks, running: [{ project: "Lantern", version: "", takesYouThere: true }] });
+    await user.keyboard("t");
+    expect((await screen.findByRole("alert")).textContent).toBe("Lantern didn't answer.");
+    expect(notes.discardNote).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "T Go there" }));
+    await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
+    expect(notes.takeMeThere).toHaveBeenLastCalledWith(checks);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("copies the way there for an app that can't go by itself", async () => {
+    const note = { text: "The bench blocks the door", status: "new", place: { goThere: "go 1 2 3" } };
+    const checks = { project: "Lantern", id: "bench", folder: "C:\\bench", unreadable: "", note } as unknown as NoteView["checks"];
+    const user = await open({ on: "The bench" }, { checks, running: [{ project: "Lantern", version: "1.4", takesYouThere: false }] });
+    await user.keyboard("t");
+    expect(writeText).toHaveBeenCalledWith("go 1 2 3");
+    await waitFor(() => expect(notes.discardNote).toHaveBeenCalled());
+    expect(notes.takeMeThere).not.toHaveBeenCalled();
   });
 
   it("says when the plan is for another version of the app", async () => {

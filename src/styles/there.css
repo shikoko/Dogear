@@ -1,0 +1,77 @@
+/* Take me there stands beside the answers. The less room there is, the less it says: its picture and its key at first, then
+   only its picture. */
+@media (max-width: 1000px) {
+  .there .either {
+    display: none;
+  }
+}
+
+/* What you answered last is in the same row. */
+@media (max-width: 1240px) {
+  .actions:has(.done) .there .either {
+    display: none;
+  }
+}
+
+/* A small window. The keys work without being on the buttons. */
+@media (max-width: 960px) {
+  .checking .actions kbd {
+    display: none;
+  }
+
+  .checking .actions .pixel {
+    gap: 7px;
+  }
+
+  .checking .done {
+    gap: 0;
+    padding-left: 0;
+  }
+
+  .checking .done > span {
+    margin-right: 0;
+  }
+
+  .checking .done button {
+    padding: 0 8px;
+  }
+}
+
+/* At the end of a round there's a button more. The folder and the bin are in the open note too. */
+@media (max-width: 1060px) {
+  .checking .done:has(button + button) ~ .tail button:not(.there) {
+    display: none;
+  }
+}
+
+/* In a test plan, the list of steps takes room too, and a step with an answer has Undo. */
+@container (max-width: 840px) {
+  .crowded .there .either {
+    display: none;
+  }
+}
+
+@container (max-width: 760px) {
+  .there .either {
+    display: none;
+  }
+}
+
+@container (max-width: 720px) {
+  .crowded:has(.there) .pixel kbd {
+    display: none;
+  }
+}
+
+@container (max-width: 620px) {
+  .answer .actions:has(.there) .pixel kbd {
+    display: none;
+  }
+}
+
+/* The steps are in the list too. */
+@container (max-width: 580px) {
+  .crowded:has(.there) .arrows {
+    display: none;
+  }
+}

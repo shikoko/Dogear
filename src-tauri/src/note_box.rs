@@ -296,6 +296,14 @@ pub fn discard(app: &AppHandle) {
     }
 }
 
+/// Closes the box if it shows a step. Another window is in front by then.
+pub fn leave_step(app: &AppHandle) {
+    let reading = lock(&app.state::<Dogear>().pending).take_if(|pending| pending.reading);
+    if reading.is_some() {
+        windows::hide_note(app);
+    }
+}
+
 /// The app comes back first: Windows only lets the program in front choose what's next.
 fn close(app: &AppHandle, hwnd: isize) {
     target::bring_back(hwnd);

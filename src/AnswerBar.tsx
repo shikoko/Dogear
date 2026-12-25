@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CopyDots } from "./dots";
 import { LeftIcon, RightIcon } from "./icons";
 import type { Answer, Plan, Step } from "./planApi";
@@ -24,6 +25,8 @@ interface Props {
   onCopy: () => void;
   onBack: (() => void) | undefined;
   onNext: (() => void) | undefined;
+  /** The way back to where the step's note was made. */
+  children?: ReactNode;
 }
 
 /** What you can say about a step, in the same place for each. */
@@ -82,7 +85,10 @@ export function AnswerBar(props: Props) {
             Undo
           </button>
         )}
-        <Steer {...props} />
+        <span className="tail">
+          {props.children}
+          <Steer {...props} />
+        </span>
       </div>
     </div>
   );
@@ -107,7 +113,7 @@ function CopyResults({ end, copied, onCopy }: { end: boolean } & Pick<Props, "co
 }
 
 const Steer = ({ onBack, onNext }: Pick<Props, "onBack" | "onNext">) => (
-  <span className="end arrows">
+  <span className="arrows">
     <button type="button" title="Back (←)" aria-label="Back" disabled={!onBack} onClick={onBack}>
       <LeftIcon />
     </button>

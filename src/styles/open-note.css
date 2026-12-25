@@ -225,7 +225,10 @@
   white-space: nowrap;
 }
 
-.actions .end {
+/* What isn't an answer, on the right. */
+.actions .tail {
+  display: flex;
+  gap: 8px;
   margin-left: auto;
 }
 

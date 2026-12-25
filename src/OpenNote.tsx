@@ -14,6 +14,7 @@ import { Pictures } from "./Pictures";
 import { StatusLabel } from "./StatusLabel";
 import { StillWrong } from "./StillWrong";
 import { Tags } from "./Tags";
+import { TakeMeThere } from "./TakeMeThere";
 import { Tries } from "./Tries";
 import { Verdict } from "./Verdict";
 import { WordsBox } from "./WordsBox";
@@ -134,23 +135,25 @@ export function OpenNote({ listed, parts, change, running }: Props) {
             {note.status === "claude" && (copied || note.unread) && (
               <span role="status">{copied ? "Copied. Paste it to Claude." : "Claude hasn't read your change yet."}</span>
             )}
-            <button
-              type="button"
-              className="end"
-              title="Open its folder"
-              aria-label="Open its folder"
-              onClick={() => void change(api.openNoteFolder(listed))}
-            >
-              <FolderIcon />
-            </button>
-            <button
-              type="button"
-              title="Move to the Recycle Bin"
-              aria-label="Move to the Recycle Bin"
-              onClick={() => void change(api.deleteNote(listed))}
-            >
-              <BinIcon />
-            </button>
+            <span className="tail">
+              <TakeMeThere listed={listed} running={running} change={change} />
+              <button
+                type="button"
+                title="Open its folder"
+                aria-label="Open its folder"
+                onClick={() => void change(api.openNoteFolder(listed))}
+              >
+                <FolderIcon />
+              </button>
+              <button
+                type="button"
+                title="Move to the Recycle Bin"
+                aria-label="Move to the Recycle Bin"
+                onClick={() => void change(api.deleteNote(listed))}
+              >
+                <BinIcon />
+              </button>
+            </span>
           </div>
         )}
       </div>

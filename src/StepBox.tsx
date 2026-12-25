@@ -6,6 +6,7 @@ import { copyText } from "./lib/clipboard";
 import { isElsewhere, nextToRun, toRun } from "./lib/runs";
 import { runIfSeen } from "./lib/runIfSeen";
 import { answerable, commandsOf, copyResults, onlyWait, placeOf, stateOf, stepsOf, titleOf } from "./lib/plans";
+import { wayThere } from "./lib/there";
 import { type Answer, answerStep, goToStep, type Plan, writeOnStep } from "./planApi";
 import { Reply } from "./Reply";
 import { BoxCommands, StepBoxParts } from "./StepBoxParts";
@@ -20,6 +21,8 @@ interface Props {
   checks: api.Listed | null;
   /** The version of the app in front, if the plan is for another one. */
   otherVersion: string;
+  /** The apps that are running and tell Dogear about themselves. */
+  running: api.Running[];
   /** What you typed as an answer and haven't saved. */
   draft: string | undefined;
   onDraft: (text: string) => void;
@@ -29,7 +32,7 @@ interface Props {
 }
 
 /** The step you're on, in the small box over the app. Every key does what it says at the bottom. */
-export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged, onClose }: Props) {
+export function StepBox({ plan, checks, otherVersion, running, draft, onDraft, onChanged, onClose }: Props) {
   const [problem, setProblem] = useState("");
   const [copied, setCopied] = useState(false);
   const { runs, start } = useRuns(plan);
@@ -70,6 +73,10 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
     keys.enter = results;
     if (step) keys.g = () => answer({ verdict: "done" });
   }
+  const way = checks && wayThere(checks, running);
+  // Then you're in the app, and the box is in the way.
+  const take = (note: api.Listed) => void api.takeMeThere(note).then(onClose, (reason: unknown) => setProblem(String(reason)));
+  if (way) keys.t = () => (way.goes ? take(checks) : command(way.command));
   // Enter never runs anything.
   const next = step && nextToRun(runs, step);
   if (next !== undefined) keys.r = () => runIfSeen(() => run(next));
@@ -125,7 +132,7 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
           {step?.parts.length === 0 && <BoxCommands commands={step.commands} from={1} onCommand={command} />}
         </div>
       </div>
-      <footer>
+      <footer className={way ? "full" : undefined}>
         {alert && <span role="alert">{alert}</span>}
         {step?.kind === "step" && (
           <>
@@ -136,7 +143,9 @@ export function StepBox({ plan, checks, otherVersion, draft, onDraft, onChanged,
         {step?.kind === "ask" && <Key name={reply.trim() ? "Enter" : ""} words={reply.trim() ? "Next" : "Skip it"} onClick={said} />}
         {(!step || step.kind === "stop") && <Key name="Enter" words="Copy results" onClick={results} />}
         {step?.kind === "stop" && <Key name="G" words="Go on" onClick={keys.g} />}
-        <Key name="Esc" words="Close" onClick={onClose} />
+        {way && <Key name="T" words={way.goes ? "Go there" : "Copy spot"} onClick={keys.t} />}
+        {/* There isn't room for its word beside all the others. */}
+        <Key name="Esc" words={way ? "" : "Close"} label={way ? "Close" : undefined} onClick={onClose} />
         <span className="end">
           <Key name="←" label="Back" onClick={back && keys.arrowleft} />
           <Key name="→" label="Next step" onClick={step && after !== undefined ? keys.arrowright : undefined} />

@@ -12,13 +12,15 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Map, Value};
 
-use crate::note::version_of;
-
 /// An older file was left behind by an app that stopped, or has stopped answering.
 const FRESH: Duration = Duration::from_secs(10);
 /// The most there can be, so that a mistake in an app can't fill the notes.
 const MOST: u64 = 64 * 1024;
 const LOG_LINES: usize = 300;
+/// The app can take you to where a note was made.
+pub const CAN_TAKE_YOU: &str = "takesYouThere";
+/// How that went, the last time.
+pub const WENT: &str = "went";
 
 /// What was so when the shortcut was pressed.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -51,10 +53,9 @@ pub fn by(live: &Path, pid: u32) -> Told {
     }
 }
 
-/// The version each app says it is, by its process id, for the ones that are running and say it.
-pub fn versions(live: &Path) -> Vec<(u32, String)> {
-    let versions = all(live).into_iter().map(|(pid, said)| (pid, version_of(&said)));
-    versions.filter(|(_, version)| !version.is_empty()).collect()
+/// All that the app with this process id says now, if it can be read.
+pub fn now(live: &Path, pid: u32) -> Option<Map<String, Value>> {
+    said(&live.join(format!("{pid}.json"))).ok().flatten()
 }
 
 /// The folder each running app says it's made in.
@@ -63,8 +64,8 @@ pub fn folders(live: &Path) -> Vec<(u32, PathBuf)> {
     all(live).into_iter().filter_map(|(pid, said)| Some((pid, folder(&said)?))).collect()
 }
 
-/// What every running app says now.
-fn all(live: &Path) -> Vec<(u32, Map<String, Value>)> {
+/// What every running app says now, by its process id.
+pub fn all(live: &Path) -> Vec<(u32, Map<String, Value>)> {
     let files = fs::read_dir(live).into_iter().flatten().flatten().map(|file| file.path());
     files
         .filter(|path| path.extension().is_some_and(|ending| ending == "json"))
@@ -89,6 +90,10 @@ fn said_again(path: &Path) -> Result<Option<Map<String, Value>>, String> {
 }
 
 fn understood(mut place: Map<String, Value>) -> Told {
+    // They're about Take me there (there.rs), and not about where you are.
+    for name in [CAN_TAKE_YOU, WENT] {
+        place.remove(name);
+    }
     let mut problems = Vec::new();
     let mut read = |name: &str, what: &str, how: fn(&Path) -> Result<String, String>| {
         let Some(value) = place.remove(name) else { return String::new() };
@@ -229,19 +234,29 @@ mod tests {
     }
 
     #[test]
-    fn every_running_apps_version_is_known() {
-        let live = telling(br#"{ "version": " 1.4 " }"#);
-        fs::write(live.path().join("43.json"), r#"{ "level": "Town" }"#).unwrap();
-        fs::write(live.path().join("44.json"), r#"{ "vers"#).unwrap();
-        fs::write(live.path().join("45.tmp"), r#"{ "version": "2" }"#).unwrap();
-        assert_eq!(versions(live.path()), [(PID, "1.4".to_string())]);
+    fn every_running_app_is_known() {
+        let live = telling(br#"{ "version": "1.4" }"#);
         fs::write(live.path().join("43.json"), r#"{ "folder": "D:\\Town" }"#).unwrap();
+        // One that's half written, one that isn't in its place yet, and what Dogear asks an app.
+        for (name, text) in [("44.json", r#"{ "vers"#), ("45.tmp", "{}"), ("42.go.json", r#"{ "id": "1" }"#)] {
+            fs::write(live.path().join(name), text).unwrap();
+        }
+        let mut pids: Vec<u32> = all(live.path()).into_iter().map(|(pid, _)| pid).collect();
+        pids.sort();
+        assert_eq!(pids, [PID, 43]);
         assert_eq!(folders(live.path()), [(43, PathBuf::from("D:\\Town"))]);
         fs::remove_file(live.path().join("43.json")).unwrap();
         // Left behind by an app that stopped.
         let file = File::options().write(true).open(live.path().join("42.json")).unwrap();
         file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();
-        assert!(versions(live.path()).is_empty() && versions(Path::new("nowhere at all")).is_empty());
+        assert!(all(live.path()).is_empty() && all(Path::new("nowhere at all")).is_empty());
+        assert_eq!(now(live.path(), PID), None);
+    }
+
+    #[test]
+    fn whether_it_can_take_you_there_isnt_a_place() {
+        let live = telling(br#"{ "level": "Town", "takesYouThere": true, "went": { "id": "1" } }"#);
+        assert_eq!(Value::Object(by(live.path(), PID).place), json!({ "level": "Town" }));
     }
 
     #[test]

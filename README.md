@@ -69,7 +69,8 @@ Left something out? Change what you typed, or add to it. If Claude has the note 
 </p>
 
 Claude writes what it changed and what you have to do before you see it. It's also asked for a picture or a video of the fix,
-which you see beside yours. Then you choose:
+which you see beside yours. To look for yourself, **Take me there** puts you back where you made the note, if the app
+[can do that](docs/telling-dogear.md#take-me-there). Then you choose:
 
 - **Fixed** closes the note. After 30 days it goes to the Recycle Bin by itself.
 - **Still wrong** asks what's wrong now, and copies the note for Claude again, with everything that was already tried.

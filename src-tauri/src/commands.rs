@@ -30,7 +30,7 @@ pub struct Overview {
     /// The shortest and the longest a clip can be, in seconds.
     seconds_range: (u64, u64),
     update: Update,
-    /// The versions of the apps that are running, for the ones that say it.
+    /// The apps that are running and tell Dogear about themselves.
     running: Vec<Running>,
 }
 

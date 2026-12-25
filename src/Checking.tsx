@@ -12,6 +12,7 @@ import { forClaude, keyOf } from "./lib/notes";
 import { NothingToCheck } from "./NoNotes";
 import { StillWrong } from "./StillWrong";
 import { Summary } from "./Summary";
+import { TakeMeThere } from "./TakeMeThere";
 import { Tries } from "./Tries";
 import { useKeys } from "./useKeys";
 import { Verdict } from "./Verdict";
@@ -157,23 +158,25 @@ export function Checking({ notes, done, onDone, change, running, onBack, onClaud
                 onAll={end}
               />
             )}
-            <button
-              type="button"
-              className="end"
-              title="Open its folder"
-              aria-label="Open its folder"
-              onClick={() => void change(api.openNoteFolder(open))}
-            >
-              <FolderIcon />
-            </button>
-            <button
-              type="button"
-              title="Move to the Recycle Bin"
-              aria-label="Move to the Recycle Bin"
-              onClick={() => void change(api.deleteNote(open))}
-            >
-              <BinIcon />
-            </button>
+            <span className="tail">
+              <TakeMeThere key={`${keyOf(open)} there`} listed={open} running={running} change={change} keys />
+              <button
+                type="button"
+                title="Open its folder"
+                aria-label="Open its folder"
+                onClick={() => void change(api.openNoteFolder(open))}
+              >
+                <FolderIcon />
+              </button>
+              <button
+                type="button"
+                title="Move to the Recycle Bin"
+                aria-label="Move to the Recycle Bin"
+                onClick={() => void change(api.deleteNote(open))}
+              >
+                <BinIcon />
+              </button>
+            </span>
           </div>
         )}
       </div>
