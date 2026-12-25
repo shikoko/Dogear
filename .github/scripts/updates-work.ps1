@@ -80,7 +80,10 @@ function Find-Button([string]$Name) {
 }
 function Press($Button) { $Button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Find-Free-Check { $check = Find-Button "Check for updates"; if ($check -and $check.Current.IsEnabled) { $check } }
-# With no apps added, Dogear opens on its settings.
+# With no apps added, Dogear opens on its settings, at the apps. A page's button stays pressed, so Windows calls it a toggle.
+$page = Wait-For 60 { Find-Button "Updates" }
+if (-not $page) { Stop-Check "The settings don't have a page for updates." }
+$page.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
 if (-not (Wait-For 60 { Find-Button "Check for updates" })) { Stop-Check "The settings don't show Check for updates." }
 # Dogear looks by itself 10 seconds after it opens.
 Start-Sleep -Seconds 20
