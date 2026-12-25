@@ -3,11 +3,9 @@
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
-
-use crate::capture::lock;
 
 /// Both files are beside the projects' folders, so they're never taken for a note.
 pub const NOTES: &str = ".lock";
@@ -21,6 +19,11 @@ const LOOK_EVERY: Duration = Duration::from_millis(15);
 pub struct Turn<'a> {
     _here: MutexGuard<'a, ()>,
     _everywhere: Option<File>,
+}
+
+/// A lock that a panic elsewhere doesn't take the app down with.
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub fn wait<'a>(root: &Path, what: &str, here: &'a Mutex<()>) -> Turn<'a> {

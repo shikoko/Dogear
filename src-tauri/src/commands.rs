@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use crate::capture::lock;
 use crate::error::Result;
 use crate::running::Running;
 use crate::settings::{LONGEST, SHORTEST, Settings};
 use crate::shortcut::{self, Which};
 use crate::state::{Dogear, Recording};
 use crate::target::{self, Target};
+use crate::turns::lock;
 use crate::updates::{self, Update};
 use crate::{preview, tray};
 

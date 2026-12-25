@@ -7,10 +7,11 @@ use std::time::Duration;
 
 use fast_image_resize::Resizer;
 
-use crate::capture::{Still, small_jpeg};
+use crate::capture::small_jpeg;
 use crate::clip::{self, Moment};
 use crate::error::Result;
-use crate::marks::{self, Mark};
+use crate::fix_files::STILL_WRONG;
+use crate::marks::{self, Mark, Still};
 use crate::note::{Again, Note};
 use crate::ring::ClipFrame;
 use crate::store::{Listed, Store};
@@ -88,9 +89,6 @@ fn write_down(store: &Store, made: &Listed, problems: Vec<String>) -> Result<()>
     }
     Ok(())
 }
-
-/// How the names of the pictures and videos of a fix that didn't do it start.
-pub const STILL_WRONG: &str = "still-wrong-";
 
 /// Adds the picture to what you just said about a fix that didn't do it. Gives the number of that,
 /// which `again_clip` needs.

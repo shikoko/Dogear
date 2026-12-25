@@ -3,7 +3,6 @@
 
 use tauri::{AppHandle, Emitter, State};
 
-use crate::capture::lock;
 use crate::error::Result;
 use crate::note;
 use crate::note_box::{OPENED, Wanted};
@@ -11,6 +10,7 @@ use crate::pending::{OnStep, Pending, View};
 use crate::settings::Settings;
 use crate::state::Dogear;
 use crate::store::Store;
+use crate::turns::lock;
 use crate::{target, windows};
 
 /// The step to show, or the one an ordinary note is probably about. `project` is the one of the app in front.

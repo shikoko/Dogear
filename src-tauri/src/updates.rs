@@ -20,9 +20,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::state::{CHANGED, Dogear};
+use crate::turns::lock;
 
 const BETAS: &str = "https://raw.githubusercontent.com/shikoko/dogear/updates/beta/latest.json";
 /// The same as in `tauri.conf.json`.

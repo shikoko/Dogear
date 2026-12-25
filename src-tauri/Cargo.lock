@@ -810,10 +810,10 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "dogear-notes",
  "fast_image_resize",
  "image",
  "jpeg-encoder",
- "rmcp",
  "serde",
  "serde_json",
  "tauri",
@@ -824,10 +824,26 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "thiserror 2.0.24",
- "tokio",
- "trash",
  "windows",
  "windows-capture",
+]
+
+[[package]]
+name = "dogear-notes"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "image",
+ "jpeg-encoder",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "trash",
 ]
 
 [[package]]

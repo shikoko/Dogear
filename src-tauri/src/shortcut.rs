@@ -4,11 +4,11 @@
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::note_box::{self, Wanted};
 use crate::settings::Settings;
 use crate::state::{CHANGED, Dogear};
+use crate::turns::lock;
 use crate::windows;
 
 /// Tells the notebook which shortcut was pressed in it: Windows keeps those keys from the window itself.

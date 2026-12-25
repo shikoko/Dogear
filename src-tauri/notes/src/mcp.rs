@@ -11,16 +11,20 @@ mod ready;
 mod testing;
 
 use std::path::{Component, Path};
+#[cfg(not(target_family = "wasm"))]
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+#[cfg(not(target_family = "wasm"))]
+use rmcp::ServiceExt;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::service::RequestContext;
+#[cfg(not(target_family = "wasm"))]
 use rmcp::transport::stdio;
-use rmcp::{RoleServer, ServerHandler, ServiceExt, tool, tool_handler, tool_router};
+use rmcp::{RoleServer, ServerHandler, tool, tool_handler, tool_router};
 
 pub use asked::Asked;
 use inputs::{ListNotes, ReadNote, ReadResults, ReadyToCheck, SeePictures, SendPlan};
@@ -278,11 +282,14 @@ impl Server {
 }
 
 /// Runs until the agent that started it closes its end.
+#[cfg(not(target_family = "wasm"))]
 pub fn run() -> ExitCode {
     let server = Server::new(Store::new(settings::home()));
-    let ended = tauri::async_runtime::block_on(async {
-        let running = server.serve(stdio()).await.map_err(|problem| problem.to_string())?;
-        running.waiting().await.map_err(|problem| problem.to_string())
+    let ended = tokio::runtime::Runtime::new().map_err(|problem| problem.to_string()).and_then(|runtime| {
+        runtime.block_on(async {
+            let running = server.serve(stdio()).await.map_err(|problem| problem.to_string())?;
+            running.waiting().await.map_err(|problem| problem.to_string())
+        })
     });
     match ended {
         Ok(_) => ExitCode::SUCCESS,

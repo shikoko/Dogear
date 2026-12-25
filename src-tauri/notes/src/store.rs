@@ -289,17 +289,13 @@ fn listed(project: &str, id: String, folder: PathBuf) -> Option<Listed> {
     Some(Listed { project: project.to_string(), id, folder, note, unreadable, fix_stamp })
 }
 
-pub(crate) fn bin(path: &Path) -> Result<()> {
-    trash::delete(path).map_err(|problem| Error::said(format!("It couldn't be moved to the Recycle Bin: {problem}")))
-}
-
 /// A name of a file or a folder, and not a way out of the one it's in.
 pub(crate) fn is_plain(name: &str) -> bool {
     let mut parts = Path::new(name).components();
     matches!((parts.next(), parts.next()), (Some(Component::Normal(_)), None))
 }
 
-pub(crate) fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
+pub fn folders(parent: &Path) -> Vec<(String, PathBuf)> {
     let Ok(entries) = fs::read_dir(parent) else { return Vec::new() };
     entries
         .flatten()

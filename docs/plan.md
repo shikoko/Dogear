@@ -2,7 +2,8 @@
 
 ## Done
 
-All in `src-tauri/src`, with tests:
+All in `src-tauri/src`, with tests. The notes and the test plans, and what an AI can do with them, are a library of their
+own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so it runs on more than Windows:
 
 | File | What it does |
 | --- | --- |

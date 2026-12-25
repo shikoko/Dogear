@@ -7,13 +7,13 @@ use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::capture::lock;
 use crate::error::{Error, Result};
 use crate::fixed::Fixed;
 use crate::running;
 use crate::shortcut;
 use crate::state::{CHANGED, Dogear};
 use crate::store::Listed;
+use crate::turns::lock;
 use crate::windows;
 
 const LOOK_EVERY: Duration = Duration::from_millis(1500);

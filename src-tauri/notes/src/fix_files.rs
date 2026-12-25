@@ -5,6 +5,9 @@ use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
+/// How the names of your pictures and videos of a fix that didn't do it start.
+pub const STILL_WRONG: &str = "still-wrong-";
+
 /// Changes while one of them is being written, too: that doesn't change the folder's time.
 pub fn stamp_of(folder: &Path) -> u32 {
     let mut files: Vec<_> = fs::read_dir(folder)

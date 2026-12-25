@@ -1,52 +1,35 @@
 //! Dogear: mark what's wrong in any app, with a picture and the last few seconds of video.
 
-mod after;
-mod answer;
+// The notes themselves, and what an AI can do with them (notes/).
+pub use dogear_notes::{
+    edit, error, fix_files, fixed, marks, mcp, note, plan, plan_answers, plan_check, plan_results, plans, settings,
+    store, turns,
+};
+
 pub mod app;
 pub mod capture;
 pub mod clip;
 mod commands;
 mod connect;
-mod edit;
-pub mod error;
 mod find_claude;
-mod fix_files;
-pub mod fixed;
 mod follow;
 mod gpu;
 mod icon;
-pub mod marks;
-pub mod mcp;
-mod moves;
-pub mod note;
 mod note_box;
 mod notes;
-mod old_videos;
 mod pace;
-mod page;
 mod pending;
-pub mod plan;
-pub mod plan_answers;
-pub mod plan_check;
-mod plan_keys;
 mod plan_page;
-mod plan_parts;
-pub mod plan_results;
-mod plan_step;
-pub mod plans;
 mod preview;
 pub mod ring;
 mod running;
 mod save;
 mod saving;
-pub mod settings;
 mod shortcut;
 mod state;
 mod step_box;
-pub mod store;
 pub mod target;
 mod told;
 mod tray;
-mod turns;
 mod updates;
 mod windows;

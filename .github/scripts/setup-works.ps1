@@ -51,7 +51,7 @@ function Stop-Dogear {
   Get-Dogear | Stop-Process -Force
   if (-not (Wait-Until 20 { -not (Get-Dogear) })) { Stop-Check "Dogear didn't stop." }
 }
-# An AI that works with the notes, as Claude Code starts it (src-tauri/src/mcp.rs).
+# An AI that works with the notes, as Claude Code starts it (src-tauri/notes/src/mcp.rs).
 function Connect-AI {
   $start = [Diagnostics.ProcessStartInfo]::new("$folder\dogear.exe", "mcp")
   $start.RedirectStandardInput = $start.RedirectStandardOutput = $true
