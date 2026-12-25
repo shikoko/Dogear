@@ -4,8 +4,8 @@ use tauri::Manager;
 
 use crate::state::Dogear;
 use crate::{
-    commands, connect, follow, icon, note_box, notes, plan_page, run_page, settings, shortcut, step_box, told, tray,
-    updates, windows,
+    cloud, cloud_page, commands, connect, follow, icon, note_box, notes, plan_page, run_page, settings, shortcut,
+    step_box, told, tray, updates, windows,
 };
 
 pub fn run() {
@@ -33,6 +33,14 @@ pub fn run() {
             connect::connection,
             connect::connect_claude,
             connect::disconnect_claude,
+            cloud_page::cloud_copy,
+            cloud_page::open_cloudflare,
+            cloud_page::set_up_cloud_copy,
+            cloud_page::turn_off_cloud_copy,
+            cloud_page::copy_project,
+            cloud_page::cloud_copy_address,
+            cloud_page::cloud_copy_code,
+            cloud_page::open_connectors,
             notes::notes,
             notes::fixed_notes,
             notes::given_to_claude,
@@ -88,6 +96,7 @@ pub fn run() {
             follow::start(app.handle().clone());
             notes::watch(app.handle().clone());
             updates::start(app.handle().clone());
+            cloud::start(app.handle().clone());
             windows::show_notebook(app.handle());
             Ok(())
         })

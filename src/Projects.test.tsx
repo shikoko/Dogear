@@ -9,6 +9,7 @@ import { plan } from "./testPlan";
 const api = vi.hoisted(() => ({ overview: vi.fn(), notes: vi.fn(), fixedNotes: vi.fn(), nameProject: vi.fn(), onChanged: vi.fn() }));
 const planApi = vi.hoisted(() => ({ plans: vi.fn(), goToStep: vi.fn(), addPlan: vi.fn() }));
 vi.mock("./api", () => api);
+vi.mock("./cloudApi", () => ({ cloudCopy: () => new Promise(() => {}), onCloudCopy: async () => () => {} }));
 vi.mock("./planApi", () => planApi);
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => `asset:${path}` }));

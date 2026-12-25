@@ -47,6 +47,10 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `step_box.rs`, `src/StepBox.tsx` | The step you're on, in the small box over the app |
 | `mcp.rs`, `mcp/` | `dogear.exe mcp`: lets an AI read the notes, say which ones are ready to check, send a test plan and read how it went |
 | `answer.rs`, `after.rs` | An AI's answer to a note, with its After picture or video copied into the note once it's been checked |
+| `copy/`, `cloud.rs`, `cloud_page.rs`, `src/CloudCopy.tsx` | The cloud copy: setting it up, keeping it up to date in the background, and **Cloud copy** in the settings |
+| `cloud_key.rs` | Keeps the cloud copy's key and code with the Windows passwords |
+| `../cloud/`, `cloud/` | The cloud copy's server: what runs at Cloudflare, and the notes code in it as WebAssembly |
+| `mcp/cloud.rs`, `mcp/cloud_words.rs`, `done.rs` | The same tools in the cloud, what's worded differently there, and doing on the PC what an AI did there |
 | `turns.rs` | Lets the app and the AIs change the notes, and the answers to a plan, one at a time (`.lock`, `.lock-plans`) |
 | `connect.rs`, `find_claude.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
 
@@ -265,6 +269,28 @@ Claude. It's connected once, in the settings. After that, "check Dogear" is enou
 - Running the setup by hand, or uninstalling Dogear, does close the server. In Claude Code, `/mcp` connects it again after the
   setup, and so does a new session.
 
+**The cloud copy** lets an AI read and answer the notes while the PC is off. Bogdan asked for it on 2026-12-25, chose
+Cloudflare over a private GitHub repository, and chose the settings from drawings. `docs/cloud-copy.md` is for people who use
+it. How it works:
+
+- It's in the person's own Cloudflare account: one Worker, one Durable Object with the words, and R2 with the files. Dogear
+  puts it there itself with a key, and replaces it when a new Dogear has another server (`copy/src/cloudflare.rs`).
+- The server runs the same Rust code as `dogear.exe mcp`, as WebAssembly, on a folder in memory (`cloud/src/tools.ts`). So the
+  tools and their checks are only written once. It answers one message each time, and is built with `npm run cloud:build`.
+- **The notes on the PC are the real ones.** The server keeps a list of what an AI did. Dogear does the same here
+  (`Store::catch_up`), with the usual checks, and then sends the notes as they are. Until it has, the server takes no
+  changes, so nothing an AI did is lost. An answer to words that have changed since isn't taken.
+- Dogear looks every 3 seconds for a note that changed, and asks the server every 30 seconds for what's new. One thread does
+  everything, one thing after another (`cloud.rs`).
+- Only open notes and test plans of the projects that are turned on are sent. A note's files go first and its words last. Big
+  pictures also get a small JPEG, which is what `see_pictures` shows.
+- Of a command that ran from a plan, only the words that `read_results` gives are sent. All it printed stays on the PC.
+- An AI in the cloud can't open files on the PC, so it has two more tools: `get_files` gives links to download, and
+  `send_files` gives links to send an After picture or video to. The links go straight to R2 and work for 15 minutes.
+- It stays within what's free: 9 of the 10 GB, and 90% of the free reads and changes in a month (`cloud/src/room.ts`).
+- An AI signs in with OAuth, and the page asks for the code from the settings (`cloud/src/consent.ts`).
+- `cloud.json`, beside the notes, has which projects are copied and where. What's secret is in Windows' password store.
+
 Choices made on the way:
 
 - Pressed while recording is paused, the shortcut makes a note with only the words. `problem` says why.
@@ -339,6 +365,9 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
+- The cloud copy with a real Cloudflare account and the real Claude. It was tried with Cloudflare's own program for running
+  servers on a computer, with a stand-in for its API and for its storage's address, and with an AI that signs in as Claude
+  does. On GitHub's Windows machine the real app sets it up, copies a project and deletes it, with the same stand-in.
 - Claude using Dogear over MCP in a real session on Bogdan's PC, from "check Dogear" to a note that's ready to check. In the
   cloud, Claude Code connected and listed the tools, without a session. On GitHub's Windows machine, a small program answers
   a note over MCP, and the real Claude Code is connected and disconnected with the buttons.
@@ -388,6 +417,9 @@ The code is for Windows only, but most checks run on Linux with `gcc-mingw-w64-x
 - `cargo test --target x86_64-pc-windows-gnu`, with `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine`, a display (`xvfb-run`
   will do), and `WebView2Loader.dll` copied from `target/x86_64-pc-windows-gnu/debug` into its `deps` folder. If Wine
   stops with "free(): invalid pointer", start it with few environment variables (`env -i`), and `LANG=C.UTF-8` among them.
+
+The cloud copy can be tested there completely, with Node and `rustup target add wasm32-wasip1`: `npm run cloud:build`, then
+`npx vitest run cloud` for the server, and `cargo test -p dogear-copy` for the copying.
 
 The app itself doesn't start there: it needs WebView2. `dogear.exe mcp` does, with a `coremessaging.dll` beside it that has a
 `CreateDispatcherQueueController`: Wine has none, and any function with that name will do.

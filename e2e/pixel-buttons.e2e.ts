@@ -1,5 +1,5 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
-import { CONNECTION, NOTES, OVERVIEW, PLAN } from "./made-up";
+import { CLOUD, CONNECTION, NOTES, OVERVIEW, PLAN } from "./made-up";
 import { openPage } from "./stand-in";
 
 /** Something in a button, and how far its middle is under the button's, in pixels of the screen. */
@@ -84,13 +84,13 @@ async function look(browser: Browser, scale: number, open: (page: Page) => Promi
 for (const scale of [1, 1.5]) {
   test(`the words are in the middle of each button at ${scale * 100}%`, async () => {
     const browser = await chromium.launch({ args: [`--force-device-scale-factor=${scale}`, "--window-size=1200,1000"] });
-    const others = { connection: CONNECTION };
+    const others = { connection: CONNECTION, cloud_copy: CLOUD };
     const notebook = { label: "notebook" as const, overview: OVERVIEW, notes: NOTES, others };
     const all = [
       ...(await look(browser, scale, async (page) => {
         await openPage(page, notebook);
         await page.getByRole("button", { name: "Settings" }).click();
-        await page.getByRole("button", { name: "Copy the settings" }).scrollIntoViewIfNeeded();
+        await page.getByRole("button", { name: "Open Claude" }).scrollIntoViewIfNeeded();
       })),
       ...(await look(browser, scale, async (page) => {
         await openPage(page, notebook);

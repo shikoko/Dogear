@@ -1,6 +1,7 @@
 import * as api from "./api";
 import { AddApp } from "./AddApp";
 import { AppCard } from "./AppCard";
+import { CloudCopy } from "./CloudCopy";
 import { Connect } from "./Connect";
 import { PlanShortcut } from "./PlanShortcut";
 import { Shortcuts } from "./Shortcuts";
@@ -59,6 +60,8 @@ export function Settings({ now, change }: Props) {
       </div>
 
       <Connect />
+
+      <CloudCopy names={settings.names} />
 
       <Updates update={now.update} auto={settings.autoUpdate} change={change} />
     </main>
