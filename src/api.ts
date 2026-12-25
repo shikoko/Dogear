@@ -54,6 +54,8 @@ export interface Running {
   version: string;
   /** It can take you to where you made a note. */
   takesYouThere?: boolean;
+  /** The first words of the commands that it runs for you. */
+  runsCommands?: string[];
 }
 
 /** The version of Dogear that's running, and a newer one if there is one (updates.rs). */
@@ -240,6 +242,8 @@ export const deleteNote = (note: Which) => invoke<void>("delete_note", which(not
 export const takeMeThere = (note: Which) => invoke<void>("take_me_there", which(note));
 /** The same, to where a command of a test plan's step goes. */
 export const takeMeTo = (project: string, command: string) => invoke<void>("take_me_to", { project, command });
+/** Has the app run a command of a test plan's step. It fails with the reason, if the app couldn't. */
+export const runInApp = (project: string, command: string) => invoke<void>("run_in_app", { project, command });
 export const openNoteFolder = (note: Which) => invoke<void>("open_note_folder", which(note));
 
 export const overview = () => invoke<Overview>("overview");

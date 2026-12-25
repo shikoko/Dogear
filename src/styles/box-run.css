@@ -1,6 +1,6 @@
-/* A step's commands in the small box: the one that R runs, and how the others went. */
-.note .part .command.runs,
-.note .part .command.runs:hover:enabled {
+/* A step's commands in the small box: the ones that R and the numbers run, and how the others went. */
+.note :is(.part, .commands) .command.runs,
+.note :is(.part, .commands) .command.runs:hover:enabled {
   height: auto;
   min-height: 24px;
   text-align: left;
@@ -8,18 +8,17 @@
   background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
-.note .part .command.runs:hover:enabled {
+.note :is(.part, .commands) .command.runs:hover:enabled {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-.note .part .command.runs kbd {
+.note :is(.part, .commands) .command.runs kbd {
   align-self: flex-start;
-  margin-top: 3px;
   color: var(--accent-ink);
   background: var(--accent);
 }
 
-.note .part :is(.command.runs code, .box-command) {
+.note :is(.part, .commands) :is(.command.runs code, .box-command) {
   padding: 2px 0;
   font-size: 13px;
   line-height: 20px;
@@ -27,6 +26,55 @@
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.note .part .command.runs kbd {
+  margin-top: 3px;
+}
+
+/* Under a step without lines of its own. They go on to a second line before any of one is cut off. */
+.now > .commands:has(.runs) {
+  flex-wrap: wrap;
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.now > .commands .command.runs {
+  min-height: 32px;
+  padding-block: 4px;
+}
+
+.now > .commands .command.runs kbd {
+  margin-top: 2px;
+}
+
+/* It ran, or it's copied. You can press it again. */
+.note :is(.part, .commands) .command.runs.is-worked,
+.note :is(.part, .commands) .command.runs.is-worked:hover:enabled {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.note :is(.part, .commands) .command.runs.is-worked:hover:enabled {
+  background: var(--bg-raised-hover);
+}
+
+.note :is(.part, .commands) .command.runs.is-worked kbd {
+  color: inherit;
+  background: var(--bg-raised-hover);
+}
+
+.note .command:is(.is-worked, .is-copied) .dots {
+  color: var(--fixed);
+}
+
+.note .command.is-running .dots {
+  color: var(--accent);
+}
+
+.note .command .dots,
+.note .command .took {
+  flex: none;
 }
 
 .now .part .box-command {

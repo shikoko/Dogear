@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::error::Result;
 use crate::note;
-use crate::note_box::{OPENED, Wanted};
+use crate::note_box::{self, OPENED, Wanted};
 use crate::pending::{OnStep, Pending, View};
 use crate::plans::ListedPlan;
 use crate::settings::Settings;
@@ -64,7 +64,7 @@ pub fn view(store: &Store, pending: &Pending, settings: &Settings) -> View {
 #[tauri::command(async)]
 pub fn write_on_step(app: AppHandle, dogear: State<'_, Dogear>) -> Result<()> {
     if let Some(pending) = lock(&dogear.pending).as_mut() {
-        write(&dogear.store, pending, true);
+        note_box::write_on(&app, &dogear, pending, true);
     }
     app.emit_to(windows::NOTE, OPENED, ())?;
     Ok(())
@@ -81,6 +81,16 @@ pub fn back_to_step(app: AppHandle, dogear: State<'_, Dogear>) -> Result<()> {
     drop(writing);
     app.emit_to(windows::NOTE, OPENED, ())?;
     if was_large { windows::show_note(&app, target::place(hwnd), None) } else { Ok(()) }
+}
+
+/// You copied a command, so the app has the keyboard now, to paste it there. The step goes on showing.
+#[tauri::command(async)]
+pub fn back_to_app(app: AppHandle, dogear: State<'_, Dogear>) {
+    let hwnd = lock(&dogear.pending).as_ref().filter(|pending| pending.reading).map(|pending| pending.target.hwnd);
+    if let Some(hwnd) = hwnd {
+        target::bring_up(hwnd);
+        note_box::went_on(&app);
+    }
 }
 
 #[cfg(test)]
@@ -109,6 +119,7 @@ mod tests {
             drawing: false,
             step: step_for(store, project, Wanted::Plan),
             reading: true,
+            went_on: false,
         }
     }
 

@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { startAi } from "./ai.mjs";
 import { startCloudflare } from "./cloudflare.mjs";
 import { commandSteps } from "./commands.mjs";
+import { numberSteps } from "./numbers.mjs";
 import { end, opensWhereItWas } from "./reopen.mjs";
 import { SAID, talkingSteps } from "./talking.mjs";
 import { thereSteps } from "./there.mjs";
@@ -278,6 +279,7 @@ const steps = {
     }
   },
   ...there.fromStep,
+  ...numberSteps({ app, press, front, until, named, project, window: { title: TITLE, pid: recorded.pid } }),
   ...commandSteps({ app, press, until, binary, notes, project, window: { title: TITLE, pid: recorded.pid } }),
   ...talkingSteps({ app, ask, press, hold, until, named, notes, title: TITLE }),
   "keeps the whole note when the app closes right after the shortcut": async () => {

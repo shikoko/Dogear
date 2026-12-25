@@ -21,6 +21,10 @@ const LOG_LINES: usize = 300;
 pub const CAN_TAKE_YOU: &str = "takesYouThere";
 /// How that went, the last time.
 pub const WENT: &str = "went";
+/// The first words of the commands that the app runs for you.
+pub const RUNS: &str = "runsCommands";
+/// How the last one went.
+pub const RAN: &str = "ran";
 
 /// What was so when the shortcut was pressed.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -90,8 +94,8 @@ fn said_again(path: &Path) -> Result<Option<Map<String, Value>>, String> {
 }
 
 fn understood(mut place: Map<String, Value>) -> Told {
-    // They're about Go there (there.rs), and not about where you are.
-    for name in [CAN_TAKE_YOU, WENT] {
+    // They're about what you can ask the app for (ask.rs), and not about where you are.
+    for name in [CAN_TAKE_YOU, WENT, RUNS, RAN] {
         place.remove(name);
     }
     let mut problems = Vec::new();
@@ -238,7 +242,9 @@ mod tests {
         let live = telling(br#"{ "version": "1.4" }"#);
         fs::write(live.path().join("43.json"), r#"{ "folder": "D:\\Town" }"#).unwrap();
         // One that's half written, one that isn't in its place yet, and what Dogear asks an app.
-        for (name, text) in [("44.json", r#"{ "vers"#), ("45.tmp", "{}"), ("42.go.json", r#"{ "id": "1" }"#)] {
+        for (name, text) in
+            [("44.json", r#"{ "vers"#), ("45.tmp", "{}"), ("42.go.json", r#"{ "id": "1" }"#), ("42.run.json", "{}")]
+        {
             fs::write(live.path().join(name), text).unwrap();
         }
         let mut pids: Vec<u32> = all(live.path()).into_iter().map(|(pid, _)| pid).collect();
@@ -254,8 +260,11 @@ mod tests {
     }
 
     #[test]
-    fn whether_it_can_take_you_there_isnt_a_place() {
-        let live = telling(br#"{ "level": "Town", "takesYouThere": true, "went": { "id": "1" } }"#);
+    fn what_you_can_ask_it_for_isnt_a_place() {
+        let said = json!({
+            "level": "Town", "takesYouThere": true, "went": { "id": "1" }, "runsCommands": ["day"], "ran": { "id": "2" },
+        });
+        let live = telling(said.to_string().as_bytes());
         assert_eq!(Value::Object(by(live.path(), PID).place), json!({ "level": "Town" }));
     }
 

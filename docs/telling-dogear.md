@@ -2,7 +2,7 @@
 
 Dogear works with any app as it is. An app can also tell it more, and then each note keeps what the app said at the moment
 the shortcut was pressed: the level, the position, the camera, the git branch and the end of the log. It can also take you
-back to where you made a note.
+back to where you made a note, and run the commands of a test plan for you.
 
 ## What the app does
 
@@ -41,6 +41,8 @@ whether the problem was already fixed in a newer build before changing anything.
 | `goThere` | The command that brings you back here, as you'd type it in the app's own console. One line |
 | `takesYouThere` | `true` if the app can take you back by itself, as described below |
 | `went` | How that went the last time |
+| `runsCommands` | The first words of the commands that the app runs for you, like `["day", "shop"]`, as described below |
+| `ran` | How the last one went |
 | `lookingAt` | What you're looking at. Dogear shows its `name`, like `Street lamp` |
 | `weather` | In a word, like `rain` |
 | `timeOfDay` | The time in the game, like `18:40` |
@@ -70,6 +72,7 @@ A game could say:
   "camera": { "x": 1204.5, "y": -310.0, "z": 156.1, "pitch": -4.0, "yaw": 87.5, "roll": 0.0 },
   "goThere": "go 1204.5 -310 92.1 87.5 -4",
   "takesYouThere": true,
+  "runsCommands": ["day", "weather", "shop"],
   "lookingAt": { "name": "Street lamp" },
   "timeOfDay": "18:40",
   "weather": "rain",
@@ -95,7 +98,7 @@ button **Copy spot**, and you paste the command in the app's console. With `take
    { "id": "1766662545123", "place": { "goThere": "go 1204.5 -310 92.1 87.5 -4", "position": { "x": 1204.5, "y": -310.0, "z": 92.1 } } }
    ```
 
-   `place` is everything the app said when the note was made, apart from `takesYouThere` and `went`. For the command of a
+   `place` is everything the app said when the note was made, apart from what it does for you and how that went. For the command of a
    step it only has `goThere`, like `{ "goThere": "go 1204.5 -310 92.1 87.5 -4" }`. So the numbers have to be read from that
    if there's no `position`, and what isn't in it stays as it is.
 2. The app looks for that file twice a second, reads it and deletes it. If the file is more than 10 seconds old, it only
@@ -116,5 +119,44 @@ Dogear waits 5 seconds for the answer. Then it deletes its file, and says that t
 you've moved, and don't wait until everything around has loaded.
 
 **Use the values in the file, and never run its text.** Read the numbers, also the ones in `goThere`, check that they're
-numbers, and call the app's own code with them. Any program on the computer can write that file, so a command in it could be anything. Leave all of this out
-of the builds that other people get.
+numbers, and call the app's own code with them. Any program on the computer can write that file, so a command in it could be
+anything. Leave all of this out of the builds that other people get.
+
+## Running a command
+
+A step of a test plan can have commands for the app's own console, like `day 14:30`. In the small box, each has a number.
+Pressing it copies the command, and you paste it in the console. If the app says that it runs the command, the number runs it
+in the app instead. The small box stays open, so you can go on with the next number. Only you can press one. An AI can't, and
+there's no MCP tool for it.
+
+The app says so with `runsCommands` in its live file: the first word of each command that it runs. With `["day", "shop"]`, the
+number runs `day 14:30` and `shop open`, and copies everything else. Capital letters make no difference. Leave `runsCommands`
+out while the app can't run any, like before the game has started, and Dogear copies them all. The rest works as with
+**Go there**, with other files:
+
+1. You press the number, and Dogear writes a file beside the live file:
+
+       %USERPROFILE%\Dogear\.live\<the app's process id>.run.json
+
+   ```json
+   { "id": "1766662545123", "command": "day 14:30" }
+   ```
+2. The app looks for that file twice a second, reads it and deletes it. If the file is more than 10 seconds old, it only
+   deletes it.
+3. The app runs the command. The small box has the keyboard meanwhile, so it has to work while the app isn't in front.
+4. The app adds how it went to its live file, and leaves it there until the next time:
+
+   ```json
+   "ran": { "id": "1766662545123", "problem": "" }
+   ```
+
+   `id` is the one it was given. If it couldn't, `problem` says why in a short sentence, like `You're in the main menu.` or
+   `There's no time 27:00.` Dogear shows it.
+
+Dogear waits 5 seconds for the answer. Then it deletes its file, and says that the app didn't answer. So answer as soon as the
+command has started, and don't wait until all of its work is done. Dogear asks for one command at a time.
+
+**Only run commands from a list of your own.** Any program on the computer can write that file. So never give its text to the
+engine's console, a terminal or anything else that runs whatever it's given. Split it into words and look the first one up in
+the list that `runsCommands` is made from. Check the rest as you'd check what someone typed, and call the app's own code. Leave
+out commands that delete something, open files or close the app. Leave all of this out of the builds that other people get.

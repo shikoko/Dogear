@@ -15,6 +15,7 @@ use crate::pending::{JUST_ADDED, NOT_LISTED, PAUSED, Pending, View, cut_short};
 use crate::plans::Wrong;
 use crate::ring::ClipFrame;
 use crate::save::{self, Kept};
+use crate::settings::Settings;
 use crate::speech;
 use crate::state::{CHANGED, Dogear};
 use crate::step_box;
@@ -106,13 +107,30 @@ fn pressed_in(
 fn switch(app: &AppHandle, dogear: &Dogear, wanted: Wanted) {
     if let Some(pending) = lock(&dogear.pending).as_mut() {
         if pending.reading && wanted != Wanted::Plan {
-            step_box::write(&dogear.store, pending, false);
+            write_on(app, dogear, pending, false);
             pending.video = wanted == Wanted::Video && pending.project.is_some();
         } else {
             pending.want(wanted);
         }
     }
     let _ = app.emit_to(windows::NOTE, OPENED, ());
+}
+
+/// From the step to a note about it. It's about how the app is now, so if you did something there since the box opened,
+/// what was kept then is too old.
+pub fn write_on(app: &AppHandle, dogear: &Dogear, pending: &mut Pending, wrong: bool) {
+    step_box::write(&dogear.store, pending, wrong);
+    if std::mem::take(&mut pending.went_on) && pending.project.is_some() {
+        pending.pressed = Local::now();
+        keep(app, dogear, pending, &dogear.settings(), Instant::now());
+    }
+}
+
+/// You did something in the app while its step was showing.
+pub fn went_on(app: &AppHandle) {
+    if let Some(pending) = lock(&app.state::<Dogear>().pending).as_mut() {
+        pending.went_on = true;
+    }
 }
 
 #[tauri::command(async)]
@@ -163,31 +181,39 @@ fn open(
         drawing: false,
         step,
         reading: wanted == Wanted::Plan,
+        went_on: false,
     };
     if pending.project.is_none() && pending.reading {
         pending.problem = NOT_LISTED.into();
     }
     if pending.project.is_some() {
-        if settings.paused {
-            pending.problem = PAUSED.into();
-        } else {
-            let pid = pending.target.pid;
-            let told = thread::spawn(move || told::live_folder().map(|live| told::by(&live, pid)));
-            let wanted = Duration::from_secs(settings.seconds);
-            let recorded = dogear.recorder.recorded(hwnd);
-            if let Some(recorded) = &recorded {
-                (pending.kept.frames, pending.kept.length) = recorded.clip(now, wanted);
-            }
-            pending.whole = Some(whole(app.clone(), hwnd, recorded, now, wanted));
-            let recorded = if pending.kept.frames.is_empty() { Duration::ZERO } else { pending.kept.length };
-            pending.no_clip = cut_short(recorded, wanted);
-            pending.take_still();
-            pending.told = told.join().ok().flatten().unwrap_or_default();
-        }
+        keep(app, dogear, &mut pending, &settings, now);
     }
     *lock(&dogear.pending) = Some(pending);
     app.emit_to(windows::NOTE, OPENED, ())?;
     windows::show_note(app, target::place(hwnd), None)
+}
+
+/// Keeps how the app is now: its picture, its last seconds, and what it says about itself.
+fn keep(app: &AppHandle, dogear: &Dogear, pending: &mut Pending, settings: &Settings, now: Instant) {
+    (pending.kept, pending.whole, pending.told) = (Kept::default(), None, Told::default());
+    (pending.no_clip, pending.problem) = (String::new(), String::new());
+    if settings.paused {
+        pending.problem = PAUSED.into();
+        return;
+    }
+    let (hwnd, pid) = (pending.target.hwnd, pending.target.pid);
+    let told = thread::spawn(move || told::live_folder().map(|live| told::by(&live, pid)));
+    let wanted = Duration::from_secs(settings.seconds);
+    let recorded = dogear.recorder.recorded(hwnd);
+    if let Some(recorded) = &recorded {
+        (pending.kept.frames, pending.kept.length) = recorded.clip(now, wanted);
+    }
+    pending.whole = Some(whole(app.clone(), hwnd, recorded, now, wanted));
+    let recorded = if pending.kept.frames.is_empty() { Duration::ZERO } else { pending.kept.length };
+    pending.no_clip = cut_short(recorded, wanted);
+    pending.take_still();
+    pending.told = told.join().ok().flatten().unwrap_or_default();
 }
 
 /// The clip with the seconds after the shortcut too. What happens next is often the point, and

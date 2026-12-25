@@ -139,7 +139,7 @@ test("the small box goes from step to step, and ties a note to one", async ({ pa
   await page.keyboard.press("Escape");
   await expect(page.locator(".what")).toContainText("The lamps come on");
   await page.keyboard.press("1");
-  await expect(page.locator(".what")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Copied weather rain" })).toBeVisible();
   expect(await copied(page)).toBe("weather rain");
 });
 

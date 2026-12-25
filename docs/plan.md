@@ -34,6 +34,7 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `pending.rs` | A note that's being written: what was kept when the shortcut was pressed, and what's missing |
 | `told.rs` | What an app tells Dogear about itself, if it does: where you are, its log and its git branch (`telling-dogear.md`) |
 | `running.rs`, `there.rs`, `src/TakeMeThere.tsx`, `src/lib/there.ts` | The apps that are running and say something about themselves, and **Go there**, which asks one to put you back where you made a note |
+| `ask.rs`, `in_app.rs`, `src/useNumbers.ts`, `src/BoxCommands.tsx` | Asking a running app to do something, and the numbers in the small box, which have it run a step's commands |
 | `updates.rs`, `src/Updates.tsx` | New versions: looking for one, downloading it, and installing it when you restart or quit |
 | `setup/` | Dogear's own setup window, which installs, updates and uninstalls it. It never touches the notes |
 | `marks.rs`, `src/DrawOn.tsx`, `src/Marks.tsx` | Drawing circles and arrows on a note's picture, and saying in words where they are |
@@ -171,7 +172,7 @@ looking for the spot again. The button is in **Check this**, in an open note, at
 box, always with **T**.
 
 - Dogear can't move anything in an app. It writes the note's place in a file beside the app's live file, and the app says in
-  its live file how it went (`there.rs`). `docs/telling-dogear.md` says what an app has to do, and has no names of one game.
+  its live file how it went (`ask.rs`). `docs/telling-dogear.md` says what an app has to do, and has no names of one game.
 - The button only shows while a build is running whose live file says it can (`takesYouThere`). Otherwise there's **Copy
   spot**, if the app gave its command. A note without a place has neither.
 - Feast of the Forgotten brings back the spot, the view and the weather. It leaves the time of day alone, as setting the clock
@@ -279,9 +280,19 @@ steps, the commands, the points to stop at and the questions.
   only closes the box if the box has the keyboard. While you type a note there, it's the note's shortcut (`NoKeys.tsx`).
 - The shortcut is only on while there's a plan with something left to do, so its keys are yours the rest of the time. It
   shows a step over any app, but it only takes a picture of an app on the list.
-- In the small box, **Enter** is Done, **W** is Wrong, and **1** to **9** copy a command and put the app back in front. What's
-  wrong is an ordinary note, with `plan` and `step` in its `note.json`. An ordinary note made while testing says which step
-  you were on too.
+- In the small box, **Enter** is Done, **W** is Wrong, and **1** to **9** are for the commands. What's wrong is an ordinary
+  note, with `plan` and `step` in its `note.json`. An ordinary note made while testing says which step you were on too.
+- **A number runs its command in the app,** if the app's live file has the command's first word in `runsCommands`. Bogdan asked
+  for it on 2026-12-25, so as not to paste each one in the game's console. Any other command is copied, and the app gets the
+  keyboard, to paste it there.
+  - The small box stays open either way. Bogdan asked for that too, as **2** often comes right after **1**. While the app runs
+    the command, the box keeps the keyboard. Commands run one after another, however quickly you press.
+  - A command that runs is yellow, like the one for **R**, and all of it shows. It has turning lights until the app answers,
+    and then a tick. If the app couldn't, the box says why. One that was copied says **Copied**.
+  - The app has its own list of commands and runs nothing else. Dogear can't tell a safe one from any other.
+  - A note made after a number has a new picture and video, as the ones from when the box opened are from before the command
+    (`went_on` in `pending.rs`).
+  - In the notebook the commands are only copied, as before.
 - A step shows what it takes in the order it happens: the menu, the wait and what you should see. Bogdan chose this on
   2026-12-24, over one row of keys and over stairs. An agent writes each on a line under the step (`Do:`, `Menu:`, `Wait:`,
   `See:`), in the order they happen.
@@ -313,8 +324,8 @@ steps, the commands, the points to stop at and the questions.
 **A step's command can run from Dogear,** and Claude gets what it printed. Bogdan chose this from drawings on 2026-12-25, so
 that a build error never has to be copied again.
 
-- Only a `Run:` line in the plan gets the button. A command between backticks is still copied, because it can be for the
-  game's own console, and Dogear can't tell.
+- Only a `Run:` line in the plan gets the button. Dogear never runs a command between backticks by itself. It can be
+  for the game's own console, and Dogear can't tell.
 - **It only runs when you press Run, or R,** each time, and all of the command is on the screen first. An AI can't start
   one. Enter never does, so ticking steps off can't run anything. It runs what was on the screen: if the plan changed
   meanwhile, it asks you to look again.
@@ -498,6 +509,8 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
 
 ## Not checked yet
 
+- The numbers in the small box with Feast of the Forgotten, whose side isn't built yet. On GitHub's Windows machine the test
+  itself plays the app.
 - One video for several notes through the real cloud copy. Bogdan set the copy up on 2026-12-25 with their own Cloudflare
   account, and Claude sent labels, 57 fixes and a test plan through its connector. Sharing a video was tried with
   Cloudflare's own program for running servers on a computer, with a stand-in for its API and for its storage's address, and

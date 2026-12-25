@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Listed } from "./api";
+import { BoxCommands } from "./BoxCommands";
 import { BoxRuns } from "./BoxRuns";
 import { PartDots } from "./dots";
 import { capital, keyAt, linesOf, onlyWait } from "./lib/plans";
@@ -7,6 +8,7 @@ import { runOf, toRun } from "./lib/runs";
 import { MenuPath } from "./MenuPath";
 import type { Part, Step } from "./planApi";
 import type { Runs } from "./runApi";
+import type { Numbers } from "./useNumbers";
 import { Words } from "./Words";
 
 interface Props {
@@ -14,13 +16,13 @@ interface Props {
   checks: Listed | null;
   /** The note's picture, if it isn't in the box already. */
   picture: string;
-  onCommand: (text: string) => void;
+  numbers: Numbers;
   runs: Runs | null;
   onRun: (command: string) => void;
 }
 
 /** What a step takes, in the small box: what to do with its command beside it, what you should see, and your note. */
-export function StepBoxParts({ step, checks, picture, onCommand, runs, onRun }: Props) {
+export function StepBoxParts({ step, checks, picture, numbers, runs, onRun }: Props) {
   // What a command says while it runs, or when it failed, takes the place of what you should see after it.
   const isOn = toRun(step).some((command) => ["running", "failed"].includes(runOf(runs, step, command)?.state ?? ""));
   // The wait is beside the step's number.
@@ -31,12 +33,12 @@ export function StepBoxParts({ step, checks, picture, onCommand, runs, onRun }: 
         <div className="part run">
           <PartDots kind="run" small />
           <div>
-            <BoxCommands commands={step.commands} from={1} onCommand={onCommand} />
+            <BoxCommands commands={step.commands} from={1} numbers={numbers} />
           </div>
         </div>
       )}
       {lines.map((line, index) => (
-        <Line key={index} line={line} from={keyAt(step, line[0])} onCommand={onCommand}>
+        <Line key={index} line={line} from={keyAt(step, line[0])} numbers={numbers}>
           <BoxRuns commands={line.filter((part) => part.what === "run").flatMap((part) => part.commands)} step={step} runs={runs} onRun={onRun} />
         </Line>
       ))}
@@ -64,12 +66,12 @@ export function StepBoxParts({ step, checks, picture, onCommand, runs, onRun }: 
 interface LineProps {
   line: [Part, ...Part[]];
   from: number;
-  onCommand: Props["onCommand"];
+  numbers: Numbers;
   /** The commands that Dogear can run. */
   children: ReactNode;
 }
 
-function Line({ line, from, onCommand, children }: LineProps) {
+function Line({ line, from, numbers, children }: LineProps) {
   const [{ what, menu, commands, new: isNew }] = line;
   const hasCommand = what === "do" && line.some((part) => part.commands.length > 0);
   return (
@@ -87,28 +89,10 @@ function Line({ line, from, onCommand, children }: LineProps) {
                 <Words text={capital(part.text)} />
               </p>
             ))}
-          {what !== "run" && <BoxCommands commands={commands} from={from} onCommand={onCommand} />}
+          {what !== "run" && <BoxCommands commands={commands} from={from} numbers={numbers} />}
           {children}
         </div>
       )}
     </div>
   );
 }
-
-/** Each with the key that copies it, of which there are nine. */
-export const BoxCommands = ({ commands, from, onCommand }: { commands: string[]; from: number; onCommand: Props["onCommand"] }) =>
-  commands.length > 0 && (
-    <div className={commands.length > 3 ? "commands many" : "commands"}>
-      {commands.slice(0, 10 - from).map((text, index) => (
-        <button
-          type="button"
-          className={text.length < 18 ? "command short" : "command"}
-          key={index}
-          title={text}
-          onClick={() => onCommand(text)}
-        >
-          <kbd>{from + index}</kbd> <code>{text}</code>
-        </button>
-      ))}
-    </div>
-  );

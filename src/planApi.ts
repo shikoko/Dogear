@@ -111,3 +111,5 @@ export const planGuide = (project: string) => invoke<string>("plan_guide", { pro
 /** From the step in the small box to a note about what's wrong there, and back. */
 export const writeOnStep = () => invoke<void>("write_on_step");
 export const backToStep = () => invoke<void>("back_to_step");
+/** Gives the app the keyboard. The step goes on showing. */
+export const backToApp = () => invoke<void>("back_to_app");

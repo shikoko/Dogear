@@ -65,6 +65,8 @@ pub struct Pending {
     pub step: Option<OnStep>,
     /// The step is what's showing. You aren't typing a note, or not yet.
     pub reading: bool,
+    /// You did something in the app from the step, so what's kept is from before that.
+    pub went_on: bool,
 }
 
 /// What the note box shows.
@@ -265,6 +267,7 @@ mod tests {
             drawing: false,
             step: None,
             reading: false,
+            went_on: false,
         }
     }
 
