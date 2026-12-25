@@ -46,6 +46,17 @@ Dogear opens on what's next, like a fix to look at, new notes for Claude, or a t
 When words aren't enough, click the picture in the note box. It opens large, and you drag on it to draw circles and arrows.
 Then type, and press Enter as always. Claude gets the picture with your drawing and without it.
 
+### Or just say it
+
+<img align="right" width="44%" src="docs/images/talk.webp" alt="The note box while you talk. Beside a picture of a game it says 'Listening', and under that your voice shows as a row of little yellow lights. At the bottom: let go of Tab to write it down, or press Esc.">
+
+Hold **Tab** in the note box, say what's wrong, and let go. Your words are there to change or save, and you can talk while you
+draw. Dogear writes them down on your PC, in English, for free, and without the graphics card, which your game keeps. Turn it on in
+the settings, under **Making a note**: it downloads 473 MB, once. There you can also give it the names it can't know, like
+a dog's in your game.
+
+<br clear="all">
+
 ### All your notes in one place
 
 <p align="center">
@@ -101,8 +112,9 @@ keeps a few dates and numbers of those, and none of your words or pictures.
   first.
 - **Only the last seconds.** They're kept in memory while the app is in front, and thrown away unless you make a note.
 - **Only on your PC.** Notes are files in your own folder, and Dogear doesn't send them anywhere, unless you turn on
-  [the cloud copy](#read-them-from-anywhere) for a project. Otherwise it only goes online to ask GitHub for new versions, and
-  you can turn that off.
+  [the cloud copy](#read-them-from-anywhere) for a project. Otherwise it only goes online to ask GitHub for new versions,
+  which you can turn off, and to download what it needs to [listen to you](#or-just-say-it), once you turn that on.
+- **Your voice only while you hold the key.** It's written down on your PC, and isn't kept.
 
 You can pause it at any time, in its window or from its icon by the clock.
 
@@ -172,7 +184,8 @@ An app can also tell Dogear where you were in it, its git branch and the end of 
    pencil at the top left.
 
 Dogear looks for a new version every six hours, and installs it when you restart or quit it. A beta gets the next betas. You
-can change both in the settings. Uninstalling Dogear leaves your notes and settings where they are.
+can change both in the settings. Uninstalling Dogear leaves your notes and settings where they are, and deletes what it
+downloaded to listen to you.
 
 ### Shortcuts
 
@@ -180,6 +193,7 @@ can change both in the settings. Uninstalling Dogear leaves your notes and setti
 | --- | --- |
 | **Alt+Q** | Make a note. Again, add the video. You can choose other keys, or give the video its own |
 | **Enter**, **Esc** | Save the note, or throw it away. While you draw, Esc goes back to the small box |
+| **Tab** | In the note box, hold it and talk, once that's turned on. Esc forgets what you're saying, and keeps the note |
 | **F**, **W** | In **Check this**: Fixed, Still wrong |
 | **←**, **→** | The note before, the note after |
 | **Space** | Play or pause the videos |
@@ -214,3 +228,9 @@ them again from the app as it is. It needs [ffmpeg](https://ffmpeg.org).
 This software is based in part on the work of the Independent JPEG Group. The app uses
 [Google Sans](https://fonts.google.com/specimen/Google+Sans) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both
 under the [SIL Open Font License 1.1](https://openfontlicense.org).
+
+What writes down your voice is NVIDIA's [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller by the
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project. Dogear runs it with sherpa-onnx, under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), and [ONNX Runtime](https://onnxruntime.ai), under the MIT
+license.

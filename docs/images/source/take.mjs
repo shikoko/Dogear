@@ -88,6 +88,12 @@ const takes = {
   async "not-listed"() {
     await save(await open("/?window=note", 440, 212, { box: notListed, scale: 3 }), "not-listed", { window: false });
   },
+  async talk() {
+    const page = await open("/?window=note", 440, 212, { box: { ...small, picture: pictures.light, talk: true }, scale: 3 });
+    await page.keyboard.down("Tab");
+    await page.getByRole("img", { name: "Listening" }).waitFor();
+    await save(page, "talk", { window: false });
+  },
   "draw-on-it": async () => save(await drawing(open, pictures), "draw-on-it", { window: false }),
   hero: async () => save(await hero(open, pictures, root), "hero", { window: false }),
   clip: () => clip(open, join(images, "make-a-note.webp")),
