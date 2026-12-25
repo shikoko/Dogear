@@ -46,6 +46,20 @@ for (const [width, height] of [[760, 480], [1100, 740], [1920, 1080]] as const) 
   });
 }
 
+test("a step still says which note it checked once that's deleted", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 480 });
+  const steps = [walk(1, "2026-11-20 184210 donaudampfschifffahrtsgesellschaftskapitan-cant"), walk(2, "2")];
+  await openPlan(page, { ...plan, on: "walk 1", sections: [{ name: "The square", about: "", steps }], answers: { "walk 1": { verdict: "done" } } });
+  const step = page.locator(".note-at-step");
+  await expect(step).toContainText("Donaudampfschifffahrtsgesellschaftskapitan cant");
+  await expect(step).toContainText("This note is deleted.");
+  expect(await cutOff(page)).toEqual([]);
+  await page.locator(".other-note").click();
+  await expect(page.getByRole("heading", { name: "Is your note fixed? 2 of 2" })).toBeVisible();
+  await expect(page.locator(".other-note")).toContainText("Donaudampf");
+  expect(await cutOff(page)).toEqual([]);
+});
+
 test("the small box shows the menu, and the rest can be scrolled to", async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 212 });
   await openPage(page, { label: "note", noteBox: { ...NOTE_BOX, plan, project: "Lantern" }, plans: [plan] });

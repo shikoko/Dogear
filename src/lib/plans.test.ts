@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Listed } from "../api";
 import { part, plan, step } from "../testPlan";
 import {
-  besides, commandsOf, copyResults, inParts, isAt, keyAt, kindOf, left, linesOf, nameOf, onlyWait, placeOf, SAID, stepsOf, tally, titleOf, wordsOf,
+  besides, commandsOf, copyResults, inParts, isAt, keyAt, kindOf, left, linesOf, nameOf, onlyWait, placeOf, SAID, saidIn, stepsOf, tally, titleOf, wordsOf,
 } from "./plans";
 
 const api = vi.hoisted(() => ({ planResults: vi.fn(), toldResults: vi.fn() }));
@@ -51,6 +51,15 @@ describe("a plan", () => {
     expect(stepsOf(again).map((it) => SAID[kindOf(again, it)])).toEqual(["Done", "Stop", "Test again", "", "Question"]);
     expect(wordsOf(step("Open `Levels`"), undefined)).toBe("Open Levels");
     expect(wordsOf(step("", { commands: ["go", "stay"] }), undefined)).toBe("go, stay");
+  });
+
+  it("still has the start of what you said in a note that's deleted", () => {
+    expect(saidIn("2026-12-24 184210 too-dark-here")).toBe("Too dark here");
+    expect(saidIn("2026-12-24 184210 the-bench-is-blocking-the-door 2")).toBe("The bench is blocking the door…");
+    expect(["2026-12-24 184210", "bench"].map(saidIn)).toEqual(["2026-12-24 184210", "bench"]);
+    const one = step("Walk", { note: "2026-12-24 184210 too-dark-here", turn: 1, of: 2 });
+    expect(wordsOf(one, undefined)).toBe("Too dark here");
+    expect(wordsOf({ ...one, turn: 1, of: 1 }, undefined)).toBe("Walk");
   });
 
   it("has a key for each command, in the order they're needed", () => {

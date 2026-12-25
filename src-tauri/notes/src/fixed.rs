@@ -84,6 +84,7 @@ impl Store {
         let folder = self.folder(project, id)?;
         // You asked for it to go, so it goes either way.
         let _ = self.fixed();
+        let _ = self.keep_answers(project, id);
         bin(&folder)
     }
 }

@@ -205,6 +205,19 @@ describe("the notebook", () => {
     expect(screen.getByRole("main").textContent).toContain("Press Alt+Q in an app when you see something wrong");
   });
 
+  it("says how long a fixed note is kept, and not that nothing was fixed once it's deleted", async () => {
+    const fixedAt = new Date(Date.now() - 86_400_000).toISOString();
+    api.fixedNotes.mockResolvedValue([{ project: "Lantern", at: fixedAt, fixedAt, tries: 1, moved: [] }]);
+    await open(note("4", { text: "No sound", status: "fixed", fixedAt }));
+    expect(screen.getByText(/^A note goes to the Recycle Bin 30 days after you mark it fixed/)).toBeTruthy();
+    expect(screen.getByText(/^Until \d+ [A-Z][a-z]+|^Until [A-Z][a-z]+ \d+/)).toBeTruthy();
+    cleanup();
+    const user = await open();
+    expect(title()).toBe("No notes now");
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^Fixed/ }));
+    expect(title()).toBe("Nothing fixed lately");
+  });
+
   it("says why there's nothing in a group, and what to do", async () => {
     const user = await open(NEW);
     const go = (name: RegExp) => user.click(within(screen.getByRole("navigation")).getByRole("button", { name }));

@@ -79,16 +79,17 @@ for (const [width, height] of [[760, 480], [1100, 740]] as const) {
   });
 }
 
-for (const [width, height] of [[760, 480], [1100, 740]] as const) {
-  test(`the pages with nothing on them fit at ${width} x ${height}`, async ({ page }) => {
+for (const [width, height, fixed] of [[760, 480, []], [1100, 740, []], [760, 480, FIXED]] as const) {
+  const none = fixed.length > 0 ? "No notes now" : "No notes yet";
+  test(`the pages with nothing on them fit at ${width} x ${height}${fixed.length > 0 ? ", with all of it fixed" : ""}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openPage(page, { ...notebook, notes: [] });
-    for (const [name, title] of Object.entries({ Home: "No notes yet", Statistics: "Nothing fixed yet" })) {
+    await openPage(page, { ...notebook, notes: [], fixed: [...fixed] });
+    for (const [name, title] of Object.entries({ Home: none, Statistics: fixed.length > 0 ? "Statistics" : "Nothing fixed yet" })) {
       await page.getByRole("navigation").getByRole("button", { name }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
       expect(await cutOff(page)).toEqual([]);
     }
-    const titles = { All: "No notes yet", "Check this": "Nothing to check", "With Claude": "Claude has no notes", New: "No new notes", Fixed: "Nothing fixed yet" };
+    const titles = { All: none, "Check this": "Nothing to check", "With Claude": "Claude has no notes", New: "No new notes", Fixed: fixed.length > 0 ? "Nothing fixed lately" : "Nothing fixed yet" };
     for (const [group, title] of Object.entries(titles)) {
       await page.getByRole("navigation").getByRole("button", { name: `${group} 0`, exact: true }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);

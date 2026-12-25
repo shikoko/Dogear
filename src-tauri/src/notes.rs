@@ -18,7 +18,7 @@ use crate::windows;
 
 const LOOK_EVERY: Duration = Duration::from_millis(1500);
 
-/// How often it looks for videos that aren't needed any more.
+/// How often it looks for videos and notes that aren't needed any more.
 const TIDY_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// While the notebook is showing, tells it when a note changed, as Claude edits the files, or when an
@@ -30,9 +30,10 @@ pub fn watch(app: AppHandle) {
         let mut tidied: Option<Instant> = None;
         loop {
             if tidied.is_none_or(|at| at.elapsed() >= TIDY_EVERY) {
-                app.state::<Dogear>().store.bin_old_videos(Local::now());
-                // For notes that were fixed before Dogear counted them, or are deleted without it.
-                let _ = app.state::<Dogear>().store.fixed();
+                let dogear = app.state::<Dogear>();
+                dogear.store.bin_old_videos(Local::now());
+                // Also counts the notes that were fixed before Dogear did, or are deleted without it.
+                let _ = dogear.store.bin_old_notes(Local::now());
                 tidied = Some(Instant::now());
             }
             thread::sleep(LOOK_EVERY);

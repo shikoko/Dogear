@@ -95,6 +95,14 @@ body.window-notebook,
   overflow: auto;
 }
 
+/* What happens to the notes in a group. */
+.list .kept {
+  margin: 0 2px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-faint);
+}
+
 .card {
   display: flex;
   gap: 11px;

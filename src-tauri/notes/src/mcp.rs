@@ -256,7 +256,10 @@ impl Server {
         let mut there = found.into_iter().filter(|(project, id)| self.store.folder(project, id).is_ok());
         match (there.next(), there.next()) {
             (Some(one), None) => Ok(one),
-            _ => Err(Error::said(format!("There's no note called \"{named}\". `list_notes` gives their names."))),
+            _ => Err(Error::said(format!(
+                "There's no note called \"{named}\". If a test plan has it, the person marked it fixed or deleted it. \
+                 `list_notes` gives the names of the notes there are."
+            ))),
         }
     }
 

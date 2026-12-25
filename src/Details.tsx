@@ -3,6 +3,7 @@ import type { Listed } from "./api";
 import { CopyButton } from "./CopyButton";
 import { useNameOf } from "./useNameOf";
 import { appName, buildOf, dayAndTime, levelOf, positionOf } from "./lib/details";
+import { KEPT_DAYS, keptUntil } from "./lib/notes";
 import "./styles/details.css";
 
 interface RowProps {
@@ -26,7 +27,8 @@ export function Details({ listed }: { listed: Listed }) {
   const { note } = listed;
   const name = useNameOf()(listed.project);
   const [level, position, build] = [levelOf(note), positionOf(note), buildOf(note)];
-  const few = !level && !position && !build && !note.branch;
+  const until = keptUntil(note);
+  const few = !level && !position && !build && !note.branch && !until;
   return (
     <div className={few ? "details few" : "details"}>
       <dl>
@@ -38,6 +40,9 @@ export function Details({ listed }: { listed: Listed }) {
         </Row>
         <Row name={build ? "Build" : "Branch"} full={typeof note.place?.commit === "string" ? note.place.commit : undefined}>
           {(build || note.branch) && <code>{[build, note.branch].filter(Boolean).join(" on ")}</code>}
+        </Row>
+        <Row name="Kept" full={`It goes to the Recycle Bin ${KEPT_DAYS} days after you marked it fixed.`}>
+          {until && `Until ${until}`}
         </Row>
       </dl>
       {(level || position) && (

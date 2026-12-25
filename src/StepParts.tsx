@@ -4,7 +4,7 @@ import { Commands } from "./Command";
 import { PartDots } from "./dots";
 import { capital, linesOf } from "./lib/plans";
 import { MenuPath } from "./MenuPath";
-import { NoteAtStep } from "./NoteAtStep";
+import { NoteAtStep, NoteGone } from "./NoteAtStep";
 import type { Part, Plan, Step } from "./planApi";
 import type { Runs } from "./runApi";
 import { RunCards } from "./RunCard";
@@ -30,14 +30,14 @@ interface Props {
 /** What a step takes, in the order it happens: what to do, the wait, what you should see, and your note about it. */
 export function StepParts(props: Props) {
   const { step, checks } = props;
-  if (step.parts.length === 0 && !checks) return null;
+  if (step.parts.length === 0 && !step.note) return null;
   return (
     <ol className="step-parts">
       {step.parts.length > 0 && step.commands.length > 0 && <ToCopy commands={step.commands} />}
       {linesOf(step).map((line, index) => (
         <Line key={index} line={line} {...props} />
       ))}
-      {checks && <NoteAtStep {...props} checks={checks} />}
+      {checks ? <NoteAtStep {...props} checks={checks} /> : step.note && <NoteGone {...props} />}
     </ol>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Listed } from "./api";
-import { type grouped, keyOf, when } from "./lib/notes";
+import { type grouped, KEPT_DAYS, keyOf, when } from "./lib/notes";
 import { StatusLabel } from "./StatusLabel";
 import { Tags } from "./Tags";
 import { Thumbnail } from "./Thumbnail";
@@ -27,6 +27,11 @@ export function NoteList({ groups, open, onOpen, mixed, children }: Props) {
           <h2>
             <StatusLabel status={group.status} />
           </h2>
+          {group.status === "fixed" && (
+            <p className="kept">
+              A note goes to the Recycle Bin {KEPT_DAYS} days after you mark it fixed. It still counts in Statistics.
+            </p>
+          )}
           {group.notes.map((listed) => (
             <button
               type="button"

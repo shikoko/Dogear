@@ -198,6 +198,20 @@ describe("a test plan", () => {
     expect(await screen.findByRole("heading", { name: "Is your note fixed? 1 of 2" })).toBeTruthy();
   });
 
+  it("says that a note is deleted, and still has the others", async () => {
+    const both = { text: "Walk to the bakery", of: 2 };
+    const old = "2026-11-20 184210 too-dark-here";
+    const steps = [step("bakery [old]", { ...both, note: old, turn: 1 }), step("bakery [lamp]", { ...both, note: "lamp", turn: 2 })];
+    const user = open({ on: "bakery [old]", sections: [{ name: "", about: "", steps }], answers: { "bakery [old]": { verdict: "done" } } });
+    expect(screen.getByRole("heading", { name: "Your note 1 of 2" })).toBeTruthy();
+    expect(screen.getByText("This note is deleted.")).toBeTruthy();
+    // In the list, and at the step.
+    expect(screen.getAllByText("Too dark here")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: /2 of 2/ }));
+    expect(await screen.findByRole("heading", { name: "Is your note fixed? 2 of 2" })).toBeTruthy();
+    expect(button("Too dark here 1 of 2 Fixed")).toBeTruthy();
+  });
+
   it("shows a note without a fix, and opens it", async () => {
     const steps = [step("Look", { note: "gone" }), step("The dog", { note: "bench" })];
     const fix = BENCH.note.fix;
