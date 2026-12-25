@@ -21,6 +21,8 @@ on:
       - .github/scripts/setup-works.ps1
       - src-tauri/tauri.conf.json
       - src-tauri/setup/**
+      - src-tauri/hear/**
+      - tools/hear.mjs
       - src-tauri/windows/**
       - src-tauri/src/updates.rs
   workflow_dispatch:

@@ -96,6 +96,8 @@ pub struct View {
     step: String,
     /// Escape goes back to the step.
     back: bool,
+    /// You can hold a key and talk.
+    pub talk: bool,
     /// The version of the app in front, if it's another one than the plan is for.
     pub other_version: String,
     /// The plan, while its step is what's showing.
@@ -155,6 +157,7 @@ impl Pending {
             problem: self.problem(),
             step: self.step.as_ref().filter(|step| step.wrong).map(|step| step.place.clone()).unwrap_or_default(),
             back: self.step.as_ref().is_some_and(|step| step.shown),
+            talk: false,
             other_version: String::new(),
             plan: None,
             checks: None,

@@ -70,6 +70,7 @@ fn save_and_quit(app: &AppHandle) {
         dogear.command.stop_and_wait();
         let _saved = dogear.saving.all_saved();
         place::keep(&app);
+        dogear.speech.stop();
         updates::install_on_quit(&app);
         app.exit(0);
     });

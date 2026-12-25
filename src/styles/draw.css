@@ -85,7 +85,7 @@
   touch-action: none;
 }
 
-.note.large label {
+.note.large .typing {
   height: 88px;
   padding: 13px 0 0 18px;
 }

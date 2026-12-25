@@ -33,7 +33,9 @@ export function standIn({ notes, plans = [], fixed = [], overview, connection, c
   const label = new URLSearchParams(location.search).get("window") ?? "notebook";
   const listeners = {};
   const callbacks = new Map();
-  const tell = (event) => (listeners[event] ?? []).forEach((id) => callbacks.get(id)?.({ event, id, payload: null }));
+  const tell = (event, payload = null) => (listeners[event] ?? []).forEach((id) => callbacks.get(id)?.({ event, id, payload }));
+  /** A sentence, as loud as its syllables. */
+  const VOICE = "1123100223321021321002332101331021233100122131002331022132";
 
   async function invoke(command, args = {}) {
     if (command === "plugin:event|listen") {
@@ -52,6 +54,11 @@ export function standIn({ notes, plans = [], fixed = [], overview, connection, c
     if (command === "switch_note") {
       noteBox.video = !noteBox.video;
       tell("note-box");
+    }
+    if (command === "listen_to_me") {
+      const { number } = args;
+      tell("talk", { told: "listening", number, microphone: "Microphone" });
+      for (const loud of VOICE) tell("talk", { told: "loud", number, loud: loud / 3 });
     }
     const found = notes.find((it) => it.id === args.id);
     if (found && command === "given_to_claude") found.note.status = "claude";

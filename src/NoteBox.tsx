@@ -1,13 +1,17 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { AddFirst } from "./AddFirst";
 import * as api from "./api";
 import { Canvas, type Shape, SmallPicture, Tools } from "./DrawOn";
+import { Foot } from "./Foot";
 import type { Mark, Size } from "./lib/marks";
-import { suggestedProject } from "./lib/names";
 import { draftAt, keyOf as planKey, stepsOf } from "./lib/plans";
 import { resizeHidden } from "./lib/resize";
+import { typeIn } from "./lib/typeIn";
 import { backToStep } from "./planApi";
 import { StepBox } from "./StepBox";
 import { Tags } from "./Tags";
+import { LetGo, Talk } from "./Talk";
+import { useTalk } from "./useTalk";
 import "./styles/note.css";
 
 /** How much room the picture has in the small box, with and without the video's pictures under it. */
@@ -15,6 +19,9 @@ const small = (strip: boolean): Size => [204, strip ? 138 : 171];
 
 /** Escape pressed again this soon after the box is small was meant for the large one. In milliseconds. */
 const TWICE = 500;
+
+/** What the empty box says. It takes a moment until it listens. */
+const PLACEHOLDER = { opening: "What's wrong?", listening: "Listening…", writing: "Writing it down…" };
 
 /** The small window you type a note in. It's one window, hidden between notes. */
 export function NoteBox() {
@@ -127,11 +134,26 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
   // While recording is paused there's neither an image nor a video.
   const something = note.picture !== "" || note.strip.length > 0;
 
-  async function save() {
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** Enter was pressed while you were talking, or before the words were there. */
+  const thenSave = useRef(false);
+  const talk = useTalk(note.talk, (words) => {
+    if (!box.current) return;
+    typeIn(box.current, words);
+    setText(box.current.value);
+    if (thenSave.current) void save(box.current.value);
+  });
+  const talking = talk.now !== null;
+  const letGo = talk.now && talk.now.stage !== "writing" && <LetGo of={talk.now.by} />;
+  useEffect(() => {
+    if (!talking) thenSave.current = false;
+  }, [talking]);
+
+  async function save(words: string) {
     if (saving) return;
     setSaving(true);
     try {
-      await api.saveNote(text, marks);
+      await api.saveNote(words, marks);
       onSaved();
     } catch (reason) {
       setProblem(String(reason));
@@ -152,7 +174,8 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
     // While composing (Japanese, say), Enter picks a word.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    void save();
+    thenSave.current = talk.letGo();
+    if (!thenSave.current) void save(text);
   }
 
   return (
@@ -175,17 +198,21 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
             onDrawn={(mark) => setDrawn((before) => [...before, { mark, typed: text.length }])}
           />
         )}
-        <label>
-          <strong title={note.window}>{note.step || project}</strong>
-          <textarea
-            autoFocus
-            aria-label="What's wrong?"
-            placeholder="What's wrong?"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={onKey}
-          />
-        </label>
+        <div className="typing">
+          <label>
+            <strong title={note.window}>{note.step || project}</strong>
+            <textarea
+              ref={box}
+              autoFocus
+              aria-label="What's wrong?"
+              placeholder={PLACEHOLDER[talk.now?.stage ?? "opening"]}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={onKey}
+            />
+          </label>
+          {note.talk && <Talk talk={talk} typed={text !== ""} />}
+        </div>
         {drawing && <Tools shape={shape} onShape={setShape} />}
       </div>
       {strip && !drawing && (
@@ -195,8 +222,13 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
           ))}
         </div>
       )}
-      <Foot problem={problem || note.problem} enter="Save" escape={drawing ? "Back to the small box" : note.back ? "Back" : "Close"}>
-        {drawing && (
+      <Foot
+        problem={problem || talk.problem || note.problem}
+        enter="Save"
+        instead={letGo || undefined}
+        escape={talking ? "Never mind" : drawing ? "Back to the small box" : note.back ? "Back" : "Close"}
+      >
+        {drawing && !talking && (
           <button
             type="button"
             className="switch"
@@ -207,7 +239,7 @@ function Write({ note, project, drawing, onDraw, onSaved }: Writing) {
             <kbd>Ctrl+Z</kbd> Undo
           </button>
         )}
-        {something && <Switch note={note} />}
+        {something && !talking && <Switch note={note} />}
       </Foot>
     </>
   );
@@ -226,53 +258,5 @@ function Switch({ note }: { note: api.NoteView }) {
       <kbd>{note.shortcut}</kbd> {note.again && "again "}
       {note.video ? "for only an image" : "to add a video"}
     </button>
-  );
-}
-
-function AddFirst({ note, onAdded }: { note: api.NoteView; onAdded: (note: api.NoteView | null) => void }) {
-  const [project, setProject] = useState(() => suggestedProject(note.exe, note.projects));
-  const [problem, setProblem] = useState("");
-  const [adding, setAdding] = useState(false);
-
-  async function add(event: FormEvent) {
-    event.preventDefault();
-    if (adding || !project.trim()) return;
-    setAdding(true);
-    try {
-      onAdded(await api.addAndNote(project));
-    } catch (reason) {
-      setProblem(String(reason));
-      setAdding(false);
-    }
-  }
-
-  return (
-    <form onSubmit={(event) => void add(event)}>
-      <strong>Record {note.exe}?</strong>
-      <p>It isn&apos;t on your list, so nothing has been recorded. Name a project for its notes to add it.</p>
-      <input
-        autoFocus
-        aria-label="Project"
-        value={project}
-        onChange={(event) => setProject(event.target.value)}
-        onFocus={(event) => event.target.select()}
-      />
-      <Foot problem={problem} enter="Add it" />
-    </form>
-  );
-}
-
-function Foot({ problem, enter, escape = "Close", children }: { problem: string; enter: string; escape?: string; children?: ReactNode }) {
-  return (
-    <footer>
-      {problem && <span role="alert">{problem}</span>}
-      <span>
-        <kbd>Enter</kbd> {enter}
-      </span>
-      <span>
-        <kbd>Esc</kbd> {escape}
-      </span>
-      <span className="end">{children}</span>
-    </footer>
   );
 }

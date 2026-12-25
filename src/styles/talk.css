@@ -1,0 +1,41 @@
+/* Under your words in the note box: how to talk instead of typing, and your voice while you do. */
+.note .talk {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  height: 21px;
+  margin: 0;
+  font-size: 13.5px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.note .talk kbd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.note .voice {
+  flex: none;
+  color: var(--accent);
+}
+
+/* While you draw, your words have the left side, and there's room for this under the tools. */
+.note.large .middle {
+  position: relative;
+}
+
+.note.large .talk,
+.note.large .voice {
+  position: absolute;
+  right: 18px;
+  bottom: 2px;
+}
+
+.note.large .voice {
+  width: 164px;
+  height: 28px;
+}

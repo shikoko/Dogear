@@ -48,6 +48,7 @@ async function open(rest: Partial<Plan> = {}, box: Partial<NoteView> = {}) {
     problem: "",
     step: "",
     back: false,
+  talk: false,
     otherVersion: "",
     plan: plan(rest),
     checks: null,

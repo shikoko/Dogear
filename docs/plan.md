@@ -54,6 +54,9 @@ own in `src-tauri/notes/src`. It has nothing to do with windows or recording, so
 | `cloud_key.rs` | Keeps the cloud copy's key and code with the Windows passwords |
 | `../cloud/`, `cloud/` | The cloud copy's server: what runs at Cloudflare, and the notes code in it as WebAssembly |
 | `mcp/cloud.rs`, `mcp/cloud_words.rs`, `done.rs` | The same tools in the cloud, what's worded differently there, and doing on the PC what an AI did there |
+| `hear/` | `dogear-hear.exe`, a program of its own that listens to the microphone and writes down what you say |
+| `speech.rs`, `src/useTalk.ts`, `src/Talk.tsx` | Talking to the note box: starting that program, holding **Tab**, and the lights that show your voice |
+| `speech_model.rs`, `speech_page.rs`, `src/Talking.tsx` | **Talking** in the settings: downloading the speech model, deleting it, and the names it should know |
 | `turns.rs` | Lets the app and the AIs change the notes, and the answers to a plan, one at a time (`.lock`, `.lock-plans`) |
 | `connect.rs`, `find_claude.rs`, `src/Connect.tsx` | **Your AI** in the settings: connects Claude Code, and has what other AI tools need |
 
@@ -388,6 +391,24 @@ Choices made on the way:
 - The first shortcut was `Ctrl+F9`. Bogdan found it out of the way, so it's `Alt+Q`, which the left hand reaches.
 - A game run from the Unreal editor is the same program as the editor, so adding one adds both.
 
+- **Talking instead of typing.** Bogdan asked for it on 2026-12-24: hold a key, talk, and it becomes text on the PC, for free.
+  On 2026-12-25 they chose the lights under the words over a line of them at the bottom and a microphone over the picture. It's
+  off until you turn it on, as it has to download 473 MB, and then **Tab** is only for talking while you type.
+  - The model is NVIDIA's Parakeet TDT 0.6B v2, on the processor, so that the game keeps the graphics card. On 72 made-up
+    sentences, spoken by a computer with several accents, half of them with noise, it got 13% of the words wrong. Whisper's
+    small English one got 20% wrong. It writes a sentence in under a second on 4 cores.
+  - No model knows a made-up name. This one can be told some: with them it got half of the names right, and never wrote one
+    that wasn't said. It's told the ones in the settings and the projects' names, but not the notes' parts. Those are often
+    everyday words, like "Lamps", which it then heard everywhere.
+  - It runs in a program of its own (`dogear-hear.exe`), so that a problem in it can't close the note box. It starts with the
+    note box, loads the model when you first talk, and closes after 2 minutes, which frees its 0.8 GB of memory. Dogear and
+    it talk in lines of JSON (`hear/src/lib.rs`).
+  - The model is in `.speech`, beside the notes, and Dogear has its own copy of it, in the release `speech-1`: the one it was
+    made from is replaced now and then under the same name. The Speech model workflow made it, and its checksum is in
+    `speech_model.rs`. A new model needs a new release, like `speech-2`, as older versions of Dogear still download this one.
+  - The setup has the program in it twice, once for each kind of install, which makes it about 18 MB larger.
+  - `DOGEAR_HEAR_FILE` is a recording to use in place of the microphone, for trying things.
+
 The front end is in `src`. `npm run tauri dev` runs the app, and
 `npm run tauri build -- --debug --no-bundle` builds one that runs by itself.
 
@@ -452,6 +473,10 @@ The front end is in `src`. `npm run tauri dev` runs the app, and
   instead of 5, on Bogdan's PC.
 - "Waiting for … to open" with Feast of the Forgotten, and closing it soon after a note with a video. GitHub's Windows
   machine tries both with a small window.
+- Talking with a real voice and microphone: how well it hears Bogdan and the names in their game, whether the first word is
+  lost, and how fast it is with the game running. GitHub's Windows machine downloads the model and gives it a recording of
+  Windows' own voice.
+- A PC without a microphone, or where Windows doesn't let apps use it, and pulling it out while you talk.
 - Apps run as administrator.
 - The tray's menu: Open notebook, Pause recording (and its tick) and Quit.
 - Following the front window in the real app: recording starts, moves to another app on the list, and stops after two
@@ -486,12 +511,15 @@ The code is for Windows only, but most checks run on Linux with `gcc-mingw-w64-x
 The cloud copy can be tested there completely, with Node and `rustup target add wasm32-wasip1`: `npm run cloud:build`, then
 `npx vitest run cloud` for the server, and `cargo test -p dogear-copy` for the copying.
 
+The program that listens isn't in the workspace. `node tools/hear.mjs check x86_64-unknown-linux-gnu` checks it, and with
+`build` it can be tried with `DOGEAR_HEAR_FILE`, from the folder with the model. What's for the microphone is only compiled for
+Windows, with Microsoft's compiler.
+
 The app itself doesn't start there: it needs WebView2. `dogear.exe mcp` does, with a `coremessaging.dll` beside it that has a
 `CreateDispatcherQueueController`: Wine has none, and any function with that name will do.
 
 ## Later
 
-- Speaking a note instead of typing it, turned into text on this computer.
 - A line that stays on the screen with the step you're on, while you play.
 - The game running a step's commands by itself.
 - Add-ons for Tributary and MATHOM: the version, which screen is open, recent errors.

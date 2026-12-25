@@ -123,11 +123,39 @@ jobs:
           path: cloud/dist
           if-no-files-found: error
 
+  # The program that listens while you talk to the note box. It isn't in the app's workspace, as it's
+  # built with a library that's only made for Microsoft's compiler (src-tauri/hear/Cargo.toml).
+  hear:
+    name: Listening
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        working-directory: src-tauri/hear
+        run: cargo fmt --check
+      - name: Lint and tests
+        run: node tools/hear.mjs check x86_64-pc-windows-msvc
+      - name: Build
+        run: node tools/hear.mjs build x86_64-pc-windows-msvc hear
+      - uses: actions/upload-artifact@v7
+        with:
+          retention-days: 1
+          name: dogear-hear
+          path: hear
+          if-no-files-found: error
+
   # Dogear itself: it records a window, makes a note with a picture and a video, and closes it
   # (tools/desktop/run.mjs).
   desktop:
     name: The real app
-    needs: cloud
+    needs: [cloud, hear]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -137,6 +165,10 @@ jobs:
         with:
           name: cloud-server
           path: cloud/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: dogear-hear
+          path: hear
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -168,6 +200,8 @@ jobs:
           ./claude.exe --version
       - name: Make a note, from the shortcut to Fixed
         run: npm run test:desktop
+        env:
+          HEAR: hear
       - name: Keep pictures of what failed
         if: failure()
         uses: actions/upload-artifact@v7
@@ -181,25 +215,27 @@ jobs:
   # A new problem can be found any day, so those are reported without failing a pull request that
   # has nothing to do with them.
   crates:
-    name: Rust crates (${{ matrix.checks }})
+    name: Rust crates (${{ matrix.checks }}, ${{ matrix.folder }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         checks: [advisories, licenses bans sources]
+        # The app and the setup, and the program that listens.
+        folder: [src-tauri, src-tauri/hear]
     continue-on-error: ${{ matrix.checks == 'advisories' }}
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          manifest-path: src-tauri/Cargo.toml
+          manifest-path: ${{ matrix.folder }}/Cargo.toml
           command: check ${{ matrix.checks }}
 
   # The one check a rule on develop and main has to ask for.
   passed:
     name: All checks
-    needs: [pages, rust, cloud, desktop, crates]
+    needs: [pages, rust, cloud, hear, desktop, crates]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

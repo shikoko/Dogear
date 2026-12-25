@@ -100,9 +100,12 @@ foreach ($kind in "just me", "everyone") {
   if (-not (Test-Path $registry)) { Stop-Check "Installed for $kind, it isn't in Windows' list of apps." }
   $about = Get-ItemProperty $registry
   $folder = $about.InstallLocation.Trim('"')
-  foreach ($file in "$folder\dogear.exe", "$folder\dogear-uninstall.exe", $shortcut) {
+  foreach ($file in "$folder\dogear.exe", "$folder\dogear-uninstall.exe", "$folder\dogear-hear.exe", $shortcut) {
     if (-not (Test-Path $file)) { Stop-Check "Installed for $kind, there's no $file." }
   }
+  # With nothing to listen for, it closes.
+  "" | & "$folder\dogear-hear.exe"
+  if ($LASTEXITCODE -ne 0) { Stop-Check "Installed for $kind, the program that listens ended with $LASTEXITCODE." }
   if ($about.UninstallString -notlike "*dogear-uninstall.exe*") { Stop-Check "Uninstalling opens $($about.UninstallString), not Dogear's own window." }
   Write-Output "Installed version $($about.DisplayVersion) for $kind, in $folder."
 
@@ -132,10 +135,14 @@ foreach ($kind in "just me", "everyone") {
     Test-AIs "Updated again for $kind"
   }
 
-  # With the AIs still connected.
+  # With the AIs still connected. What was downloaded for talking goes too.
+  New-Item -ItemType Directory -Force "$notes\.speech\model" | Out-Null
+  Set-Content "$notes\.speech\model\large.bin" "A model"
   Start-Process "$folder\uninstall.exe" -ArgumentList "/S" -Wait
   if (-not (Wait-Until 60 { -not (Test-Path $registry) -and -not (Test-Path $folder) })) { Stop-Check "Uninstalling left Dogear in $folder." }
-  if (Test-Path $shortcut) { Stop-Check "Uninstalling left $shortcut." }
+  foreach ($left in $shortcut, "$notes\.speech") {
+    if (Test-Path $left) { Stop-Check "Uninstalling left $left." }
+  }
   Write-Output "Uninstalled for $kind."
 }
 

@@ -1,0 +1,48 @@
+[package]
+name = "dogear-hear"
+version = "0.1.0"
+description = "Listens to the microphone and writes down what you say, on this computer"
+authors = ["shikoko"]
+license = "MIT"
+repository = "https://github.com/shikoko/Dogear"
+edition = "2024"
+publish = false
+
+# A program of its own, so that its 0.8 GB of memory is free again when it closes, and a problem in it can't close the note
+# box. It isn't in the app's workspace: what it's built with is only made for Microsoft's compiler, and the app's own code
+# is also checked on Linux. The app only uses the library, which is how the two talk.
+[workspace]
+
+[lib]
+name = "dogear_hear"
+
+[[bin]]
+name = "dogear-hear"
+path = "src/main.rs"
+required-features = ["engine"]
+
+[features]
+engine = ["dep:cpal", "dep:hound", "dep:sherpa-onnx"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Runs the speech model. It carries ONNX Runtime with it.
+sherpa-onnx = { version = "=2.0.4", optional = true }
+# Reads a recording in place of the microphone, for trying things.
+hound = { version = "3.5", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+cpal = { version = "0.18", optional = true }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

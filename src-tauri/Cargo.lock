@@ -811,14 +811,18 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "dogear-copy",
+ "dogear-hear",
  "dogear-notes",
  "fast_image_resize",
+ "flate2",
  "image",
  "jpeg-encoder",
  "keyring",
  "process-wrap",
  "serde",
  "serde_json",
+ "sha2",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -855,6 +859,14 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.24",
+]
+
+[[package]]
+name = "dogear-hear"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

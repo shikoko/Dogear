@@ -179,6 +179,11 @@ export const PencilDots = () => (
   <Dots rows={["     ##", "    ###", "   ### ", "  ###  ", " ###   ", "###    ", "##     "]} size={13 / 7} className="pencil" />
 );
 
+/** Your voice, to talk instead of typing. */
+export const MicDots = () => (
+  <Dots rows={["  ###  ", "  ###  ", "# ### #", "# ### #", " #   # ", "  ###  ", "   #   "]} size={13 / 7} />
+);
+
 export const CircleDots = () => (
   <Dots rows={["  ###  ", " #   # ", "#     #", "#     #", "#     #", " #   # ", "  ###  "]} size={13 / 7} />
 );

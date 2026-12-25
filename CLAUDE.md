@@ -32,7 +32,8 @@ seconds of video, kept as files Claude can read. `docs/plan.md` has the design, 
 - `unsafe` is only allowed in `src-tauri/src/target.rs` and `src-tauri/src/gpu.rs`. App code returns errors instead of panicking.
 - Before pushing, from `src-tauri`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
   `cargo test --workspace`. Then `npm run lint`, `npm test`, `npm run build`, `npm run setup:build` and
-  `npm run test:browser`. The Checks workflow runs them all, and tests the real app on Windows (`npm run test:desktop`).
+  `npm run test:browser`. If you changed `src-tauri/hear`, which isn't in the workspace, also run
+  `node tools/hear.mjs check <your Rust target>`. The Checks workflow runs them all, and tests the real app on Windows (`npm run test:desktop`).
 - Test recording on a window you opened yourself, not on the user's own windows.
 - The pipelines stay free. Use only GitHub's standard machines (`ubuntu-24.04`, `windows-latest` and `windows-11-arm`), which
   cost nothing while the repository is public. No larger machines, and no paid services such as code signing. Before the

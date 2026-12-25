@@ -1,0 +1,3 @@
+# What sherpa-onnx is built with has Microsoft's C library in it, so the rest has to be the same.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

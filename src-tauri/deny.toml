@@ -36,7 +36,14 @@ allow = [
   "0BSD",
 ]
 # Permissive too, as long as the README names the Independent JPEG Group.
-exceptions = [{ allow = ["IJG"], crate = "jpeg-encoder" }]
+exceptions = [
+  { allow = ["IJG"], crate = "jpeg-encoder" },
+  # They only download and unpack sherpa-onnx's library while the program that listens is built
+  # (hear/), and aren't in it.
+  { allow = ["bzip2-1.0.6"], crate = "libbz2-rs-sys" },
+  { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
+  { allow = ["BSD-2-Clause"], crate = "zstd-sys" },
+]
 
 [bans]
 multiple-versions = "allow"

@@ -29,11 +29,12 @@ const api = vi.hoisted(() => ({
 vi.mock("./api", () => api);
 const cloudCopy = vi.hoisted(() => vi.fn());
 vi.mock("./cloudApi", () => ({ cloudCopy, onCloudCopy: async () => () => {} }));
+vi.mock("./speechApi", () => ({ speaking: async () => null, onSpeaking: async () => () => {} }));
 vi.mock("./planApi", () => ({ plans: async () => [], backToStep: vi.fn() }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ isMaximized: async () => false }) }));
 
 const NOW: Overview = {
-  settings: { shortcut: "Ctrl+F9", videoShortcut: "", planShortcut: "Alt+A", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], names: {}, autoUpdate: true },
+  settings: { shortcut: "Ctrl+F9", videoShortcut: "", planShortcut: "Alt+A", seconds: 10, paused: false, apps: [{ exe: "lantern.exe", project: "Lantern" }], names: {}, autoUpdate: true, spokenNames: [] },
   folder: "C:\\Users\\you\\Dogear",
   recording: null,
   waitingFor: null,

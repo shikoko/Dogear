@@ -10,7 +10,10 @@
 ; running, but it can move it. So an update moves it to `in-use`, where it goes on, and puts the
 ; new one in its place, for the next session. Dogear itself has quit before an update starts.
 ; The installer only closes what runs from `dogear.exe`, so it leaves the moved one alone.
+;
+; What listens while you talk is only Dogear's own, and has nothing to go on for. It's closed.
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\dogear-hear.exe" "${PRODUCTNAME}"
   ; From the updates before. The ones still running can't be deleted, and stay.
   Delete "$INSTDIR\in-use\dogear-*.exe"
   ${If} $UpdateMode = 1
@@ -40,6 +43,11 @@ Var InUseName
   ${Loop}
   FindClose $InUseSearch
   RMDir "$INSTDIR\in-use"
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\dogear-hear.exe" "${PRODUCTNAME}"
+  ; What was downloaded for talking is large, and of no use without Dogear. The notes beside it stay.
+  ${If} $UpdateMode <> 1
+    RMDir /r "$PROFILE\Dogear\.speech"
+  ${EndIf}
   ClearErrors
 !macroend
 
