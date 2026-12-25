@@ -34,7 +34,7 @@ export function CloudSetUp({ now, problem, ask }: Props) {
             <i>2</i>
             <b>Paste it here</b>
             <p aria-live="polite">
-              {busy ? `${now.step}…` : "Dogear puts its own small server in your account. It takes about a minute."}
+              {busy ? `${now.step}…` : "Dogear puts its own small server in your account. It can take a few minutes."}
             </p>
             <form
               className="row"

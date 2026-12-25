@@ -205,7 +205,8 @@ impl Keeper {
                 cloud_key::forget(&made);
                 return Err(problem);
             }
-            say("Waiting for the server to answer");
+            // The first address in an account needs a certificate, which Cloudflare makes then.
+            say("Waiting for the server to answer. A new one can take a few minutes");
             self.first_answer(&made, &secrets);
             Ok(kept)
         });
