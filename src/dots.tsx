@@ -1,5 +1,6 @@
 import type { Status } from "./api";
 import type { Kind } from "./lib/labels";
+import type { SettingsPage } from "./Settings";
 
 // Pictures made of little lights, as in Mathom. In a row, # is lit, + is lit in yellow, o is half lit, . is off, and a
 // space is nothing. What's lit has to be in the middle of its rows: it stands beside words.
@@ -210,6 +211,21 @@ export const DownDots = () => <Dots rows={["##   ##", " ## ## ", "  ###  ", "   
 export const ArrowDots = () => (
   <Dots rows={["   #   ", "    #  ", "     # ", "#######", "     # ", "    #  ", "   #   "]} size={13 / 7} />
 );
+
+export const BackDots = () => (
+  <Dots rows={["   #   ", "  #    ", " #     ", "#######", " #     ", "  #    ", "   #   "]} size={13 / 7} />
+);
+
+/** The pages of the settings: a window, a pencil, a plug, a cloud, and something that comes down. */
+const SETTINGS: Record<SettingsPage, string[]> = {
+  apps: ["#######", "#.....#", "#######", "#.....#", "#.....#", "#.....#", "#######"],
+  noting: [".....##", "....###", "...###.", "..###..", ".###...", "###....", "##....."],
+  ai: ["..#.#..", "..#.#..", ".#####.", ".#####.", "..###..", "...#...", "...#..."],
+  cloud: [".......", "..###..", ".####..", "######.", "#######", ".#####.", "......."],
+  updates: ["...#...", "...#...", ".#####.", "..###..", "...#...", ".......", "#######"],
+};
+
+export const SettingsDots = ({ page }: { page: SettingsPage }) => <Dots rows={SETTINGS[page]} size={18 / 7} />;
 
 /** Where Dogear opens. */
 export const HomeDots = () => (

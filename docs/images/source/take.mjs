@@ -14,7 +14,7 @@ import { draw } from "./draw.mjs";
 import { hero } from "./hero.mjs";
 import { drawing } from "./drawing.mjs";
 import { numbers, plan } from "./numbers.mjs";
-import { FRAMES, NOW, connection, fixed, notListed, noteBox, noting, overview } from "./made-up.mjs";
+import { FRAMES, NOW, cloudCopy, connection, fixed, notListed, noteBox, noting, overview } from "./made-up.mjs";
 
 const images = fileURLToPath(new URL("../", import.meta.url));
 const { address, close } = await serve();
@@ -32,7 +32,7 @@ async function open(path, width, height, { notes = noting, plans = [], box = sma
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await context.clock.setFixedTime(NOW);
-  await context.addInitScript(standIn, { notes, plans, fixed: numbers, overview, connection, noteBox: box, pictures, frames: FRAMES });
+  await context.addInitScript(standIn, { notes, plans, fixed: numbers, overview, connection, cloudCopy, noteBox: box, pictures, frames: FRAMES });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error));
   await page.goto(`${address}${path}`);
@@ -81,7 +81,7 @@ const takes = {
     await save(page, "check-this");
   },
   async settings() {
-    const page = await open("/", 1100, 662);
+    const page = await open("/", 1100, 480);
     await page.getByRole("button", { name: "Settings" }).click();
     await save(page, "settings");
   },

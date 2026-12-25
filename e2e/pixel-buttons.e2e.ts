@@ -86,12 +86,17 @@ for (const scale of [1, 1.5]) {
     const browser = await chromium.launch({ args: [`--force-device-scale-factor=${scale}`, "--window-size=1200,1000"] });
     const others = { connection: CONNECTION, cloud_copy: CLOUD };
     const notebook = { label: "notebook" as const, overview: OVERVIEW, notes: NOTES, others };
-    const all = [
-      ...(await look(browser, scale, async (page) => {
+    const settingsPage = (name: string) =>
+      look(browser, scale, async (page) => {
         await openPage(page, notebook);
         await page.getByRole("button", { name: "Settings" }).click();
-        await page.getByRole("button", { name: "Open Claude" }).scrollIntoViewIfNeeded();
-      })),
+        await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+        await page.locator(".settings .pixel").first().waitFor();
+      });
+    const all = [
+      ...(await settingsPage("Your AI")),
+      ...(await settingsPage("Cloud copy")),
+      ...(await settingsPage("Updates")),
       ...(await look(browser, scale, async (page) => {
         await openPage(page, notebook);
         await page.getByRole("button", { name: /^All \d/ }).click();

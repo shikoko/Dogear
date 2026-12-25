@@ -293,6 +293,7 @@ const steps = {
   "connects Claude Code, and disconnects it": async () => {
     await app.goTo(".notebook");
     await app.click('button[aria-label="Settings"]');
+    await app.click(".sidebar button", "Your AI");
     const now = async () => (await ask("connection")).claude;
     if ((await now()) === "missing" && !process.env.CI) return "Claude Code isn't installed, so this wasn't tried";
     await app.click(".connect button", "Connect Claude Code");
@@ -307,6 +308,7 @@ const steps = {
       if (process.env.CI) throw new Error("The server isn't built: npm run cloud:build");
       return "The server isn't built (npm run cloud:build), so this wasn't tried";
     }
+    await app.click(".sidebar button", "Cloud copy");
     await app.click(".cloud button", "Set it up");
     await app.type(".cloud input[type=password]", cloudflare.key);
     await app.click(".cloud form button", "Set up");

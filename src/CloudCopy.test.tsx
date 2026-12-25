@@ -1,8 +1,9 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CloudCopy } from "./CloudCopy";
 import type * as api from "./cloudApi";
+import { useCloudCopy } from "./useCloudCopy";
 
 const cloud = vi.hoisted(() => ({
   cloudCopy: vi.fn(),
@@ -58,11 +59,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const Page = () => <CloudCopy {...useCloudCopy()} names={{ LanternTown: "Lantern Town" }} />;
+const shown = () => document.querySelector(".cards");
+
 async function show(now: Partial<api.CloudCopy>) {
   cloud.cloudCopy.mockResolvedValue({ ...ON, ...now });
-  if (screen.queryByRole("heading")) return act(async () => changed());
-  render(<CloudCopy names={{ LanternTown: "Lantern Town" }} />);
-  await screen.findByRole("heading", { name: "Cloud copy" });
+  if (shown()) return act(async () => changed());
+  render(<Page />);
+  await waitFor(() => expect(shown()).toBeTruthy());
 }
 const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });

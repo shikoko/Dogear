@@ -126,6 +126,22 @@ export const overview = {
 /** Claude Code is connected, and hasn't used Dogear yet. */
 export const connection = { claude: "on", other: "", claudeUsed: "", another: null, settings: "{}", message: "" };
 
+/** The cloud copy isn't set up. */
+export const cloudCopy = {
+  stage: "off",
+  supported: true,
+  step: "",
+  projects: [],
+  used: 0,
+  most: 0,
+  waiting: 0,
+  left: 0,
+  copied: null,
+  asked: null,
+  offline: false,
+  problem: "",
+};
+
 /** The note box. Its picture and strip are added in take.mjs. */
 export const noteBox = {
   number: 1,

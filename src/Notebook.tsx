@@ -28,10 +28,14 @@ import { useNotebook } from "./useNotebook";
 import { useProject } from "./useProject";
 import "./styles/notebook.css";
 
+type Page = Overall | "notes" | "settings" | "plan";
+
 /** The notebook window: Home, the notes, a plan, the statistics or the settings, beside the sidebar. */
 export function Notebook() {
   const { now, notes, plans, fixed, problem, uncounted, change } = useNotebook();
-  const [page, setPage] = useState<Overall | "notes" | "settings" | "plan" | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
+  /** Where the settings were opened from. */
+  const [before, setBefore] = useState<Page>("home");
   const [status, setStatus] = useState<api.Status | null>(null);
   const [picked, setPicked] = useState("");
   /** The notes answered in this round of checking. */
@@ -89,6 +93,13 @@ export function Notebook() {
     setPage(page);
   }
 
+  /** Opens the settings, or goes back to where you were. */
+  function toggleSettings() {
+    if (showing === "settings") return setPage(before);
+    setBefore(showing);
+    setPage("settings");
+  }
+
   function openNote(note: api.Listed) {
     show(null);
     setPicked(keyOf(note));
@@ -116,8 +127,7 @@ export function Notebook() {
         now={now}
         onPause={(paused) => void change(api.setPaused(paused))}
         settings={showing === "settings"}
-        // Again goes back to Home.
-        onSettings={() => setPage(showing === "settings" ? "home" : "settings")}
+        onSettings={toggleSettings}
         onUpdate={() => void change(api.restartToUpdate())}
       />
       {problems.map((words) => (
@@ -126,33 +136,37 @@ export function Notebook() {
         </p>
       ))}
       <div className="notebook">
-        <Sidebar
-          overall={overall}
-          onOverall={openOverall}
-          notes={ofChosen(notes)}
-          status={showing === "notes" ? status : undefined}
-          onStatus={show}
-          plans={listedPlans(ofChosen(plans), planOn)}
-          planOn={planOn}
-          onPlan={(it) => showPlan(it.project, it.name)}
-          onAddPlan={() => showPlan("")}
-        >
-          {projects.length > 0 && (
-            <ProjectSwitch
-              projects={projects}
-              project={project}
-              onChoose={(folder) => {
-                // Another project has its own parts.
-                arranged.onWanted({});
-                // Home and the statistics are about any project.
-                if (!overall) show(null);
-                chooseProject(folder);
-              }}
-              suggested={project ? suggestedName(project, notes) : ""}
-              onName={(name) => change(api.nameProject(project?.folder ?? "", name))}
-            />
-          )}
-        </Sidebar>
+        {showing === "settings" ? (
+          <Settings now={now} change={change} onBack={toggleSettings} />
+        ) : (
+          <Sidebar
+            overall={overall}
+            onOverall={openOverall}
+            notes={ofChosen(notes)}
+            status={showing === "notes" ? status : undefined}
+            onStatus={show}
+            plans={listedPlans(ofChosen(plans), planOn)}
+            planOn={planOn}
+            onPlan={(it) => showPlan(it.project, it.name)}
+            onAddPlan={() => showPlan("")}
+          >
+            {projects.length > 0 && (
+              <ProjectSwitch
+                projects={projects}
+                project={project}
+                onChoose={(folder) => {
+                  // Another project has its own parts.
+                  arranged.onWanted({});
+                  // Home and the statistics are about any project.
+                  if (!overall) show(null);
+                  chooseProject(folder);
+                }}
+                suggested={project ? suggestedName(project, notes) : ""}
+                onName={(name) => change(api.nameProject(project?.folder ?? "", name))}
+              />
+            )}
+          </Sidebar>
+        )}
         {showing === "home" && (
           <Home
             notes={ofChosen(notes)}
@@ -191,7 +205,6 @@ export function Notebook() {
             }}
           />
         )}
-        {showing === "settings" && <Settings now={now} change={change} />}
         {checking && (
           <Checking
             key={filter.project}
