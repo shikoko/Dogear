@@ -6,6 +6,8 @@ import { capital, linesOf } from "./lib/plans";
 import { MenuPath } from "./MenuPath";
 import { NoteAtStep } from "./NoteAtStep";
 import type { Part, Plan, Step } from "./planApi";
+import type { Runs } from "./runApi";
+import { RunCards } from "./RunCard";
 import { Words } from "./Words";
 import "./styles/step-parts.css";
 
@@ -16,6 +18,9 @@ interface Props {
   /** The note the step checks. */
   checks: Listed | undefined;
   running: Running[];
+  runs: Runs | null;
+  change: (asked: Promise<void>) => Promise<boolean>;
+  onRun: (command: string) => void;
   /** Space plays the videos. */
   keys: boolean;
   onNote: (note: Listed) => void;
@@ -28,17 +33,18 @@ export function StepParts(props: Props) {
   if (step.parts.length === 0 && !checks) return null;
   return (
     <ol className="step-parts">
-      {step.parts.length > 0 && step.commands.length > 0 && <Run commands={step.commands} />}
+      {step.parts.length > 0 && step.commands.length > 0 && <ToCopy commands={step.commands} />}
       {linesOf(step).map((line, index) => (
-        <Line key={index} line={line} />
+        <Line key={index} line={line} {...props} />
       ))}
       {checks && <NoteAtStep {...props} checks={checks} />}
     </ol>
   );
 }
 
-function Line({ line }: { line: Part[] }) {
+function Line({ line, ...props }: { line: Part[] } & Props) {
   const [{ what, text, menu, commands }] = line as [Part];
+  const toRun = line.filter((part) => part.what === "run").flatMap((part) => part.commands);
   if (what === "menu") {
     return (
       <Named kind="menu" name="In the menu">
@@ -46,15 +52,24 @@ function Line({ line }: { line: Part[] }) {
       </Named>
     );
   }
+  if (what === "run") {
+    return (
+      <Named kind="run" name={toRun.length > 1 ? "Commands" : "Command"}>
+        <RunCards commands={toRun} {...props} />
+      </Named>
+    );
+  }
   if (what === "do") {
-    if (!text) return <Run commands={commands} />;
+    const cards = toRun.length > 0 && <RunCards commands={toRun} {...props} />;
+    if (!text) return <ToCopy commands={commands}>{cards}</ToCopy>;
     return (
       <li className="do">
-        <PartDots kind={commands.length > 0 ? "run" : "do"} />
+        <PartDots kind={commands.length > 0 || cards ? "run" : "do"} />
         <p>
           <Words text={capital(text)} />
         </p>
         <Commands commands={commands} />
+        {cards}
       </li>
     );
   }
@@ -70,9 +85,10 @@ function Line({ line }: { line: Part[] }) {
 }
 
 /** Commands that don't say what they're for. */
-const Run = ({ commands }: { commands: string[] }) => (
+const ToCopy = ({ commands, children }: { commands: string[]; children?: ReactNode }) => (
   <Named kind="run" name={commands.length > 1 ? "Commands" : "Command"}>
     <Commands commands={commands} />
+    {children}
   </Named>
 );
 

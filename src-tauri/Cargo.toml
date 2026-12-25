@@ -39,6 +39,11 @@ fast_image_resize = "5"
 base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
+# Keeps everything a command starts together, so that all of it can be stopped (runner.rs). From 11.1 on it needs another
+# version of windows than the rest.
+process-wrap = { version = "=11.0.0", default-features = false, features = ["std", "creation-flags", "job-object"] }
+# Windows' own window for choosing a folder (code_folder.rs).
+tauri-plugin-dialog = "2"
 # Records one window, and makes the MP4 with Windows own encoder (capture.rs, clip.rs).
 windows-capture = "2"
 # The version Tauri and windows-capture use, so window handles and pictures fit (target.rs, gpu.rs).

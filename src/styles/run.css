@@ -1,0 +1,295 @@
+/* The commands of a step that Dogear can run: where they run, each with its button, and what they printed. */
+.runs-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 9px;
+  min-height: 28px;
+  margin-top: 8px;
+  font: 400 13px/18px var(--mono);
+  color: var(--text-faint);
+}
+
+.runs-in > :is(b, span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.runs-in .why {
+  flex: 1;
+}
+
+.runs-in b {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.runs-in.is-off,
+.runs-in.is-off b {
+  color: var(--accent);
+}
+
+.runs-in .quiet {
+  height: 28px;
+  padding: 0 9px;
+  font: 500 14px var(--font);
+}
+
+.runner {
+  margin-top: 10px;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.step-parts h2 + :is(.runner, .where-code) {
+  margin-top: 0;
+}
+
+/* Beside a long command its button would leave no room for it in a narrow window, so that goes under it. */
+.runner > .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 11px;
+  min-height: 52px;
+  padding: 6px 8px 6px 14px;
+}
+
+/* Beside the first line of a long command. */
+.runner > .line > .dots {
+  align-self: flex-start;
+  margin-top: 11px;
+}
+
+.step-parts .runner > .line > code {
+  flex: 1 1 150px;
+  min-width: 0;
+  padding: 9px 0;
+  font: 500 14.5px/20px var(--mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  /* Two spaces in it are two spaces. */
+  white-space: pre-wrap;
+}
+
+.runner > .line .end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 11px;
+  min-height: 40px;
+  margin-left: auto;
+}
+
+.runner .pixel,
+.runner .pixel:hover:enabled {
+  flex: none;
+  gap: 9px;
+  padding: 0 14px 0 15px;
+}
+
+.runner kbd {
+  padding: 3px 6px;
+  font-size: 12px;
+  line-height: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.runner .quiet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+}
+
+.runner .quiet + .quiet {
+  margin-left: -8px;
+}
+
+.runner .first {
+  flex: none;
+  font: 500 12px/18px var(--mono);
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.runner.is-worked > .line > .dots {
+  color: var(--fixed);
+}
+
+.runner.is-failed > .line > .dots,
+.runner.is-failed .took {
+  color: var(--danger);
+}
+
+.runner.is-stopped > .line > .dots {
+  color: var(--text-faint);
+}
+
+.printed {
+  margin: 0;
+  padding: 10px 14px 12px;
+  font: 400 12.5px/19px var(--mono);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-top: 1px solid #181c25;
+}
+
+.printed > span {
+  display: block;
+}
+
+.printed .bad {
+  margin: 0 -14px;
+  padding: 0 14px 0 11px;
+  color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger) 11%, transparent);
+  border-left: 3px solid var(--danger);
+}
+
+.printed .bad.on {
+  color: #fff;
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+/* The newest line is the last one. Once there are more than fit, the first one fades. */
+.printed.live {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.printed.live:has(> :nth-child(4)) {
+  mask-image: linear-gradient(transparent, #000 34px);
+}
+
+.printed.live > :last-child {
+  color: var(--text);
+}
+
+.printed.end-of {
+  padding: 9px 14px;
+  color: var(--text);
+}
+
+.printed.numbered {
+  position: relative;
+  height: 268px;
+  overflow: auto;
+}
+
+.printed.numbered:focus-visible {
+  outline-offset: -2px;
+}
+
+.printed.numbered > span {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.printed.numbered i {
+  font-style: normal;
+  text-align: right;
+  color: #565d6d;
+  user-select: none;
+}
+
+.runner > .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-height: 44px;
+  padding: 4px 6px 4px 14px;
+  font: 400 13px/18px var(--mono);
+  color: var(--text-muted);
+  border-top: 1px solid #181c25;
+}
+
+.runner > .foot .end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.runner > .foot .quiet {
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  font: 500 14px var(--font);
+}
+
+.runner > .foot .square {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+.body .step-parts li p.run-note {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.where-code {
+  margin-top: 10px;
+  padding: 16px 16px 14px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.body .where-code h3 {
+  margin: 0;
+  font: 600 17px/24px var(--font);
+}
+
+.body .step-parts li .where-code p {
+  margin-top: 3px;
+  font-size: 14.5px;
+  line-height: 21px;
+  color: var(--text-secondary);
+}
+
+.where-code .path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 13px;
+  padding: 11px 12px;
+  font: 500 14px/18px var(--mono);
+  overflow-wrap: anywhere;
+  background: var(--bg-panel);
+  border-radius: 6px;
+}
+
+.where-code .path > span {
+  flex: 1 1 140px;
+}
+
+.where-code .path .dots {
+  color: var(--accent);
+}
+
+.where-code .path small {
+  flex: none;
+  margin-left: auto;
+  font: 400 13px var(--font);
+  color: var(--text-faint);
+}
+
+.where-code .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}

@@ -7,6 +7,7 @@ use crate::plan::{self, Line, line};
 use crate::plan_keys::{by_words, normal};
 use crate::plan_parts::{What, part};
 use crate::plan_step;
+use crate::run_line;
 use crate::store::{Store, folder_name};
 
 /// What's wrong in a plan, in plain words, and in which line, from 1.
@@ -55,7 +56,13 @@ fn mistakes(text: &str) -> Vec<Mistake> {
     // How many commands it has so far.
     let mut commands = 0;
     let mut ids: Vec<String> = Vec::new();
-    for (at, raw) in text.lines().enumerate().map(|(at, raw)| (at + 1, raw)).filter(|(_, raw)| !raw.trim().is_empty()) {
+    // The line before has a command to run.
+    let mut run = false;
+    for (at, raw) in text.lines().enumerate().map(|(at, raw)| (at + 1, raw)) {
+        let after_run = std::mem::take(&mut run);
+        if raw.trim().is_empty() {
+            continue;
+        }
         if raw.trim_start().starts_with("```") {
             fence = if fence.is_some() { None } else { Some(at) };
             continue;
@@ -63,10 +70,12 @@ fn mistakes(text: &str) -> Vec<Mistake> {
         if fence.is_some() {
             continue;
         }
-        let (rest, id) = plan_step::own_id(raw);
+        // All of what's on a line with "Run:" is the command.
+        run = matches!(line(raw), Line::Bullet(said) | Line::Words(said) if part(said).is_some_and(|it| it.0 == What::Run));
+        let (rest, id) = if run { (raw.to_string(), String::new()) } else { plan_step::own_id(raw) };
         let id = normal(&id);
         if id.is_empty() {
-            if raw.split('`').step_by(2).any(|words| words.to_lowercase().contains("[id:")) {
+            if !run && raw.split('`').step_by(2).any(|words| words.to_lowercase().contains("[id:")) {
                 add(at, "Write a short name of your own after \"id:\", and close the bracket.".into());
             }
         } else if ids.contains(&id) {
@@ -88,6 +97,9 @@ fn mistakes(text: &str) -> Vec<Mistake> {
                 heading = None;
                 let under_a_step = step && (raw.starts_with([' ', '\t']) || matches!(line(raw), Line::Words(_)));
                 in_part(said, under_a_step).into_iter().for_each(|words| add(at, words));
+                if run {
+                    continue;
+                }
                 let before = commands;
                 commands += commands_of(said);
                 if before <= MOST_COMMANDS && commands > MOST_COMMANDS {
@@ -104,6 +116,9 @@ fn mistakes(text: &str) -> Vec<Mistake> {
             }
             Line::Words(words) => {
                 heading = None;
+                if after_run {
+                    add(at, "The whole command goes on the line with \"Run:\". This line isn't part of it.".into());
+                }
                 for (name, what) in [("Branch:", "the git branch"), ("Version:", "the app's version")] {
                     let said = words.get(..name.len()).filter(|start| start.eq_ignore_ascii_case(name));
                     let value = said.map(|_| words[name.len()..].trim());
@@ -137,14 +152,14 @@ fn nothing_under(name: &str) -> String {
 
 /// In a line like "Menu: Tools > Rain".
 fn in_part(words: &str, under_a_step: bool) -> Vec<String> {
-    let mut found = in_words(words);
-    let Some((which, said)) = part(words) else { return found };
+    let Some((which, said)) = part(words) else { return in_words(words) };
+    let mut found = if which == What::Run { run_line::mistakes(said) } else { in_words(words) };
     let name = words.split(':').next().unwrap_or_default().trim_matches('*');
     if !under_a_step {
         found.push(format!("Put \"{name}:\" under the step it's about, on a line that starts with two spaces."));
     }
     let length = said.chars().count();
-    if said.is_empty() {
+    if which != What::Run && said.is_empty() {
         found.push(format!("There's nothing after \"{name}:\"."));
     } else if which == What::Wait && length > LONGEST_WAIT {
         found.push(format!("Write only how long after \"{name}:\", in {LONGEST_WAIT} letters or fewer."));
@@ -236,6 +251,19 @@ mod tests {
         let found: Vec<_> = store.check_plan("Town", &text).into_iter().map(|it| (it.line, it.words)).collect();
         let lines: Vec<_> = found.iter().map(|(line, _)| *line).collect();
         assert_eq!(lines, [5, 6, 7, 8], "{found:#?}");
+    }
+
+    #[test]
+    fn a_command_to_run_is_looked_at_too() {
+        let nine = ["`a`"; 9].join(", ");
+        let text = format!(
+            "Run: alone\n- Build: {nine}\n  Do: Get the code\n  Run: git pull\n  Run: `npm run build`\n\n  Run: npm run\n    build\n\
+             \x20 Run:\n  See: it's ready\n- Run: npm run game\n- Look\n  Run: npm run a [id: a]"
+        );
+        let found: Vec<_> = mistakes(&text).into_iter().map(|it| (it.line, it.words)).collect();
+        assert_eq!(found.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [1, 8, 9, 11, 13], "{found:#?}");
+        assert!(found[1].1.contains("This line isn't part of it"));
+        assert!(found[3].1.starts_with("Put \"Run:\" under the step it's about"));
     }
 
     #[test]

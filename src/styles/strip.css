@@ -1,0 +1,55 @@
+/* The line over the app you're in when a command ends. Its window is larger than it, and clear. */
+.window-strip {
+  overflow: hidden;
+  background: transparent;
+}
+
+.told {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: calc(100% - 48px);
+  padding: 11px 14px 11px 13px;
+  font-size: 15px;
+  line-height: 20px;
+  background: var(--bg-panel);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px #0009;
+}
+
+.told.is-failed > .dots {
+  color: var(--danger);
+}
+
+.told.is-worked > .dots {
+  color: var(--fixed);
+}
+
+.told .says {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.told .says > span {
+  flex: none;
+}
+
+/* A long command gives way to how it went. */
+.told code {
+  overflow: hidden;
+  font: 500 14px/20px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.told kbd {
+  flex: none;
+  margin-left: 6px;
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.2;
+}

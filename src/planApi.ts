@@ -3,12 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 
 /** One of the things a step takes, in the order they happen. */
 export interface Part {
-  what: "do" | "menu" | "wait" | "see";
-  /** Empty for a menu. Commands in the middle of a sentence are between backticks. */
+  /** `run` is a command that Dogear can run. */
+  what: "do" | "run" | "menu" | "wait" | "see";
+  /** Empty for a menu and for a command to run. Commands in the middle of a sentence are between backticks. */
   text: string;
   /** The way through a menu, from the first one to what to choose. */
   menu: string[];
-  /** What to copy for this part. */
+  /** What to copy for this part, or the one command to run. */
   commands: string[];
 }
 

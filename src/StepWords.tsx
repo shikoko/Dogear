@@ -2,9 +2,12 @@ import type { Listed, Running } from "./api";
 import { Commands } from "./Command";
 import { StepDots } from "./dots";
 import { answerable, isAt, placeOf, sectionOf, titleOf } from "./lib/plans";
+import { toRun } from "./lib/runs";
 import { runningFor } from "./lib/version";
 import { NoteCards } from "./NoteCards";
 import type { Plan, Step } from "./planApi";
+import type { Runs } from "./runApi";
+import { RunsIn } from "./RunsIn";
 import { StepParts } from "./StepParts";
 import { Words } from "./Words";
 
@@ -19,6 +22,10 @@ interface Props {
   made: Listed[];
   /** The versions of the apps that are running. */
   running: Running[];
+  /** How the plan's commands went. */
+  runs: Runs | null;
+  change: (asked: Promise<void>) => Promise<boolean>;
+  onRun: (command: string) => void;
   /** Space plays the videos. */
   keys: boolean;
   onNote: (note: Listed) => void;
@@ -49,6 +56,7 @@ export function StepWords(props: Props) {
           <Words text={words} />
         </h1>
       )}
+      {props.runs?.folder && toRun(step).length > 0 && <RunsIn plan={plan} runs={props.runs} change={props.change} />}
       {step.parts.length === 0 && <Commands commands={step.commands} />}
       {step.kind === "step" && yours.older && (
         <p className="update-first">

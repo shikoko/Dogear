@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The notebook and the note box only call Dogear's own commands and listen for its events.",
-  "windows": ["notebook", "note"],
+  "description": "Dogear's windows only call Dogear's own commands and listen for its events.",
+  "windows": ["notebook", "note", "strip"],
   "permissions": ["core:event:default"]
 }

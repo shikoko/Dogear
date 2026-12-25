@@ -17,6 +17,7 @@ use crate::ring::ClipFrame;
 use crate::save::{self, Kept};
 use crate::state::{CHANGED, Dogear};
 use crate::step_box;
+use crate::strip;
 use crate::target::{self, Target};
 use crate::told::{self, Told};
 use crate::turns::lock;
@@ -138,6 +139,9 @@ fn open(
     let hwnd = target.hwnd;
     let settings = dogear.settings();
     let project = settings.project(&target.exe).map(str::to_string);
+    if wanted == Wanted::Plan {
+        strip::go_there(app);
+    }
     let step = step_box::step_for(&dogear.store, project.as_deref(), wanted);
     if wanted == Wanted::Plan && step.is_none() {
         return Ok(());

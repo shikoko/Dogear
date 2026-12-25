@@ -1,18 +1,23 @@
 import type { Page } from "@playwright/test";
 import type { Fixed, Listed, NoteView, Overview, Status } from "../src/api";
 import type { Answer, Plan } from "../src/planApi";
+import type { Runs } from "../src/runApi";
 import type { Info } from "../src-tauri/setup/ui/api";
 
 /** What the pages are told. A function here would be lost on its way into the page, so it's all data. */
 export interface Answers {
   /** Which window the page is in. */
-  label: "notebook" | "note" | "setup";
+  label: "notebook" | "note" | "strip" | "setup";
   overview?: Overview;
   notes?: Listed[];
   fixed?: Fixed[];
   noteBox?: NoteView;
   /** The first one is what the note box shows, if it shows a step. */
   plans?: Plan[];
+  /** How the plans' commands went. */
+  runs?: Runs;
+  /** Every line a command printed. */
+  printed?: string[];
   info?: Info;
   /** Commands that fail, and what they say. */
   fails?: Record<string, string>;
@@ -63,6 +68,29 @@ function standIn(answers: Answers) {
     tell(command.endsWith("on_step") || command === "back_to_step" ? "note-box" : "changed");
     return command === "add_plan" ? found : null;
   }
+  /** What the app does with a plan's commands. One you run is still running until you stop it. */
+  function run(command: string, args: Record<string, unknown>): unknown {
+    const runs = answers.runs;
+    if (command === "printed") return (answers.printed ?? []).slice(Number(args.from) - 1);
+    if (command === "run_in_words") return "How it went";
+    if (!runs || command === "runs") return structuredClone(runs);
+    if (command === "use_folder") runs.folder = String(args.folder);
+    if (command === "run_command") {
+      const [step, text] = [String(args.key), String(args.command)];
+      const at = new Date().toISOString();
+      runs.runs = runs.runs.filter((it) => it.step !== step || it.command !== text);
+      const number = Math.max(0, ...runs.runs.map((it) => it.number)) + 1;
+      runs.runs.push({ number, step, command: text, state: "running", at, seconds: 0, lines: 0, errors: [], excerpt: [] });
+      [runs.running, runs.heard] = [text, at];
+    }
+    if (command === "stop_command") {
+      for (const it of runs.runs) if (it.state === "running") it.state = "stopped";
+      runs.running = "";
+    }
+    tell("run");
+    return null;
+  }
+  const RUNS = /^(runs|printed|open_printed|run_in_words|run_command|stop_command|use_folder|choose_folder)$/;
   const PLANS = /^(plans|(add|delete)_plan|plan_(guide|results)|told_results|(answer|wrong_at|go_to|write_on|back_to)_step)$/;
 
   function tell(event: string) {
@@ -105,6 +133,7 @@ function standIn(answers: Answers) {
     if (command === "notes") return structuredClone(notes);
     if (command === "fixed_notes") return answers.fixed ?? [];
     if (PLANS.test(command)) return plan(command, args);
+    if (RUNS.test(command)) return run(command, args);
     if (command === "note_box") return structuredClone(box);
     if (command === "info") return answers.info;
     if (command === "check_folder") return { ok: true, problem: null };

@@ -103,12 +103,12 @@ fn same_work(one: &Plan, other: &Plan) -> bool {
 }
 
 impl Store {
-    fn plans_folder(&self, project: &str) -> PathBuf {
+    pub(crate) fn plans_folder(&self, project: &str) -> PathBuf {
         self.root().join(project).join(PLANS)
     }
 
     /// The plan's file, making sure it is one: these names come from the window.
-    fn plan_file(&self, project: &str, name: &str) -> Result<PathBuf> {
+    pub(crate) fn plan_file(&self, project: &str, name: &str) -> Result<PathBuf> {
         let file = self.plans_folder(project).join(format!("{name}.md"));
         if is_plain(project) && is_plain(name) && name != GUIDE && file.is_file() {
             Ok(file)
@@ -361,10 +361,13 @@ impl Store {
 
     /// To the Recycle Bin, with your answers.
     pub fn bin_plan(&self, project: &str, name: &str) -> Result<()> {
-        let file = self.plan_file(project, name)?;
+        let (file, printed) = (self.plan_file(project, name)?, self.printed_folder(project, name)?);
         bin(&file)?;
-        let kept = file.with_extension("json");
-        if kept.exists() { bin(&kept) } else { Ok(()) }
+        // And what its commands printed.
+        for kept in [file.with_extension("json"), printed].into_iter().filter(|kept| kept.exists()) {
+            bin(&kept)?;
+        }
+        Ok(())
     }
 
     /// Puts how to write a plan beside the project's plans, and says where. An older version of Dogear may have

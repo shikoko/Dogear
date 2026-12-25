@@ -99,6 +99,9 @@ pub fn told_results(
 
 #[tauri::command(async)]
 pub fn delete_plan(app: AppHandle, dogear: State<'_, Dogear>, project: String, name: String) -> Result<()> {
+    if dogear.command.is_of(&project, &name) {
+        return Err(Error::said("One of its commands is still running. Stop it first."));
+    }
     dogear.store.bin_plan(&project, &name)?;
     changed(&app)
 }

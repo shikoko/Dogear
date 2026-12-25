@@ -205,10 +205,13 @@ impl Reading {
         }
     }
 
-    /// The step's last line goes on.
+    /// The step's last line goes on. Not into a command to run: that's only what's on its own line.
     fn go_on(&mut self, words: &str) {
         let in_part = self.in_part;
         let Some(step) = self.last_step() else { return };
+        if in_part && step.parts.last().is_some_and(|part| part.what == What::Run) {
+            step.parts.push(Part::default());
+        }
         let line = step.parts.last_mut().filter(|_| in_part).map_or(&mut step.text, |part| &mut part.text);
         *line += &format!(" {words}");
         self.joined = true;

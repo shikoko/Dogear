@@ -10,10 +10,12 @@ use crate::capture::Recorder;
 use crate::error::Result;
 use crate::note_box::Wanted;
 use crate::pending::Pending;
+use crate::run_now::Now;
 use crate::running::Running;
 use crate::saving::Saving;
 use crate::settings::{self, Settings};
 use crate::store::Store;
+use crate::strip::Strip;
 use crate::target::Target;
 use crate::turns::lock;
 use crate::updates::Updates;
@@ -49,6 +51,10 @@ pub struct Dogear {
     pub settling: Mutex<()>,
     /// The new version of Dogear, if there is one.
     pub updates: Updates,
+    /// The command of a test plan that's running, if there is one.
+    pub command: Now,
+    /// How the last one ended, while the line that says it is over your app.
+    pub strip: Strip,
     /// The versions of the apps that are running, for the ones that say it.
     pub running: Mutex<Vec<Running>>,
     recording: Mutex<Recording>,
@@ -69,6 +75,8 @@ impl Dogear {
             shortcut_problem: Mutex::new(String::new()),
             settling: Mutex::new(()),
             updates: Updates::default(),
+            command: Now::default(),
+            strip: Strip::default(),
             running: Mutex::new(Vec::new()),
             recording: Mutex::new(Recording::default()),
             settings: Mutex::new(settings),

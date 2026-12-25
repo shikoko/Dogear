@@ -5,12 +5,15 @@
 use serde::Serialize;
 
 use crate::plan_step::{capital, commands_in};
+use crate::run_line;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum What {
     #[default]
     Do,
+    /// A command that Dogear can run in a terminal, when you press its button.
+    Run,
     Menu,
     Wait,
     See,
@@ -19,16 +22,19 @@ pub enum What {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Part {
     pub what: What,
-    /// Empty for a menu.
+    /// Empty for a menu, and for a command to run.
     pub text: String,
     /// The way through a menu, from the first one to what to choose.
     pub menu: Vec<String>,
-    /// What to copy for this part.
+    /// What to copy for this part, or the one command to run.
     pub commands: Vec<String>,
 }
 
 impl Part {
     pub(crate) fn new(what: What, text: &str) -> Part {
+        if what == What::Run {
+            return Part { what, commands: run_line::command(text), ..Part::default() };
+        }
         Part { what, text: text.to_string(), ..Part::default() }
     }
 
@@ -41,7 +47,7 @@ impl Part {
                 commands.extend(self.commands);
                 Part { text, commands, ..self }
             }
-            What::Wait | What::See => self,
+            What::Run | What::Wait | What::See => self,
         }
     }
 
@@ -50,7 +56,8 @@ impl Part {
     }
 }
 
-const NAMES: [(&str, What); 4] = [("do:", What::Do), ("menu:", What::Menu), ("wait:", What::Wait), ("see:", What::See)];
+const NAMES: [(&str, What); 5] =
+    [("do:", What::Do), ("run:", What::Run), ("menu:", What::Menu), ("wait:", What::Wait), ("see:", What::See)];
 
 /// "Menu: Tools > Rain" is a menu, and gives what's after the colon.
 pub(crate) fn part(words: &str) -> Option<(What, &str)> {
@@ -333,6 +340,7 @@ mod tests {
         assert_eq!(part("**See:** it rains"), Some((What::See, "it rains")));
         assert_eq!(part("wait:"), Some((What::Wait, "")));
         assert_eq!(part("Do: Walk"), Some((What::Do, "Walk")));
+        assert_eq!(part("**Run:** npm run build"), Some((What::Run, "npm run build")));
         assert_eq!(part("Done: Walk"), None);
         assert_eq!(part("Seen: nothing"), None);
         assert_eq!(menus("`Tools` > Rain>\"Try It\" -> "), ["Tools", "Rain", "Try It"]);
